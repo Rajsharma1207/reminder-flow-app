@@ -1,0 +1,113 @@
+import Link from 'next/link';
+import { PlusCircle, Search, Upload, MoreVertical, Send, Snooze, Edit } from 'lucide-react';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+  } from "@/components/ui/dropdown-menu"
+import { vendors } from '@/lib/placeholder-data';
+import type { Vendor } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+const statusStyles: { [key: string]: string } = {
+    Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+};
+
+function VendorCard({ vendor }: { vendor: Vendor }) {
+  return (
+    <Card className="shadow-sm hover:shadow-lg transition-shadow duration-300">
+      <CardHeader>
+        <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+                <Avatar className="h-12 w-12 border-2 border-background shadow">
+                    <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
+                    <AvatarFallback>{vendor.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div>
+                    <CardTitle className="font-headline text-lg">{vendor.name}</CardTitle>
+                    <CardDescription>{vendor.phone}</CardDescription>
+                </div>
+            </div>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreVertical className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
+                    <DropdownMenuItem><Snooze className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
+                    <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+      </CardHeader>
+      <CardContent>
+         <div className="flex justify-between items-center text-sm">
+            <Badge variant="outline" className={cn("font-normal", statusStyles[vendor.status])}>
+                {vendor.status}
+            </Badge>
+            <div className="flex items-center gap-2">
+                {vendor.hasWhatsApp && <MessageCircle className="h-4 w-4 text-green-500" />}
+                <span className="text-muted-foreground">{vendor.email}</span>
+            </div>
+         </div>
+      </CardContent>
+      <CardFooter>
+        <p className="text-xs text-muted-foreground">Last contacted: {vendor.lastContacted}</p>
+      </CardFooter>
+    </Card>
+  );
+}
+
+
+export default function VendorsPage() {
+  return (
+    <div className="flex min-h-screen w-full flex-col">
+       <header className="mb-8 flex items-center justify-between">
+        <div>
+            <h1 className="text-3xl font-bold font-headline tracking-tight">
+            Vendors
+            </h1>
+            <p className="text-muted-foreground">
+            Manage your vendors and their contact information.
+            </p>
+        </div>
+        <div className="flex items-center gap-2">
+            <Button variant="outline"><Upload className="mr-2 h-4 w-4" /> Import CSV</Button>
+            <Button><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
+        </div>
+      </header>
+      <div className="mb-6">
+        <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search vendors..." className="pl-9" />
+        </div>
+      </div>
+      <main className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {vendors.map(vendor => (
+          <VendorCard key={vendor.id} vendor={vendor} />
+        ))}
+      </main>
+    </div>
+  );
+}

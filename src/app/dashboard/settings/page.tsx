@@ -1,0 +1,115 @@
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+
+export default function SettingsPage() {
+  return (
+    <div className="w-full max-w-4xl mx-auto">
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
+        <p className="text-muted-foreground">
+          Manage your account and application settings.
+        </p>
+      </header>
+
+      <div className="grid gap-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Appearance</CardTitle>
+            <CardDescription>Customize the look and feel of the application.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="dark-mode">Dark Mode</Label>
+                <p className="text-sm text-muted-foreground">Toggle between light and dark themes.</p>
+              </div>
+              <ThemeToggle />
+            </div>
+            <Separator className="my-6" />
+            <div className="space-y-2">
+                <Label htmlFor="language">Language</Label>
+                <Select defaultValue="en">
+                    <SelectTrigger id="language" className="w-[200px]">
+                        <SelectValue placeholder="Select language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="en">English</SelectItem>
+                        <SelectItem value="es">Español</SelectItem>
+                        <SelectItem value="fr">Français</SelectItem>
+                    </SelectContent>
+                </Select>
+                 <p className="text-sm text-muted-foreground">Choose your preferred language.</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>API Configuration</CardTitle>
+            <CardDescription>Connect your messaging service providers.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="space-y-2">
+                <Label htmlFor="twilio-sid">Twilio Account SID</Label>
+                <Input id="twilio-sid" placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="twilio-token">Twilio Auth Token</Label>
+                <Input id="twilio-token" type="password" placeholder="••••••••••••••••••••••••••••" />
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="wa-token">WhatsApp Business API Token</Label>
+                <Input id="wa-token" type="password" placeholder="••••••••••••••••••••••••••••" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Business Settings</CardTitle>
+            <CardDescription>Define your company's operational parameters.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label htmlFor="start-time">Working Hours Start</Label>
+                    <Input id="start-time" type="time" defaultValue="09:00" />
+                </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="end-time">Working Hours End</Label>
+                    <Input id="end-time" type="time" defaultValue="17:00" />
+                </div>
+            </div>
+             <div className="flex items-center space-x-2">
+                <Switch id="weekend-reminders" />
+                <Label htmlFor="weekend-reminders" className="font-normal">Allow reminders to be sent on weekends</Label>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+            <CardHeader>
+                <CardTitle>Account & Billing</CardTitle>
+                <CardDescription>Manage your subscription and billing details.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+                    <div>
+                        <p className="font-semibold">Pro Plan</p>
+                        <p className="text-sm text-muted-foreground">Next billing date: June 1, 2025</p>
+                    </div>
+                    <Button>Manage Subscription</Button>
+                </div>
+            </CardContent>
+        </Card>
+
+      </div>
+    </div>
+  );
+}
