@@ -6,7 +6,6 @@ import { AppIcon } from '../icons/AppIcon';
 import { navItems } from './nav-config';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
 import { ThemeToggle } from '../ThemeToggle';
 import {
   DropdownMenu,
