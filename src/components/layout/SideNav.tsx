@@ -15,12 +15,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings, Moon, Sun } from 'lucide-react';
 import { Button } from '../ui/button';
+import { useTheme } from 'next-themes';
 
 export default function SideNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 flex-col border-r bg-background sm:flex">
@@ -62,9 +64,6 @@ export default function SideNav() {
                                 <p className="text-sm font-medium">User</p>
                                 <p className="text-xs text-muted-foreground">user@reminderflow.com</p>
                             </div>
-                            <div onClick={(e) => e.stopPropagation()}>
-                                <ThemeToggle />
-                            </div>
                         </div>
                     </Button>
                 </DropdownMenuTrigger>
@@ -80,6 +79,10 @@ export default function SideNav() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
                          <Link href="/dashboard/settings"><Settings className="mr-2 h-4 w-4" /><span>Settings</span></Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+                        {theme === 'dark' ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+                        <span>Toggle Theme</span>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => router.push('/')}>
