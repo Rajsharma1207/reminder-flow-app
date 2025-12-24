@@ -1,37 +1,71 @@
+
+export type Organization = {
+  id: string;
+  name: string;
+  users: User[];
+  vendors: Vendor[];
+  automations: Automation[];
+};
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'Admin' | 'Member';
+};
+
 export type Vendor = {
   id: string;
   name: string;
-  phone: string;
-  status: 'Paid' | 'Pending' | 'Overdue';
-  lastContacted: string;
   email: string;
-  responseTimes: number[]; // in hours
+  phone: string;
   avatarUrl: string;
+  lastContacted: string;
+  // New compliance fields
+  consent: 'Granted' | 'Revoked';
+  timezone: string; // e.g., "America/New_York"
+  // Existing fields
+  status: 'Paid' | 'Pending' | 'Overdue';
+  responseTimes: number[]; // in hours
   preferredChannel: 'WhatsApp' | 'SMS' | 'Email';
   workingHours: string; // e.g., "09:00-17:00"
   language: string; // e.g., "en"
   paymentCycle: 'Weekly' | 'Monthly';
 };
 
-export type ActivityLog = {
-  id: string;
-  vendor: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>;
-  status: 'Sent' | 'Failed' | 'Scheduled' | 'Delivered' | 'Read';
-  message: string;
-  channel: 'SMS' | 'WhatsApp' | 'Email';
-  timestamp: string;
-  amount?: number;
-};
-
-export type ReminderFlow = {
+export type Automation = {
   id: string;
   name: string;
   vendorsCount: number;
   trigger: string;
-  channel: ('SMS' | 'WhatsApp' | 'Email')[];
-  lastRun: string;
-  nextRun: string;
-  isActive: boolean;
+  lastRun?: string;
+  nextRun?: string;
+  status: 'Active' | 'Paused' | 'Error';
+  failureCount: number;
+};
+
+export type MessageTask = {
+  id: string;
+  automationId: string;
+  vendorId: string;
+  status: 'Scheduled' | 'Pending' | 'Sent' | 'Failed' | 'Skipped';
+  scheduledTime: string;
+  executionTime?: string;
+  channel: 'SMS' | 'WhatsApp' | 'Email';
+  content: string;
+  retries: number;
+};
+
+export type MessageLog = {
+  id: string;
+  taskId: string;
+  vendor: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>;
+  status: 'Delivered' | 'Read' | 'Failed' | 'Sent';
+  message: string;
+  channel: 'SMS' | 'WhatsApp' | 'Email';
+  timestamp: string;
+  amount?: number;
+  error?: string;
 };
 
 export type SummaryCard = {

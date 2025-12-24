@@ -1,6 +1,7 @@
+
 'use client';
 import Link from 'next/link';
-import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat } from 'lucide-react';
+import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -81,7 +82,17 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             <Badge variant="outline" className={cn("font-normal", statusStyles[vendor.status])}>
                 {vendor.status}
             </Badge>
-            <span className="text-muted-foreground text-xs">{vendor.email}</span>
+            <TooltipProvider>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <div className={cn("flex items-center gap-1", vendor.consent === 'Granted' ? 'text-green-600' : 'text-red-600')}>
+                           {vendor.consent === 'Granted' ? <CheckCircle className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                           <span className="text-xs font-medium">{vendor.consent}</span>
+                        </div>
+                    </TooltipTrigger>
+                    <TooltipContent>Communication Consent</TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
          </div>
          <div className="border-t border-border pt-4">
              <TooltipProvider>
@@ -102,7 +113,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
                                 <span className="text-xs">{vendor.workingHours}</span>
                             </div>
                         </TooltipTrigger>
-                        <TooltipContent>Working Hours</TooltipContent>
+                        <TooltipContent>Working Hours ({vendor.timezone})</TooltipContent>
                     </Tooltip>
                      <Tooltip>
                         <TooltipTrigger asChild>

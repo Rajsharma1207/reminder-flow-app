@@ -1,3 +1,4 @@
+
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -30,7 +31,7 @@ const steps = [
     { id: 'schedule', name: 'Schedule & Conditions', icon: Calendar },
 ];
 
-export default function NewFlowPage() {
+export default function NewAutomationPage() {
     const [currentStep, setCurrentStep] = useState(0);
     const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([]);
     const [aiSuggestion, setAiSuggestion] = useState<SuggestOptimalReminderTimeOutput | null>(null);
@@ -86,10 +87,10 @@ export default function NewFlowPage() {
         <div className="flex flex-col w-full">
             <header className="mb-8">
                 <Button variant="ghost" asChild>
-                    <Link href="/dashboard/flows"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Flows</Link>
+                    <Link href="/dashboard/flows"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Automations</Link>
                 </Button>
-                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">Create New Reminder Flow</h1>
-                <p className="text-muted-foreground">Follow the steps to set up your automated reminder.</p>
+                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">Create New Automation</h1>
+                <p className="text-muted-foreground">Follow the steps to set up your automated messaging.</p>
             </header>
 
             <div className="mb-8 flex items-center justify-center px-4">
@@ -200,7 +201,7 @@ export default function NewFlowPage() {
                     </Button>
                     {currentStep === steps.length - 1 ? (
                         <Button className="bg-green-600 hover:bg-green-700">
-                           <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate Flow
+                           <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate Automation
                         </Button>
                     ) : (
                         <Button onClick={handleNext}>
