@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/table';
 import { summaryCards, activityLogs } from '@/lib/placeholder-data';
 import type { SummaryCard } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 
 const statusStyles: { [key: string]: string } = {
