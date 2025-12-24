@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Separator } from '@/components/ui/separator';
 import { GoogleIcon } from '@/components/icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/hooks/use-toast';
 
 const emailFormSchema = z.object({
   email: z.string().email({
@@ -35,10 +36,15 @@ const phoneFormSchema = z.object({
     phone: z.string().min(10, {
         message: 'Please enter a valid phone number.',
     }),
+    otp: z.string().optional(),
 });
 
 export function LoginForm() {
   const router = useRouter();
+  const { toast } = useToast();
+  const [showOtpInput, setShowOtpInput] = React.useState(false);
+  const [phoneNumber, setPhoneNumber] = React.useState('');
+
   const emailForm = useForm<z.infer<typeof emailFormSchema>>({
     resolver: zodResolver(emailFormSchema),
     defaultValues: {
@@ -51,6 +57,7 @@ export function LoginForm() {
     resolver: zodResolver(phoneFormSchema),
     defaultValues: {
       phone: '',
+      otp: '',
     },
   });
 
@@ -60,9 +67,32 @@ export function LoginForm() {
   }
 
   function onPhoneSubmit(values: z.infer<typeof phoneFormSchema>) {
-    console.log('Phone login:', values);
-    // Here you would typically handle OTP sending
-    router.push('/dashboard');
+    if (!showOtpInput) {
+        // Simulate sending OTP
+        console.log(`OTP for ${values.phone} is 123456`);
+        toast({
+            title: 'OTP Sent',
+            description: 'A one-time code has been sent (check console).',
+        });
+        setPhoneNumber(values.phone);
+        setShowOtpInput(true);
+    } else {
+        // Simulate OTP verification
+        if (values.otp === '123456') {
+            console.log('Phone login successful:', values);
+            router.push('/dashboard');
+        } else {
+            phoneForm.setError('otp', {
+                type: 'manual',
+                message: 'Invalid OTP. Please try again.',
+            });
+            toast({
+                title: 'Invalid OTP',
+                description: 'The code you entered is incorrect.',
+                variant: 'destructive',
+            });
+        }
+    }
   }
 
 
@@ -119,22 +149,43 @@ export function LoginForm() {
             <TabsContent value="phone">
                  <Form {...phoneForm}>
                     <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
-                        <FormField
-                        control={phoneForm.control}
-                        name="phone"
-                        render={({ field }) => (
-                            <FormItem>
-                            <FormLabel>Phone Number</FormLabel>
-                            <FormControl>
-                                <Input type="tel" placeholder="+1 (555) 123-4567" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
+                        {!showOtpInput ? (
+                            <FormField
+                                control={phoneForm.control}
+                                name="phone"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Phone Number</FormLabel>
+                                    <FormControl>
+                                        <Input type="tel" placeholder="+1 (555) 123-4567" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        ) : (
+                            <FormField
+                                control={phoneForm.control}
+                                name="otp"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>One-Time Code for {phoneNumber}</FormLabel>
+                                    <FormControl>
+                                        <Input type="text" placeholder="123456" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
                         )}
-                        />
                         <Button type="submit" className="w-full" size="lg">
-                            Send One-Time Code
+                            {showOtpInput ? 'Verify Code' : 'Send One-Time Code'}
                         </Button>
+                         {showOtpInput && (
+                            <Button variant="link" size="sm" className="w-full" onClick={() => setShowOtpInput(false)}>
+                                Back to phone number entry
+                            </Button>
+                        )}
                     </form>
                 </Form>
             </TabsContent>
