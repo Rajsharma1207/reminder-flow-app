@@ -63,7 +63,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             </div>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={(e) => e.preventDefault()}>
                         <MoreVertical className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -158,7 +158,9 @@ export default function VendorsPage() {
       </div>
       <main className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {vendors.map(vendor => (
-          <VendorCard key={vendor.id} vendor={vendor} />
+          <Link href={`/dashboard/vendors/${vendor.id}`} key={vendor.id}>
+            <VendorCard vendor={vendor} />
+          </Link>
         ))}
       </main>
     </div>
