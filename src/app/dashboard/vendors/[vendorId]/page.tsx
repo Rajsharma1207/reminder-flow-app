@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, use } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
@@ -121,10 +121,11 @@ const channelIcons = {
 }
 
 export default function VendorDetailPage({
-  params,
+  params: paramsPromise,
 }: {
-  params: { vendorId: string };
+  params: Promise<{ vendorId: string }>;
 }) {
+  const params = use(paramsPromise);
   const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
   const vendor = vendors.find(v => v.id === params.vendorId);
   const vendorActivity = activityLogs.filter(
