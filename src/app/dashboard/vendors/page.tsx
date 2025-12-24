@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle } from 'lucide-react';
+import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -25,6 +25,12 @@ import {
 import { vendors } from '@/lib/placeholder-data';
 import type { Vendor } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+  } from "@/components/ui/tooltip"
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -32,11 +38,19 @@ const statusStyles: { [key: string]: string } = {
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
+const channelIcons = {
+    'WhatsApp': MessageCircle,
+    'SMS': MessageCircle,
+    'Email': Mail,
+}
+
 function VendorCard({ vendor }: { vendor: Vendor }) {
+  const ChannelIcon = channelIcons[vendor.preferredChannel];
+
   return (
-    <Card className="shadow-sm hover:shadow-lg transition-shadow duration-300">
+    <Card className="shadow-sm hover:shadow-lg transition-shadow duration-300 flex flex-col">
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
                 <Avatar className="h-12 w-12 border-2 border-background shadow">
                     <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
@@ -49,7 +63,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             </div>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
                         <MoreVertical className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -61,15 +75,54 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             </DropdownMenu>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex-grow space-y-4">
          <div className="flex justify-between items-center text-sm">
             <Badge variant="outline" className={cn("font-normal", statusStyles[vendor.status])}>
                 {vendor.status}
             </Badge>
-            <div className="flex items-center gap-2">
-                {vendor.hasWhatsApp && <MessageCircle className="h-4 w-4 text-green-500" />}
-                <span className="text-muted-foreground">{vendor.email}</span>
-            </div>
+            <span className="text-muted-foreground text-xs">{vendor.email}</span>
+         </div>
+         <div className="border-t border-border pt-4">
+             <TooltipProvider>
+                <div className="flex justify-around text-muted-foreground">
+                     <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="flex items-center gap-2 cursor-default">
+                                <ChannelIcon className="h-4 w-4 text-primary" />
+                                <span className="text-xs font-medium">{vendor.preferredChannel}</span>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>Preferred Channel</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="flex items-center gap-2 cursor-default">
+                                <Clock className="h-4 w-4" />
+                                <span className="text-xs">{vendor.workingHours}</span>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>Working Hours</TooltipContent>
+                    </Tooltip>
+                     <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="flex items-center gap-2 cursor-default">
+                                <Languages className="h-4 w-4" />
+                                <span className="text-xs uppercase">{vendor.language}</span>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>Language</TooltipContent>
+                    </Tooltip>
+                     <Tooltip>
+                        <TooltipTrigger asChild>
+                           <div className="flex items-center gap-2 cursor-default">
+                                <Repeat className="h-4 w-4" />
+                                <span className="text-xs">{vendor.paymentCycle}</span>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>Payment Cycle</TooltipContent>
+                    </Tooltip>
+                </div>
+            </TooltipProvider>
          </div>
       </CardContent>
       <CardFooter>

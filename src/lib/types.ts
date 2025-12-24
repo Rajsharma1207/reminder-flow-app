@@ -2,12 +2,15 @@ export type Vendor = {
   id: string;
   name: string;
   phone: string;
-  hasWhatsApp: boolean;
   status: 'Paid' | 'Pending' | 'Overdue';
   lastContacted: string;
   email: string;
   responseTimes: number[]; // in hours
   avatarUrl: string;
+  preferredChannel: 'WhatsApp' | 'SMS' | 'Email';
+  workingHours: string; // e.g., "09:00-17:00"
+  language: string; // e.g., "en"
+  paymentCycle: 'Weekly' | 'Monthly';
 };
 
 export type ActivityLog = {
