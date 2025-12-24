@@ -63,7 +63,9 @@ export default function SideNav() {
                                 <p className="text-sm font-medium">User</p>
                                 <p className="text-xs text-muted-foreground">user@reminderflow.com</p>
                             </div>
-                            <ThemeToggle />
+                            <div onClick={(e) => e.stopPropagation()}>
+                                <ThemeToggle />
+                            </div>
                         </div>
                     </Button>
                 </DropdownMenuTrigger>
