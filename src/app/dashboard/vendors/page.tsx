@@ -1,3 +1,4 @@
+'use client';
 import Link from 'next/link';
 import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat } from 'lucide-react';
 import {
