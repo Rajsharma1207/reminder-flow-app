@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PlusCircle, Search, Upload, MoreVertical, Send, Snooze, Edit } from 'lucide-react';
+import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -55,7 +55,7 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
-                    <DropdownMenuItem><Snooze className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
+                    <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
                     <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
