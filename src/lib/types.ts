@@ -20,6 +20,7 @@ export type ActivityLog = {
   message: string;
   channel: 'SMS' | 'WhatsApp' | 'Email';
   timestamp: string;
+  amount?: number;
 };
 
 export type ReminderFlow = {
