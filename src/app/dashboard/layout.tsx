@@ -9,19 +9,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 // Mock auth check
 const useAuth = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    // In a real app, you'd check a token or call an API
-    // For this demo, we'll just simulate a logged-in user after a short delay
-    const timer = setTimeout(() => {
-      setIsAuthenticated(true);
-      setIsLoading(false);
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, []);
+  // In a real app, you'd check a token or call an API.
+  // For this demo, we'll assume the user is always logged in.
+  const isAuthenticated = true;
+  const isLoading = false;
 
   return { isAuthenticated, isLoading };
 };
