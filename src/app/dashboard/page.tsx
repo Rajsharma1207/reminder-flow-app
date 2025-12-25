@@ -227,6 +227,27 @@ export default function DashboardPage() {
     },
   ];
 
+  const quickActions = [
+      {
+          label: 'Add New Vendor',
+          icon: Users,
+          href: '/dashboard/vendors',
+          variant: 'outline' as const
+      },
+      {
+        label: 'Create Automation',
+        icon: PlusCircle,
+        href: '/dashboard/flows/new',
+        variant: 'default' as const
+      },
+      {
+        label: 'Import Vendors',
+        icon: Upload,
+        href: '/dashboard/vendors',
+        variant: 'outline' as const
+      }
+  ]
+
   const isLoading = automationsLoading || logsLoading || vendorsLoading;
 
   return (
@@ -248,16 +269,20 @@ export default function DashboardPage() {
                 <CardHeader>
                     <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                    <Button asChild variant="outline">
-                        <Link href="/dashboard/vendors"><Users /> Add Vendor</Link>
-                    </Button>
-                    <Button asChild>
-                        <Link href="/dashboard/flows/new"><PlusCircle /> Create Automation</Link>
-                    </Button>
-                    <Button asChild variant="outline">
-                        <Link href="/dashboard/vendors"><Upload /> Import Vendors</Link>
-                    </Button>
+                <CardContent>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {quickActions.map(action => (
+                            <Link key={action.label} href={action.href} passHref>
+                                <div className={cn(
+                                    'p-4 rounded-lg flex flex-col items-center justify-center text-center transition-colors h-full',
+                                    action.variant === 'default' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-background hover:bg-muted border'
+                                )}>
+                                    <action.icon className="h-6 w-6 mb-2" />
+                                    <span className="text-sm font-medium">{action.label}</span>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
                 </CardContent>
             </Card>
 
