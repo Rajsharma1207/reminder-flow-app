@@ -1,5 +1,6 @@
 
 'use client';
+import * as React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Users, Settings, MessageSquare, Send, Calendar, Bot, CheckCircle } from 'lucide-react';
