@@ -48,6 +48,7 @@ export function useCollection<T = DocumentData>(
   useEffect(() => {
     if (!memoizedQuery) {
       setLoading(false);
+      setData([]);
       return;
     }
 
@@ -77,3 +78,5 @@ export function useCollection<T = DocumentData>(
 
   return { data, loading, error };
 }
+
+    
