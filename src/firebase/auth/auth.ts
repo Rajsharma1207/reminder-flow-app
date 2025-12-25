@@ -44,6 +44,8 @@ const createUserProfile = async (userData: CreateUserProfileData) => {
   const snap = await getDoc(userRef);
 
   if (!snap.exists()) {
+    const photoURL = userData.photoURL || `https://i.pravatar.cc/150?u=${userData.uid}`;
+    
     await setDoc(userRef, {
       uid: userData.uid,
       email: userData.email,
@@ -51,12 +53,14 @@ const createUserProfile = async (userData: CreateUserProfileData) => {
         userData.displayName ||
         userData.email?.split('@')[0] ||
         'User',
-      photoURL:
-        userData.photoURL ||
-        `https://i.pravatar.cc/150?u=${userData.uid}`,
+      photoURL: photoURL,
       providerId: userData.providerId || 'password',
       createdAt: serverTimestamp(),
     });
+
+    if (auth.currentUser && !auth.currentUser.photoURL) {
+      updateProfile(auth.currentUser, { photoURL });
+    }
   }
 };
 

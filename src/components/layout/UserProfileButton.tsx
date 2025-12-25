@@ -39,6 +39,16 @@ export function UserProfileButton() {
     );
   }
 
+  const getInitials = (name?: string | null, email?: string | null) => {
+    if (name) {
+      return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    }
+    if (email) {
+      return email.charAt(0).toUpperCase();
+    }
+    return 'U';
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -49,7 +59,7 @@ export function UserProfileButton() {
           <div className="flex items-center gap-3">
             <Avatar>
               <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
-              <AvatarFallback>{user?.displayName?.charAt(0) || user?.email?.charAt(0) || 'U'}</AvatarFallback>
+              <AvatarFallback>{getInitials(user?.displayName, user?.email)}</AvatarFallback>
             </Avatar>
             <div className="flex-1 truncate">
               <p className="text-sm font-medium truncate">{user?.displayName || 'User'}</p>
