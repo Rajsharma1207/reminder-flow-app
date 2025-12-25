@@ -47,6 +47,21 @@
       },
       "required": ["name", "ownerUid"]
     },
+    "Receivable": {
+      "title": "Receivable",
+      "description": "Represents an expected future income or payment for a user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this receivable." },
+        "payerName": { "type": "string", "description": "The name of the person or entity expected to pay." },
+        "amount": { "type": "number", "description": "The expected monetary amount." },
+        "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
+        "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
+        "status": { "type": "string", "enum": ["Pending", "Received", "Overdue"], "default": "Pending" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "payerName", "amount", "dueDate", "incomeType"]
+    },
     "Automation": {
       "title": "Automation",
       "description": "Defines an automated messaging workflow.",
@@ -54,15 +69,17 @@
       "properties": {
         "name": { "type": "string" },
         "ownerUid": { "type": "string", "description": "The UID of the user who owns this automation." },
-        "triggerType": { "type": "string", "enum": ["due-date", "after-invoice", "no-response", "recurring"], "description": "The event that starts the automation." },
+        "triggerType": { "type": "string", "enum": ["due-date", "after-invoice", "no-response", "recurring", "future-receivable"], "description": "The event that starts the automation." },
         "triggerConfig": {
           "type": "object",
           "properties": {
             "days": { "type": "number", "description": "e.g., days after invoice" },
-            "cron": { "type": "string", "description": "e.g., cron expression for recurring triggers" }
+            "cron": { "type": "string", "description": "e.g., cron expression for recurring triggers" },
+            "reminderTiming": { "type": "string", "enum": ["same-day", "1-day-before", "2-days-before", "custom"] }
           },
           "description": "Configuration specific to the trigger type."
         },
+        "receivableId": { "type": "string", "description": "Link to the receivable record if triggerType is 'future-receivable'." },
         "channel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
         "message": { "type": "string" },
         "status": { "type": "string", "enum": ["Active", "Paused", "Error"] },
@@ -79,13 +96,14 @@
         "properties": {
             "automationId": { "type": "string" },
             "vendorId": { "type": "string" },
+            "receivableId": { "type": "string" },
             "status": { "type": "string", "enum": ["Scheduled", "Sent", "Delivered", "Read", "Failed"] },
             "channel": { "type": "string", "enum": ["SMS", "WhatsApp", "Email"]},
             "content": { "type": "string" },
             "sentAt": { "type": "string", "format": "date-time" },
             "error": { "type": "string" }
         },
-        "required": ["automationId", "vendorId", "status", "channel", "content", "sentAt"]
+        "required": ["automationId", "status", "channel", "content", "sentAt"]
     }
   },
   "auth": {
@@ -99,6 +117,10 @@
     "/users/{userId}/vendors/{vendorId}": {
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores vendors created by a specific user."
+    },
+    "/users/{userId}/receivables/{receivableId}": {
+      "schema": { "$ref": "#/entities/Receivable" },
+      "description": "Stores a user's future receivable records."
     },
     "/automations/{automationId}": {
         "schema": { "$ref": "#/entities/Automation" },

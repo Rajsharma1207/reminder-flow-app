@@ -34,6 +34,17 @@ export type Vendor = {
   ownerUid?: string;
 };
 
+export type Receivable = {
+    id: string;
+    ownerUid: string;
+    payerName: string;
+    amount: number;
+    dueDate: string; // ISO string
+    incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other';
+    status: 'Pending' | 'Received' | 'Overdue';
+    createdAt: any; // serverTimestamp
+};
+
 export type Automation = {
   id: string;
   name: string;
@@ -44,6 +55,7 @@ export type Automation = {
   status: 'Active' | 'Paused' | 'Error';
   ownerUid: string;
   vendors?: string[];
+  receivableId?: string;
   lastRun?: string;
   nextExecutionAt?: string;
   createdAt?: any;
