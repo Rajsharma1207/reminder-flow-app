@@ -1,7 +1,7 @@
 'use client';
-import { useState, use } from 'react';
+import { useState, use, useEffect } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { useRouter, notFound } from 'next/navigation';
 import {
   ChevronLeft,
   Mail,
@@ -15,7 +15,7 @@ import {
   AlarmClock,
   Edit,
 } from 'lucide-react';
-import { vendors, activityLogs } from '@/lib/placeholder-data';
+import { activityLogs } from '@/lib/placeholder-data';
 import type { Vendor } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -121,13 +121,36 @@ const channelIcons = {
 }
 
 export default function VendorDetailPage({
-  params: paramsPromise,
+  params,
 }: {
-  params: Promise<{ vendorId: string }>;
+  params: { vendorId: string };
 }) {
-  const params = use(paramsPromise);
+  const [vendor, setVendor] = useState<Vendor | null>(null);
   const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
-  const vendor = vendors.find(v => v.id === params.vendorId);
+  
+  useEffect(() => {
+    const storedVendor = sessionStorage.getItem('currentVendor');
+    if (storedVendor) {
+        const parsedVendor = JSON.parse(storedVendor);
+        if(parsedVendor.id === params.vendorId) {
+            setVendor(parsedVendor);
+        } else {
+             notFound();
+        }
+    } else {
+        notFound();
+    }
+  }, [params.vendorId]);
+
+
+  if (!vendor) {
+    return (
+        <div className="flex w-full flex-col items-center justify-center pt-20">
+            <p>Loading vendor details...</p>
+        </div>
+    );
+  }
+
   const vendorActivity = activityLogs.filter(
     log => log.vendor.id === params.vendorId
   );
@@ -136,9 +159,6 @@ export default function VendorDetailPage({
   const totalSales = vendorActivity.reduce((acc, log) => acc + (log.amount || 0), 0);
   const totalTransactions = vendorActivity.length;
 
-  if (!vendor) {
-    notFound();
-  }
 
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 

@@ -1,5 +1,6 @@
 
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
 import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users } from 'lucide-react';
 import {
@@ -24,7 +25,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
   } from "@/components/ui/dropdown-menu"
-import { vendors } from '@/lib/placeholder-data';
+import { vendors as initialVendors } from '@/lib/placeholder-data';
 import type { Vendor } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -51,8 +52,13 @@ const channelIcons = {
 function VendorCard({ vendor }: { vendor: Vendor }) {
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 
+  const handleLinkClick = () => {
+    sessionStorage.setItem('currentVendor', JSON.stringify(vendor));
+  }
+
   return (
     <Card className="shadow-sm hover:shadow-lg transition-shadow duration-300 flex flex-col">
+      <Link href={`/dashboard/vendors/${vendor.id}`} onClick={handleLinkClick} className="flex flex-col h-full">
       <CardHeader>
         <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
@@ -67,14 +73,14 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             </div>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={(e) => e.preventDefault()}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={(e) => {e.preventDefault(); e.stopPropagation();}}>
                         <MoreVertical className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
-                    <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
-                    <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
+                    <DropdownMenuItem onClick={(e) => {e.preventDefault(); e.stopPropagation();}}><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
+                    <DropdownMenuItem onClick={(e) => {e.preventDefault(); e.stopPropagation();}}><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
+                    <DropdownMenuItem onClick={(e) => {e.preventDefault(); e.stopPropagation();}}><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -142,12 +148,35 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
       <CardFooter>
         <p className="text-xs text-muted-foreground">Last contacted: {vendor.lastContacted}</p>
       </CardFooter>
+      </Link>
     </Card>
   );
 }
 
 
 export default function VendorsPage() {
+  const [vendors, setVendors] = useState<Vendor[]>(initialVendors);
+  const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
+  
+  const handleVendorAdded = (newVendor: Omit<Vendor, 'id'>) => {
+    const vendorWithId: Vendor = {
+        ...newVendor,
+        id: `vendor-${Date.now()}`,
+        avatarUrl: `https://i.pravatar.cc/150?u=${Date.now()}`,
+        lastContacted: 'Never',
+        consent: 'Granted',
+        timezone: 'UTC',
+        status: 'Pending',
+        responseTimes: [],
+        preferredChannel: 'Email',
+        workingHours: '09:00-17:00',
+        language: 'en',
+        paymentCycle: 'Monthly'
+    };
+    setVendors(prevVendors => [vendorWithId, ...prevVendors]);
+    setIsAddVendorOpen(false);
+  };
+
   return (
     <div className="flex min-h-screen w-full flex-col">
        <header className="mb-8 flex items-center justify-between">
@@ -161,7 +190,7 @@ export default function VendorsPage() {
         </div>
         <div className="flex items-center gap-2">
             <Button variant="outline"><Upload className="mr-2 h-4 w-4" /> Import CSV</Button>
-            <Dialog>
+            <Dialog open={isAddVendorOpen} onOpenChange={setIsAddVendorOpen}>
               <DialogTrigger asChild>
                 <Button><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
               </DialogTrigger>
@@ -172,7 +201,7 @@ export default function VendorsPage() {
                     Fill in the details below to add a new vendor to your list.
                   </DialogDescription>
                 </DialogHeader>
-                <AddVendorForm />
+                <AddVendorForm onVendorAdded={handleVendorAdded} />
               </DialogContent>
             </Dialog>
         </div>
@@ -187,9 +216,7 @@ export default function VendorsPage() {
         {vendors.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {vendors.map(vendor => (
-              <Link href={`/dashboard/vendors/${vendor.id}`} key={vendor.id}>
-                <VendorCard vendor={vendor} />
-              </Link>
+              <VendorCard vendor={vendor} key={vendor.id} />
             ))}
           </div>
         ) : (
@@ -198,7 +225,7 @@ export default function VendorsPage() {
               <Users className="mx-auto h-12 w-12 mb-4" />
               <h3 className="text-lg font-semibold text-foreground">No Vendors Found</h3>
               <p>Get started by adding your first vendor.</p>
-              <Dialog>
+              <Dialog open={isAddVendorOpen} onOpenChange={setIsAddVendorOpen}>
                 <DialogTrigger asChild>
                   <Button className="mt-4"><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
                 </DialogTrigger>
@@ -209,7 +236,7 @@ export default function VendorsPage() {
                       Fill in the details below to add a new vendor to your list.
                     </DialogDescription>
                   </DialogHeader>
-                  <AddVendorForm />
+                  <AddVendorForm onVendorAdded={handleVendorAdded} />
                 </DialogContent>
               </Dialog>
             </CardContent>
