@@ -1,5 +1,6 @@
 
 'use client';
+import { useRouter } from 'next/navigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,9 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { signOutUser } from '@/firebase/auth/auth';
+import { LogOut } from 'lucide-react';
 
 export default function SettingsPage() {
   const { toast } = useToast();
+  const router = useRouter();
 
   const handleTestConnection = (service: string) => {
     toast({
@@ -28,6 +32,23 @@ export default function SettingsPage() {
         description: 'Your credentials have been securely stored.',
     });
     // This would save to a secure backend, not client-side.
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOutUser();
+      toast({
+        title: 'Logged Out',
+        description: 'You have been successfully logged out.',
+      });
+      router.push('/');
+    } catch (error: any) {
+       toast({
+        title: 'Logout Failed',
+        description: error.message || 'An unexpected error occurred.',
+        variant: 'destructive',
+      });
+    }
   };
 
 
@@ -129,9 +150,9 @@ export default function SettingsPage() {
         <Card>
             <CardHeader>
                 <CardTitle>Account & Billing</CardTitle>
-                <CardDescription>Manage your subscription and billing details.</CardDescription>
+                <CardDescription>Manage your subscription, billing details, and log out.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-6">
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                     <div>
                         <p className="font-semibold">Pro Plan</p>
@@ -139,6 +160,11 @@ export default function SettingsPage() {
                     </div>
                     <Button>Manage Subscription</Button>
                 </div>
+                <Separator />
+                <Button variant="outline" onClick={handleSignOut}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Log Out
+                </Button>
             </CardContent>
         </Card>
 
