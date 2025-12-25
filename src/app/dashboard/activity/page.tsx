@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -16,19 +16,22 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { activityLogs } from '@/lib/placeholder-data';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { History, Search } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from 'recharts';
+  Search,
+  History,
+  Download,
+  MoreVertical,
+  RefreshCw,
+  X,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -36,7 +39,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import type { MessageLog } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { addDays, format } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -49,50 +59,140 @@ const statusStyles: { [key: string]: string } = {
     'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
-const processChartData = (
-  logs: typeof activityLogs,
-  filter: 'day' | 'month' | 'year'
-) => {
-  const dataMap = new Map<string, number>();
+const statusOptions = ['Sent', 'Scheduled', 'Delivered', 'Read', 'Failed'];
 
-  logs.forEach(log => {
-    if (log.amount) {
-      const date = new Date(log.timestamp);
-      let key: string;
+function ActivitySkeleton() {
+  return (
+    <div className="space-y-4">
+      {[...Array(5)].map(i => (
+        <div key={i} className="flex items-center space-x-4 p-4 border rounded-lg">
+            <Skeleton className="h-8 w-8 rounded-full" />
+            <div className="flex-1"><Skeleton className="h-4 w-3/4" /></div>
+            <div className="w-24"><Skeleton className="h-4 w-full" /></div>
+            <div className="w-24"><Skeleton className="h-4 w-full" /></div>
+            <div className="w-24 text-right"><Skeleton className="h-4 w-12 ml-auto" /></div>
+            <div className="w-32 text-right"><Skeleton className="h-4 w-full" /></div>
+             <div className="w-10 text-right"><Skeleton className="h-8 w-8 rounded-md" /></div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
-      if (filter === 'day') {
-        key = date.toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-        });
-      } else if (filter === 'month') {
-        key = date.toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'short',
-        });
-      } else {
-        key = date.getFullYear().toString();
-      }
-
-      dataMap.set(key, (dataMap.get(key) || 0) + log.amount);
-    }
-  });
-
-  return Array.from(dataMap.entries())
-    .map(([date, total]) => ({ date, total }))
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-};
-
-const chartConfig = {
-  total: {
-    label: 'Total Amount',
-    color: 'hsl(var(--primary))',
-  },
-};
 
 export default function ActivityPage() {
-  const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
-  const chartData = processChartData(activityLogs, filter);
+  const { toast } = useToast();
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const {
+    data: activityLogs,
+    loading,
+    error,
+  } = useCollection<MessageLog>(
+    firestore,
+    `users/${user?.uid}/messageLogs`,
+    user?.uid
+  );
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: addDays(new Date(), -30),
+    to: new Date(),
+  });
+
+  const filteredLogs = useMemo(() => {
+    return activityLogs
+      .filter(log => {
+        const logDate = new Date(log.timestamp);
+        const isInDateRange =
+          !dateRange ||
+          !dateRange.from ||
+          !dateRange.to ||
+          (logDate >= dateRange.from && logDate <= dateRange.to);
+
+        const matchesSearch =
+          !searchTerm ||
+          log.vendor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          log.message.toLowerCase().includes(searchTerm.toLowerCase());
+
+        const matchesStatus =
+          statusFilter === 'all' || log.status === statusFilter;
+
+        return isInDateRange && matchesSearch && matchesStatus;
+      })
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  }, [activityLogs, searchTerm, statusFilter, dateRange]);
+
+  const handleExport = () => {
+    if (filteredLogs.length === 0) {
+      toast({
+        title: 'No data to export',
+        description: 'There are no logs matching the current filters.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const headers = [
+      'ID',
+      'Vendor Name',
+      'Message',
+      'Channel',
+      'Status',
+      'Timestamp',
+      'Amount',
+      'Error',
+    ];
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [
+        headers.join(','),
+        ...filteredLogs.map(log =>
+          [
+            log.id,
+            `"${log.vendor.name}"`,
+            `"${log.message.replace(/"/g, '""')}"`,
+            log.channel,
+            log.status,
+            new Date(log.timestamp).toISOString(),
+            log.amount || '',
+            `"${log.error ? log.error.replace(/"/g, '""') : ''}"`,
+          ].join(',')
+        ),
+      ].join('\n');
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', 'activity_logs.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast({
+      title: 'Export Successful',
+      description: `${filteredLogs.length} log entries have been exported.`,
+    });
+  };
+
+  const handleRetry = (logId: string) => {
+    // Placeholder for future implementation with Cloud Functions
+    toast({
+      title: 'Retrying Message...',
+      description: `Request to retry message ${logId} has been sent.`,
+    });
+    console.log(`Retry requested for message log: ${logId}`);
+  };
+
+  const hasActiveFilters = searchTerm || statusFilter !== 'all' || dateRange;
+
+  const clearFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('all');
+    setDateRange({ from: addDays(new Date(), -30), to: new Date() });
+  }
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -102,97 +202,61 @@ export default function ActivityPage() {
             Activity Log
           </h1>
           <p className="text-muted-foreground">
-            Track the status and deal amounts of all your automated messages.
+            Track the status and details of all your automated messages.
           </p>
         </div>
+        <Button onClick={handleExport}>
+          <Download className="mr-2 h-4 w-4" /> Export CSV
+        </Button>
       </header>
       <main className="flex flex-col gap-8">
-        <Card>
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <div>
-                <CardTitle>Sales Activity</CardTitle>
-                <CardDescription>
-                  A summary of total deal amounts over time.
-                </CardDescription>
-              </div>
-              <Select
-                value={filter}
-                onValueChange={(value: 'day' | 'month' | 'year') =>
-                  setFilter(value)
-                }
-              >
-                <SelectTrigger className="w-[120px]">
-                  <SelectValue placeholder="Filter by" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">Day</SelectItem>
-                  <SelectItem value="month">Month</SelectItem>
-                  <SelectItem value="year">Year</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {chartData.length > 0 ? (
-              <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
-                <BarChart data={chartData} accessibilityLayer>
-                  <XAxis
-                    dataKey="date"
-                    tickLine={false}
-                    axisLine={false}
-                    tickMargin={8}
-                    tickFormatter={value => {
-                      const date = new Date(value);
-                      if (filter === 'day')
-                        return date.toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                        });
-                      if (filter === 'month')
-                        return date.toLocaleDateString('en-US', {
-                          month: 'short',
-                        });
-                      return value;
-                    }}
-                  />
-                  <YAxis
-                    stroke="#888888"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={value => `$${value / 1000}k`}
-                  />
-                  <Tooltip
-                    cursor={{ fill: 'hsla(var(--muted))' }}
-                    content={<ChartTooltipContent />}
-                  />
-                  <Bar dataKey="total" fill="var(--color-total)" radius={4} />
-                </BarChart>
-              </ChartContainer>
-            ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                <p>No sales data to display yet.</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
         <Card>
           <CardHeader>
             <CardTitle>All Messages</CardTitle>
             <CardDescription>
               A complete log of every message sent, scheduled, or failed.
             </CardDescription>
-            <div className="relative pt-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search logs..."
-                className="pl-9 w-full md:w-1/3"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search by vendor or message..."
+                  className="pl-9 w-full"
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                />
+              </div>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  {statusOptions.map(status => (
+                    <SelectItem key={status} value={status}>
+                      {status}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-2">
+                 <DateRangePicker
+                    range={dateRange}
+                    onRangeChange={setDateRange}
+                    className="w-full"
+                  />
+                  {hasActiveFilters && (
+                    <Button variant="ghost" size="icon" onClick={clearFilters}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+              </div>
             </div>
           </CardHeader>
           <CardContent>
-            {activityLogs.length > 0 ? (
+            {loading && <ActivitySkeleton />}
+            {error && <p className="text-destructive text-center py-10">Error loading activity logs: {error.message}</p>}
+            {!loading && filteredLogs.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -202,24 +266,14 @@ export default function ActivityPage() {
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-right">Timestamp</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {activityLogs.map(log => (
+                  {filteredLogs.map(log => (
                     <TableRow key={log.id}>
                       <TableCell>
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage
-                              src={log.vendor.avatarUrl}
-                              alt={log.vendor.name}
-                            />
-                            <AvatarFallback>
-                              {log.vendor.name.charAt(0)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="font-medium">{log.vendor.name}</span>
-                        </div>
+                        <span className="font-medium">{log.vendor.name}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-xs truncate">
                         {log.message}
@@ -228,29 +282,58 @@ export default function ActivityPage() {
                       <TableCell>
                         <Badge
                           variant="outline"
-                          className={cn('font-normal', statusStyles[log.status])}
+                          className={cn(
+                            'font-normal',
+                            statusStyles[log.status]
+                          )}
                         >
                           {log.status}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {log.amount
-                          ? `$${log.amount.toLocaleString()}`
-                          : '-'}
+                        {log.amount ? `$${log.amount.toLocaleString()}` : '-'}
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground">
                         {new Date(log.timestamp).toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {log.status === 'Failed' && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                aria-haspopup="true"
+                                size="icon"
+                                variant="ghost"
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() => handleRetry(log.id)}
+                              >
+                                <RefreshCw className="mr-2 h-4 w-4" /> Retry
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             ) : (
-               <div className="text-center py-20 text-muted-foreground">
-                <History className="mx-auto h-12 w-12 mb-4" />
-                <h3 className="text-lg font-semibold text-foreground">No Message Logs</h3>
-                <p>Sent messages will appear here.</p>
-              </div>
+              !loading && (
+                <div className="text-center py-20 text-muted-foreground">
+                  <History className="mx-auto h-12 w-12 mb-4" />
+                  <h3 className="text-lg font-semibold text-foreground">
+                    No Message Logs Found
+                  </h3>
+                  <p>Messages will appear here once automations are running.</p>
+                  {activityLogs.length > 0 && <p className="mt-2 text-sm">Try adjusting or clearing your filters.</p>}
+                </div>
+              )
             )}
           </CardContent>
         </Card>
