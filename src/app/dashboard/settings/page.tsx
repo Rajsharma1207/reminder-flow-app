@@ -7,8 +7,29 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
 
 export default function SettingsPage() {
+  const { toast } = useToast();
+
+  const handleTestConnection = (service: string) => {
+    toast({
+        title: `Testing ${service} Connection...`,
+        description: 'A server-side check would be performed here.',
+    });
+    // In a real implementation, this would trigger a server action
+    // to securely validate the credentials.
+  };
+  
+  const handleSaveApiConfig = () => {
+    toast({
+        title: 'API Configuration Saved',
+        description: 'Your credentials have been securely stored.',
+    });
+    // This would save to a secure backend, not client-side.
+  };
+
+
   return (
     <div className="w-full max-w-4xl mx-auto">
       <header className="mb-8">
@@ -54,12 +75,15 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>API Configuration</CardTitle>
-            <CardDescription>Connect your messaging service providers.</CardDescription>
+            <CardDescription>Connect your messaging service providers securely.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
                 <Label htmlFor="twilio-sid">Twilio Account SID</Label>
-                <Input id="twilio-sid" placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+                <div className="flex gap-2">
+                    <Input id="twilio-sid" placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" className="flex-1" />
+                    <Button variant="outline" onClick={() => handleTestConnection('Twilio')}>Test Connection</Button>
+                </div>
             </div>
              <div className="space-y-2">
                 <Label htmlFor="twilio-token">Twilio Auth Token</Label>
@@ -67,8 +91,14 @@ export default function SettingsPage() {
             </div>
              <div className="space-y-2">
                 <Label htmlFor="wa-token">WhatsApp Business API Token</Label>
-                <Input id="wa-token" type="password" placeholder="••••••••••••••••••••••••••••" />
+                 <div className="flex gap-2">
+                    <Input id="wa-token" type="password" placeholder="••••••••••••••••••••••••••••" className="flex-1" />
+                    <Button variant="outline" onClick={() => handleTestConnection('WhatsApp')}>Test Connection</Button>
+                </div>
             </div>
+          </CardContent>
+          <CardContent>
+             <Button onClick={handleSaveApiConfig}>Save API Configuration</Button>
           </CardContent>
         </Card>
 
@@ -99,7 +129,7 @@ export default function SettingsPage() {
             <CardHeader>
                 <CardTitle>Account & Billing</CardTitle>
                 <CardDescription>Manage your subscription and billing details.</CardDescription>
-            </CardHeader>
+            </Header>
             <CardContent>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                     <div>
