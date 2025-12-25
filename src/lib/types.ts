@@ -44,6 +44,7 @@ export type Automation = {
   ownerUid: string;
   vendors?: string[];
   lastRun?: string;
+  nextExecutionAt?: string;
 };
 
 export type MessageTask = {
@@ -62,10 +63,11 @@ export type MessageLog = {
   id: string;
   taskId: string;
   vendor: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>;
-  status: 'Delivered' | 'Read' | 'Failed' | 'Sent';
+  status: 'Delivered' | 'Read' | 'Failed' | 'Sent' | 'Scheduled';
   message: string;
   channel: 'SMS' | 'WhatsApp' | 'Email';
   timestamp: string;
+  sentAt?: string;
   amount?: number;
   error?: string;
 };
