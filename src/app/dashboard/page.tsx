@@ -6,10 +6,12 @@ import {
   AlertTriangle,
   Clock,
   CreditCard,
+  Bell,
+  AlertCircle,
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import type { Automation, MessageLog, Vendor } from '@/lib/types';
-import { isToday } from 'date-fns';
+import { isToday, format, isPast } from 'date-fns';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +33,13 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -60,37 +69,53 @@ function DashboardSkeleton() {
           </Card>
         ))}
       </div>
-      <Card>
-        <CardHeader className="flex flex-row items-center">
-          <div className="grid gap-2">
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>
-              An overview of the latest messages sent and scheduled.
-            </CardDescription>
-          </div>
-          <Button asChild size="sm" className="ml-auto gap-1">
-            <Link href="/dashboard/activity">
-              View All
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="flex items-center gap-4">
-                <Skeleton className="h-8 w-8 rounded-full" />
-                <div className="flex-1">
-                  <Skeleton className="h-4 w-1/3" />
+       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
+        <Card>
+            <CardHeader>
+                <CardTitle>Recent Activity</CardTitle>
+                <CardDescription>
+                An overview of the latest messages.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+            <div className="space-y-4">
+                {[...Array(5)].map((_, i) => (
+                <div key={i} className="flex items-center gap-4">
+                    <Skeleton className="h-8 w-8 rounded-full" />
+                    <div className="flex-1">
+                    <Skeleton className="h-4 w-1/3" />
+                    </div>
+                    <Skeleton className="h-4 w-1/6" />
+                    <Skeleton className="h-4 w-1/6" />
+                    <Skeleton className="h-4 w-1/6" />
                 </div>
-                <Skeleton className="h-4 w-1/6" />
-                <Skeleton className="h-4 w-1/6" />
-                <Skeleton className="h-4 w-1/6" />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+                ))}
+            </div>
+            </CardContent>
+        </Card>
+         <Card>
+            <CardHeader>
+                <CardTitle>Today's Priorities</CardTitle>
+                <CardDescription>
+                Upcoming automations scheduled for today.
+                </CardDescription>
+            </CardHeader>
+             <CardContent>
+                <div className="space-y-4">
+                {[...Array(3)].map((_, i) => (
+                    <div key={i} className="flex items-center gap-4">
+                        <Skeleton className="h-8 w-8 rounded-md" />
+                        <div className="flex-1">
+                            <Skeleton className="h-4 w-1/2" />
+                            <Skeleton className="h-3 w-1/3 mt-1" />
+                        </div>
+                        <Skeleton className="h-4 w-1/4" />
+                    </div>
+                ))}
+                </div>
+            </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -100,7 +125,7 @@ export default function DashboardPage() {
   const { user } = useUser();
 
   const { data: automations, loading: automationsLoading } =
-    useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
+    useCollection<Automation>(firestore, `/automations`, user?.uid);
 
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
@@ -114,7 +139,7 @@ export default function DashboardPage() {
     user?.uid
   );
 
-  const scheduledToday = automations.filter(
+  const scheduledTodayCount = automations.filter(
     a => a.nextExecutionAt && isToday(new Date(a.nextExecutionAt))
   ).length;
   
@@ -131,11 +156,16 @@ export default function DashboardPage() {
   const recentActivity = messageLogs
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .slice(0, 5);
+  
+  const todaysPriorities = automations
+    .filter(a => a.nextExecutionAt && isToday(new Date(a.nextExecutionAt)))
+    .sort((a, b) => new Date(a.nextExecutionAt!).getTime() - new Date(b.nextExecutionAt!).getTime())
+    .slice(0, 3);
 
   const summaryCards = [
     {
       label: 'Messages Scheduled Today',
-      value: scheduledToday.toString(),
+      value: scheduledTodayCount.toString(),
       icon: Clock,
       description: 'Automations set to run today.',
     },
@@ -197,76 +227,130 @@ export default function DashboardPage() {
                 </Card>
               ))}
             </div>
-            <Card className="shadow-sm">
-              <CardHeader className="flex flex-row items-center">
-                <div className="grid gap-2">
-                  <CardTitle>Recent Activity</CardTitle>
-                  <CardDescription>
-                    An overview of the latest messages sent and scheduled.
-                  </CardDescription>
-                </div>
-                <Button asChild size="sm" className="ml-auto gap-1">
-                  <Link href="/dashboard/activity">
-                    View All
-                    <ArrowUpRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {recentActivity.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Vendor</TableHead>
-                        <TableHead>Channel</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Time</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {recentActivity.map(log => (
-                        <TableRow key={log.id}>
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <Avatar className="h-8 w-8">
-                                <AvatarImage
-                                  src={log.vendor.avatarUrl}
-                                  alt={log.vendor.name}
-                                />
-                                <AvatarFallback>
-                                  {log.vendor.name.charAt(0)}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div className="font-medium">
-                                {log.vendor.name}
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>{log.channel}</TableCell>
-                          <TableCell>
-                            <Badge
-                              className={cn('border-none', statusStyles[log.status])}
-                            >
-                              {log.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right text-muted-foreground">
-                            {new Date(log.timestamp).toLocaleTimeString()}
-                          </TableCell>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
+                <Card className="shadow-sm">
+                <CardHeader className="flex flex-row items-center">
+                    <div className="grid gap-2">
+                    <CardTitle>Recent Activity</CardTitle>
+                    <CardDescription>
+                        An overview of the latest messages sent and scheduled.
+                    </CardDescription>
+                    </div>
+                    <Button asChild size="sm" className="ml-auto gap-1">
+                    <Link href="/dashboard/activity">
+                        View All
+                        <ArrowUpRight className="h-4 w-4" />
+                    </Link>
+                    </Button>
+                </CardHeader>
+                <CardContent>
+                    {recentActivity.length > 0 ? (
+                    <Table>
+                        <TableHeader>
+                        <TableRow>
+                            <TableHead>Vendor</TableHead>
+                            <TableHead>Channel</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Time</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <div className="text-center py-12 text-muted-foreground">
-                    <p>No recent activity yet.</p>
-                    <p className="text-sm">
-                      Create an automation to get started.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                        </TableHeader>
+                        <TableBody>
+                        {recentActivity.map(log => (
+                            <TableRow key={log.id}>
+                            <TableCell>
+                                <div className="flex items-center gap-3">
+                                <Avatar className="h-8 w-8">
+                                    <AvatarImage
+                                    src={log.vendor.avatarUrl}
+                                    alt={log.vendor.name}
+                                    />
+                                    <AvatarFallback>
+                                    {log.vendor.name.charAt(0)}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <div className="font-medium">
+                                    {log.vendor.name}
+                                </div>
+                                </div>
+                            </TableCell>
+                            <TableCell>{log.channel}</TableCell>
+                            <TableCell>
+                                <Badge
+                                className={cn('border-none', statusStyles[log.status])}
+                                >
+                                {log.status}
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="text-right text-muted-foreground">
+                                {new Date(log.timestamp).toLocaleTimeString()}
+                            </TableCell>
+                            </TableRow>
+                        ))}
+                        </TableBody>
+                    </Table>
+                    ) : (
+                    <div className="text-center py-12 text-muted-foreground">
+                        <p>No recent activity yet.</p>
+                        <p className="text-sm">
+                        Create an automation to get started.
+                        </p>
+                    </div>
+                    )}
+                </CardContent>
+                </Card>
+
+                 <Card className="shadow-sm">
+                    <CardHeader>
+                        <CardTitle>Today's Priorities</CardTitle>
+                        <CardDescription>Upcoming automations scheduled for today.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {todaysPriorities.length > 0 ? (
+                        <div className="space-y-4">
+                            {todaysPriorities.map(auto => {
+                                const automationVendors = vendors.filter(v => auto.vendors?.includes(v.id));
+                                const isOverdue = automationVendors.some(v => v.status === 'Overdue');
+                                const hasExecuted = isPast(new Date(auto.nextExecutionAt!));
+                                return (
+                                <div key={auto.id} className="flex items-start gap-4 p-3 rounded-lg hover:bg-muted/50">
+                                    <div className={cn("mt-1 p-2 rounded-full", isOverdue ? 'bg-red-100 dark:bg-red-900/50' : 'bg-primary/10')}>
+                                        <Bell className={cn("h-4 w-4", isOverdue ? 'text-red-600' : 'text-primary')} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <p className="font-medium">{auto.name}</p>
+                                        <p className="text-xs text-muted-foreground truncate max-w-xs">
+                                        Vendors: {automationVendors.map(v => v.name).join(', ') || 'None'}
+                                        </p>
+                                    </div>
+                                    <div className="text-right text-sm flex items-center gap-2">
+                                        {isOverdue && (
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                <TooltipTrigger>
+                                                    <AlertCircle className="h-4 w-4 text-red-500" />
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>One or more vendors are overdue.</p>
+                                                </TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        )}
+                                        <Badge variant={hasExecuted ? 'secondary' : 'outline'} className="font-normal">
+                                            {format(new Date(auto.nextExecutionAt!), 'h:mm a')}
+                                        </Badge>
+                                    </div>
+                                </div>
+                                );
+                            })}
+                        </div>
+                        ) : (
+                        <div className="text-center py-12 text-muted-foreground">
+                             <p>No automations scheduled for today.</p>
+                        </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
           </>
         )}
       </main>
