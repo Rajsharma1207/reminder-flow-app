@@ -36,7 +36,7 @@ interface AddVendorFormProps {
 
 export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
   const { toast } = useToast();
-  const { addVendor, vendors } = useVendor();
+  const { addVendor, vendors, loading } = useVendor();
 
   const form = useForm<AddVendorFormValues>({
     resolver: zodResolver(formSchema),
@@ -118,8 +118,8 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full">
-          Add Vendor
+        <Button type="submit" className="w-full" disabled={loading}>
+          {loading ? 'Please wait...' : 'Add Vendor'}
         </Button>
       </form>
     </Form>
