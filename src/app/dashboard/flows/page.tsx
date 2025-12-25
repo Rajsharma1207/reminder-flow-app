@@ -1,6 +1,6 @@
 
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PlusCircle, MoreVertical, Play, Pause, Trash2, AlertCircle, Workflow } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
+import { query, collection, orderBy } from 'firebase/firestore';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -43,7 +44,16 @@ const statusStyles: { [key in Automation['status']]: string } = {
 export default function AutomationsPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const { data: automations, loading, error } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
+
+  const automationsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/automations`),
+      orderBy('createdAt', 'desc')
+    );
+  }, [firestore, user]);
+
+  const { data: automations, loading, error } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid, automationsQuery);
 
   const toggleStatus = (id: string, currentStatus: Automation['status']) => {
     if (!user) return;
@@ -77,7 +87,7 @@ export default function AutomationsPage() {
             <CardHeader>
                 <CardTitle>Your Automations</CardTitle>
                 <CardDescription>
-                A list of all automations in your account.
+                A list of all automations in your account, sorted by the most recently created.
                 </CardDescription>
             </CardHeader>
             <CardContent>

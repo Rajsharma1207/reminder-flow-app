@@ -1,54 +1,79 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   onSnapshot,
   collection,
-  query,
+  query as firestoreQuery,
+  orderBy,
   where,
   type Firestore,
   type DocumentData,
   type Query,
+  type FirestoreError,
 } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
+
+/**
+ * A hook to fetch a collection from Firestore with real-time updates.
+ *
+ * @param firestore - The Firestore instance.
+ * @param path - The path to the collection.
+ * @param uid - The user's UID to ensure data is fetched only for the logged-in user. If not provided, the hook will not fetch data.
+ * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
+ * @returns An object containing the collection data, loading state, and any errors.
+ */
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
   path: string,
-  uid?: string | null
+  uid?: string | null,
+  q?: Query<DocumentData> | null
 ) {
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<FirestoreError | null>(null);
+
+  // Memoize the query to prevent re-renders unless the path or query itself changes.
+  const memoizedQuery = useMemo(() => {
+    if (!uid) return null;
+    // If a custom query is passed, use it.
+    if (q) return q;
+    // Otherwise, create a default query for the given path.
+    return firestoreQuery(collection(firestore, path));
+  }, [firestore, path, uid, q]);
+
 
   useEffect(() => {
-    if (!uid) {
+    if (!memoizedQuery) {
       setLoading(false);
       return;
     }
 
-    // The path is now the full path to the collection, e.g. `users/${uid}/automations`
-    const collectionRef = collection(firestore, path);
-    
-    // The query is now just the collection ref, as the path already includes the user ID.
-    // If you needed to filter further, you would add where() clauses here.
-    const q: Query<DocumentData> = collectionRef;
-
     const unsubscribe = onSnapshot(
-      q,
+      memoizedQuery,
       (snapshot) => {
         const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as T));
         setData(docs);
         setLoading(false);
       },
-      (err) => {
+      (err: FirestoreError) => {
         console.error(`Error fetching collection at ${path}:`, err);
+        
+        const permissionError = new FirestorePermissionError({
+          path: path,
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+
         setError(err);
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [firestore, path, uid]);
+  }, [memoizedQuery, path]);
 
   return { data, loading, error };
 }
