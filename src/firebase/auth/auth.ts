@@ -22,9 +22,9 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 
-import { initializeFirebase } from '..';
+import { useFirebase } from '@/firebase';
 
-const { auth, firestore } = initializeFirebase();
+const { auth, firestore } = useFirebase();
 
 /* ---------------- TYPES ---------------- */
 
