@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
   Send,
@@ -8,10 +9,15 @@ import {
   CreditCard,
   Bell,
   AlertCircle,
+  CheckCircle2,
+  XCircle,
+  Clock3,
+  Mail,
+  MessageCircle,
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import type { Automation, MessageLog, Vendor } from '@/lib/types';
-import { isToday, format, isPast } from 'date-fns';
+import { isToday, format, isPast, isWithin24Hours } from 'date-fns';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -52,6 +58,21 @@ const statusStyles: { [key: string]: string } = {
     'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
+const statusIcons: { [key: string]: React.ElementType } = {
+    Sent: Send,
+    Scheduled: Clock3,
+    Delivered: CheckCircle2,
+    Read: CheckCircle2,
+    Failed: XCircle,
+};
+
+const channelIcons: { [key: string]: React.ElementType } = {
+    Email: Mail,
+    SMS: MessageCircle,
+    WhatsApp: MessageCircle,
+}
+
+
 function DashboardSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-8">
@@ -78,9 +99,9 @@ function DashboardSkeleton() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-            <div className="space-y-4">
-                {[...Array(5)].map((_, i) => (
-                <div key={i} className="flex items-center gap-4">
+            <div className="space-y-2">
+                {[...Array(10)].map((_, i) => (
+                <div key={i} className="flex items-center gap-4 p-2 rounded-md">
                     <Skeleton className="h-8 w-8 rounded-full" />
                     <div className="flex-1">
                     <Skeleton className="h-4 w-1/3" />
@@ -123,6 +144,7 @@ function DashboardSkeleton() {
 export default function DashboardPage() {
   const firestore = useFirestore();
   const { user } = useUser();
+  const router = useRouter();
 
   const { data: automations, loading: automationsLoading } =
     useCollection<Automation>(firestore, `/automations`, user?.uid);
@@ -140,7 +162,7 @@ export default function DashboardPage() {
   );
 
   const scheduledTodayCount = automations.filter(
-    a => a.nextExecutionAt && isToday(new Date(a.nextExecutionAt))
+    a => a.nextExecutionAt && isWithin24Hours(new Date(a.nextExecutionAt), new Date()) && isPast(new Date(a.nextExecutionAt)) === false
   ).length;
   
   const messagesSentToday = messageLogs.filter(
@@ -155,7 +177,7 @@ export default function DashboardPage() {
 
   const recentActivity = messageLogs
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .slice(0, 5);
+    .slice(0, 10);
   
   const todaysPriorities = automations
     .filter(a => a.nextExecutionAt && isToday(new Date(a.nextExecutionAt)))
@@ -167,7 +189,7 @@ export default function DashboardPage() {
       label: 'Messages Scheduled Today',
       value: scheduledTodayCount.toString(),
       icon: Clock,
-      description: 'Automations set to run today.',
+      description: 'Automations set to run in the next 24 hours.',
     },
     {
       label: 'Messages Sent Today',
@@ -255,37 +277,44 @@ export default function DashboardPage() {
                         </TableRow>
                         </TableHeader>
                         <TableBody>
-                        {recentActivity.map(log => (
-                            <TableRow key={log.id}>
-                            <TableCell>
-                                <div className="flex items-center gap-3">
-                                <Avatar className="h-8 w-8">
-                                    <AvatarImage
-                                    src={log.vendor.avatarUrl}
-                                    alt={log.vendor.name}
-                                    />
-                                    <AvatarFallback>
-                                    {log.vendor.name.charAt(0)}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <div className="font-medium">
-                                    {log.vendor.name}
-                                </div>
-                                </div>
-                            </TableCell>
-                            <TableCell>{log.channel}</TableCell>
-                            <TableCell>
-                                <Badge
-                                className={cn('border-none', statusStyles[log.status])}
-                                >
-                                {log.status}
-                                </Badge>
-                            </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                                {new Date(log.timestamp).toLocaleTimeString()}
-                            </TableCell>
-                            </TableRow>
-                        ))}
+                        {recentActivity.map(log => {
+                            const StatusIcon = statusIcons[log.status];
+                            const ChannelIcon = channelIcons[log.channel];
+                            return (
+                                <TableRow key={log.id} className="cursor-pointer" onClick={() => router.push('/dashboard/activity')}>
+                                <TableCell>
+                                    <div className="flex items-center gap-3">
+                                    <Avatar className="h-8 w-8">
+                                        <AvatarImage
+                                        src={log.vendor.avatarUrl}
+                                        alt={log.vendor.name}
+                                        />
+                                        <AvatarFallback>
+                                        {log.vendor.name.charAt(0)}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    <div className="font-medium">
+                                        {log.vendor.name}
+                                    </div>
+                                    </div>
+                                </TableCell>
+                                <TableCell>
+                                    {ChannelIcon && <ChannelIcon className="h-4 w-4 text-muted-foreground" />}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge
+                                    className={cn('border-none flex items-center gap-1.5', statusStyles[log.status])}
+                                    >
+                                    {StatusIcon && <StatusIcon className="h-3 w-3" />}
+                                    {log.status}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className="text-right text-muted-foreground">
+                                    {format(new Date(log.timestamp), 'h:mm a')}
+                                </TableCell>
+                                </TableRow>
+                            );
+                        })}
                         </TableBody>
                     </Table>
                     ) : (
