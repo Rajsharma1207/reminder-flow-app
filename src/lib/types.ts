@@ -7,12 +7,16 @@ export type Organization = {
   automations: Automation[];
 };
 
-export type User = {
-  id: string;
-  name:string;
-  email: string;
-  role: 'Admin' | 'Member';
-};
+export type UserProfile = {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+  language?: 'en' | 'es' | 'fr' | 'hi';
+  workingHoursStart?: string; // "HH:mm"
+  workingHoursEnd?: string; // "HH:mm"
+  allowWeekendReminders?: boolean;
+}
 
 export type Vendor = {
   id: string;

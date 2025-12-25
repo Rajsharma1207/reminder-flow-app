@@ -22,5 +22,6 @@ export const initializeFirebase = () => {
 export * from './provider';
 export * from './hooks/useFirebase';
 export * from './hooks/useUser';
+export * from './hooks/useUserProfile';
 export * from './firestore/use-collection';
 export * from './firestore/use-doc';

@@ -1,5 +1,6 @@
 
 'use client';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -11,11 +12,96 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { signOutUser } from '@/firebase/auth/auth';
+import { useFirebase, useUser } from '@/firebase';
+import { useUserProfile } from '@/firebase/hooks/useUserProfile';
 import { LogOut } from 'lucide-react';
+import { doc, updateDoc } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
+
+
+function SettingsSkeleton() {
+  return (
+    <div className="grid gap-8">
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-48" />
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <Skeleton className="h-8 w-full" />
+          <Separator />
+          <Skeleton className="h-8 w-1/2" />
+        </CardContent>
+      </Card>
+       <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-4 w-64" />
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+           <Skeleton className="h-6 w-36" />
+           <Skeleton className="h-4 w-52" />
+        </CardHeader>
+        <CardContent className="space-y-6">
+            <div className="grid grid-cols-2 gap-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+            </div>
+            <Skeleton className="h-6 w-2/3" />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 
 export default function SettingsPage() {
   const { toast } = useToast();
   const router = useRouter();
+  const { user } = useUser();
+  const { firestore } = useFirebase();
+  const { profile, loading: profileLoading } = useUserProfile();
+
+  const [language, setLanguage] = useState('');
+  const [workingHoursStart, setWorkingHoursStart] = useState('');
+  const [workingHoursEnd, setWorkingHoursEnd] = useState('');
+  const [allowWeekendReminders, setAllowWeekendReminders] = useState(true);
+
+  useEffect(() => {
+    if (profile) {
+      setLanguage(profile.language || 'en');
+      setWorkingHoursStart(profile.workingHoursStart || '09:00');
+      setWorkingHoursEnd(profile.workingHoursEnd || '17:00');
+      setAllowWeekendReminders(profile.allowWeekendReminders === undefined ? true : profile.allowWeekendReminders);
+    }
+  }, [profile]);
+
+  const handleSettingUpdate = async (field: string, value: any) => {
+    if (!user || !firestore) {
+        toast({ title: 'You must be logged in to change settings.', variant: 'destructive'});
+        return;
+    }
+    
+    const userRef = doc(firestore, 'users', user.uid);
+    try {
+        await updateDoc(userRef, { [field]: value });
+        toast({
+            title: 'Setting Saved',
+            description: `Your ${field.replace(/([A-Z])/g, ' $1').toLowerCase()} setting has been updated.`,
+        });
+    } catch (error) {
+        console.error("Error updating setting:", error);
+        toast({ title: 'Error Saving Setting', variant: 'destructive'});
+    }
+  };
+
 
   const handleTestConnection = (service: string) => {
     toast({
@@ -51,6 +137,20 @@ export default function SettingsPage() {
     }
   };
 
+  if (profileLoading) {
+      return (
+        <div className="w-full max-w-4xl mx-auto">
+            <header className="mb-8">
+                <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
+                <p className="text-muted-foreground">
+                Manage your account and application settings.
+                </p>
+            </header>
+            <SettingsSkeleton />
+        </div>
+      )
+  }
+
 
   return (
     <div className="w-full max-w-4xl mx-auto">
@@ -78,7 +178,13 @@ export default function SettingsPage() {
             <Separator className="my-6" />
             <div className="space-y-2">
                 <Label htmlFor="language">Language</Label>
-                <Select defaultValue="en">
+                <Select 
+                    value={language} 
+                    onValueChange={(value) => {
+                        setLanguage(value);
+                        handleSettingUpdate('language', value);
+                    }}
+                >
                     <SelectTrigger id="language" className="w-[200px]">
                         <SelectValue placeholder="Select language" />
                     </SelectTrigger>
@@ -133,15 +239,34 @@ export default function SettingsPage() {
             <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                     <Label htmlFor="start-time">Working Hours Start</Label>
-                    <Input id="start-time" type="time" defaultValue="09:00" />
+                    <Input 
+                        id="start-time" 
+                        type="time" 
+                        value={workingHoursStart}
+                        onChange={(e) => setWorkingHoursStart(e.target.value)}
+                        onBlur={(e) => handleSettingUpdate('workingHoursStart', e.target.value)}
+                    />
                 </div>
                  <div className="space-y-2">
                     <Label htmlFor="end-time">Working Hours End</Label>
-                    <Input id="end-time" type="time" defaultValue="17:00" />
+                    <Input 
+                        id="end-time" 
+                        type="time" 
+                        value={workingHoursEnd}
+                        onChange={(e) => setWorkingHoursEnd(e.target.value)}
+                        onBlur={(e) => handleSettingUpdate('workingHoursEnd', e.target.value)}
+                    />
                 </div>
             </div>
              <div className="flex items-center space-x-2">
-                <Switch id="weekend-reminders" />
+                <Switch 
+                    id="weekend-reminders"
+                    checked={allowWeekendReminders}
+                    onCheckedChange={(checked) => {
+                        setAllowWeekendReminders(checked);
+                        handleSettingUpdate('allowWeekendReminders', checked);
+                    }}
+                />
                 <Label htmlFor="weekend-reminders" className="font-normal">Allow reminders to be sent on weekends</Label>
             </div>
           </CardContent>
