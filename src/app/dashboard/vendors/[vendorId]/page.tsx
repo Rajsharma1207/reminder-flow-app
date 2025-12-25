@@ -125,6 +125,7 @@ export default function VendorDetailPage({
 }: {
   params: { vendorId: string };
 }) {
+  const resolvedParams = use(params);
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
   
@@ -132,7 +133,7 @@ export default function VendorDetailPage({
     const storedVendor = sessionStorage.getItem('currentVendor');
     if (storedVendor) {
         const parsedVendor = JSON.parse(storedVendor);
-        if(parsedVendor.id === params.vendorId) {
+        if(parsedVendor.id === resolvedParams.vendorId) {
             setVendor(parsedVendor);
         } else {
              notFound();
@@ -140,7 +141,7 @@ export default function VendorDetailPage({
     } else {
         notFound();
     }
-  }, [params.vendorId]);
+  }, [resolvedParams.vendorId]);
 
 
   if (!vendor) {
@@ -152,9 +153,9 @@ export default function VendorDetailPage({
   }
 
   const vendorActivity = activityLogs.filter(
-    log => log.vendor.id === params.vendorId
+    log => log.vendor.id === resolvedParams.vendorId
   );
-  const chartData = processChartData(activityLogs, params.vendorId, filter);
+  const chartData = processChartData(activityLogs, resolvedParams.vendorId, filter);
   
   const totalSales = vendorActivity.reduce((acc, log) => acc + (log.amount || 0), 0);
   const totalTransactions = vendorActivity.length;
