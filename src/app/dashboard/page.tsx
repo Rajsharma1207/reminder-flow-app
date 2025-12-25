@@ -74,38 +74,45 @@ export default function DashboardPage() {
             </Button>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Time</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {activityLogs.slice(0, 5).map(log => (
-                  <TableRow key={log.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarImage src={log.vendor.avatarUrl} alt={log.vendor.name} />
-                          <AvatarFallback>{log.vendor.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className="font-medium">{log.vendor.name}</div>
-                      </div>
-                    </TableCell>
-                    <TableCell>{log.channel}</TableCell>
-                    <TableCell>
-                      <Badge className={cn("border-none", statusStyles[log.status])}>
-                        {log.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">{new Date(log.timestamp).toLocaleTimeString()}</TableCell>
+            {activityLogs.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Vendor</TableHead>
+                    <TableHead>Channel</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Time</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {activityLogs.slice(0, 5).map(log => (
+                    <TableRow key={log.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={log.vendor.avatarUrl} alt={log.vendor.name} />
+                            <AvatarFallback>{log.vendor.name.charAt(0)}</AvatarFallback>
+                          </Avatar>
+                          <div className="font-medium">{log.vendor.name}</div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{log.channel}</TableCell>
+                      <TableCell>
+                        <Badge className={cn("border-none", statusStyles[log.status])}>
+                          {log.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">{new Date(log.timestamp).toLocaleTimeString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <p>No recent activity yet.</p>
+                <p className="text-sm">Create an automation to get started.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </main>

@@ -168,12 +168,25 @@ export default function VendorsPage() {
             <Input placeholder="Search vendors..." className="pl-9" />
         </div>
       </div>
-      <main className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {vendors.map(vendor => (
-          <Link href={`/dashboard/vendors/${vendor.id}`} key={vendor.id}>
-            <VendorCard vendor={vendor} />
-          </Link>
-        ))}
+      <main>
+        {vendors.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {vendors.map(vendor => (
+              <Link href={`/dashboard/vendors/${vendor.id}`} key={vendor.id}>
+                <VendorCard vendor={vendor} />
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Card className="flex flex-col items-center justify-center py-20">
+            <CardContent className="text-center text-muted-foreground">
+              <Users className="mx-auto h-12 w-12 mb-4" />
+              <h3 className="text-lg font-semibold text-foreground">No Vendors Found</h3>
+              <p>Get started by adding your first vendor.</p>
+              <Button className="mt-4"><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );

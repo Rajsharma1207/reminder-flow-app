@@ -20,7 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { activityLogs } from '@/lib/placeholder-data';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
+import { History, Search } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -134,41 +134,47 @@ export default function ActivityPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
-              <BarChart data={chartData} accessibilityLayer>
-                <XAxis
-                  dataKey="date"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  tickFormatter={value => {
-                    const date = new Date(value);
-                    if (filter === 'day')
-                      return date.toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      });
-                    if (filter === 'month')
-                      return date.toLocaleDateString('en-US', {
-                        month: 'short',
-                      });
-                    return value;
-                  }}
-                />
-                <YAxis
-                  stroke="#888888"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={value => `$${value / 1000}k`}
-                />
-                <Tooltip
-                  cursor={{ fill: 'hsla(var(--muted))' }}
-                  content={<ChartTooltipContent />}
-                />
-                <Bar dataKey="total" fill="var(--color-total)" radius={4} />
-              </BarChart>
-            </ChartContainer>
+            {chartData.length > 0 ? (
+              <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
+                <BarChart data={chartData} accessibilityLayer>
+                  <XAxis
+                    dataKey="date"
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={8}
+                    tickFormatter={value => {
+                      const date = new Date(value);
+                      if (filter === 'day')
+                        return date.toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                        });
+                      if (filter === 'month')
+                        return date.toLocaleDateString('en-US', {
+                          month: 'short',
+                        });
+                      return value;
+                    }}
+                  />
+                  <YAxis
+                    stroke="#888888"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={value => `$${value / 1000}k`}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'hsla(var(--muted))' }}
+                    content={<ChartTooltipContent />}
+                  />
+                  <Bar dataKey="total" fill="var(--color-total)" radius={4} />
+                </BarChart>
+              </ChartContainer>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <p>No sales data to display yet.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -186,58 +192,66 @@ export default function ActivityPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Message Preview</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Timestamp</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {activityLogs.map(log => (
-                  <TableRow key={log.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarImage
-                            src={log.vendor.avatarUrl}
-                            alt={log.vendor.name}
-                          />
-                          <AvatarFallback>
-                            {log.vendor.name.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium">{log.vendor.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground max-w-xs truncate">
-                      {log.message}
-                    </TableCell>
-                    <TableCell>{log.channel}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={cn('font-normal', statusStyles[log.status])}
-                      >
-                        {log.status}
-                      </Badge>
-                    </TableCell>
-                     <TableCell className="text-right font-medium">
-                      {log.amount
-                        ? `$${log.amount.toLocaleString()}`
-                        : '-'}
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
-                      {new Date(log.timestamp).toLocaleString()}
-                    </TableCell>
+            {activityLogs.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Vendor</TableHead>
+                    <TableHead>Message Preview</TableHead>
+                    <TableHead>Channel</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="text-right">Timestamp</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {activityLogs.map(log => (
+                    <TableRow key={log.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage
+                              src={log.vendor.avatarUrl}
+                              alt={log.vendor.name}
+                            />
+                            <AvatarFallback>
+                              {log.vendor.name.charAt(0)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium">{log.vendor.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground max-w-xs truncate">
+                        {log.message}
+                      </TableCell>
+                      <TableCell>{log.channel}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={cn('font-normal', statusStyles[log.status])}
+                        >
+                          {log.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {log.amount
+                          ? `$${log.amount.toLocaleString()}`
+                          : '-'}
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
+                        {new Date(log.timestamp).toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+               <div className="text-center py-20 text-muted-foreground">
+                <History className="mx-auto h-12 w-12 mb-4" />
+                <h3 className="text-lg font-semibold text-foreground">No Message Logs</h3>
+                <p>Sent messages will appear here.</p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </main>
