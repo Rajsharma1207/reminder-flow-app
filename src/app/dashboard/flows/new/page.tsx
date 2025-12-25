@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Users, Settings, MessageSquare, Send, Calendar, Bot, CheckCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Users, Settings, MessageSquare, Send, Calendar, Bot, CheckCircle, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -20,11 +20,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogTrigger,
 } from "@/components/ui/dialog"
 import { useVendor } from '@/contexts/VendorContext';
 import type { Vendor } from '@/lib/types';
 import { createAutomation } from '@/firebase/firestore/automations';
 import { useFirebase, useUser } from '@/firebase';
+import { AddVendorForm } from '@/components/vendors/AddVendorForm';
 
 
 const steps = [
@@ -47,6 +49,7 @@ export default function NewAutomationPage() {
     const [aiSuggestion, setAiSuggestion] = useState<SuggestOptimalReminderTimeOutput | null>(null);
     const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
     const [isLoadingAi, setIsLoadingAi] = useState(false);
+    const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
 
     // State for automation data
     const [automationName, setAutomationName] = useState('');
@@ -200,15 +203,36 @@ export default function NewAutomationPage() {
                             <div>
                                 <h3 className="text-xl font-semibold mb-4">Step 2: Select Vendors</h3>
                                 <p className="text-sm text-muted-foreground mb-4">Choose the vendors this automation will apply to. You can select one or more.</p>
-                                <div className="space-y-2">
-                                    {vendors.map((vendor: Vendor) => (
-                                        <div key={vendor.id} className="flex items-center space-x-2 p-2 rounded-md hover:bg-muted">
-                                            <Checkbox id={vendor.id} onCheckedChange={() => handleSelectVendor(vendor.id)} checked={selectedVendorIds.includes(vendor.id)} />
-                                            <Label htmlFor={vendor.id} className="flex-1 font-normal">{vendor.name}</Label>
-                                        </div>
-                                    ))}
-                                    {vendors.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No vendors found. Please add vendors first.</p>}
-                                </div>
+                                {vendors.length > 0 ? (
+                                    <div className="space-y-2">
+                                        {vendors.map((vendor: Vendor) => (
+                                            <div key={vendor.id} className="flex items-center space-x-2 p-2 rounded-md hover:bg-muted">
+                                                <Checkbox id={vendor.id} onCheckedChange={() => handleSelectVendor(vendor.id)} checked={selectedVendorIds.includes(vendor.id)} />
+                                                <Label htmlFor={vendor.id} className="flex-1 font-normal">{vendor.name}</Label>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+                                        <Users className="mx-auto h-10 w-10 mb-2" />
+                                        <h4 className="font-semibold text-foreground">No vendors found.</h4>
+                                        <p className="text-sm mb-4">You need to add a vendor before creating an automation.</p>
+                                        <Dialog open={isAddVendorOpen} onOpenChange={setIsAddVendorOpen}>
+                                          <DialogTrigger asChild>
+                                            <Button><PlusCircle className="mr-2 h-4 w-4" /> Add New Vendor</Button>
+                                          </DialogTrigger>
+                                          <DialogContent>
+                                            <DialogHeader>
+                                              <DialogTitle>Add New Vendor</DialogTitle>
+                                              <DialogDescription>
+                                                Fill in the details below to add a new vendor to your list.
+                                              </DialogDescription>
+                                            </DialogHeader>
+                                            <AddVendorForm onVendorAdded={() => setIsAddVendorOpen(false)} />
+                                          </DialogContent>
+                                        </Dialog>
+                                    </div>
+                                )}
                             </div>
                         )}
                         {currentStep === 2 && (
@@ -343,7 +367,21 @@ export default function NewAutomationPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            
+            <Dialog open={isAddVendorOpen} onOpenChange={setIsAddVendorOpen}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add New Vendor</DialogTitle>
+                  <DialogDescription>
+                    Fill in the details below to add a new vendor to your list.
+                  </DialogDescription>
+                </DialogHeader>
+                <AddVendorForm onVendorAdded={() => setIsAddVendorOpen(false)} />
+              </DialogContent>
+            </Dialog>
 
         </div>
     );
 }
+
+    
