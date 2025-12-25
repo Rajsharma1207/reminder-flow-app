@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
-import { query, collection, where, orderBy } from 'firebase/firestore';
+import { query, collection, where } from 'firebase/firestore';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -46,14 +46,26 @@ export default function AutomationsPage() {
 
   const automationsQuery = useMemo(() => {
     if (!user) return null;
+    // Query only by ownerUid to avoid needing a composite index
     return query(
       collection(firestore, `automations`),
-      where('ownerUid', '==', user.uid),
-      orderBy('createdAt', 'desc')
+      where('ownerUid', '==', user.uid)
     );
   }, [firestore, user]);
 
   const { data: automations, loading, error } = useCollection<Automation>(firestore, `automations`, user?.uid, automationsQuery);
+
+  // Sort on the client-side
+  const sortedAutomations = useMemo(() => {
+    return [...automations].sort((a, b) => {
+        if (a.createdAt && b.createdAt) {
+            // Firestore timestamps can be converted to milliseconds
+            return b.createdAt.toMillis() - a.createdAt.toMillis();
+        }
+        return 0;
+    });
+  }, [automations]);
+
 
   const toggleStatus = (id: string, currentStatus: Automation['status']) => {
     if (!user) return;
@@ -93,7 +105,7 @@ export default function AutomationsPage() {
             <CardContent>
             {loading && <p>Loading templates...</p>}
             {error && <p className='text-destructive'>Error loading templates: {error.message}</p>}
-            {!loading && automations.length > 0 ? (
+            {!loading && sortedAutomations.length > 0 ? (
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -107,7 +119,7 @@ export default function AutomationsPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {automations.map(flow => (
+                        {sortedAutomations.map(flow => (
                             <TableRow key={flow.id}>
                                 <TableCell className="font-medium">{flow.name}</TableCell>
                                 <TableCell>
