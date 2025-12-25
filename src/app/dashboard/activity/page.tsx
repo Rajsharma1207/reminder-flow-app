@@ -48,7 +48,7 @@ import { useToast } from '@/hooks/use-toast';
 import { addDays, format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { Skeleton } from '@/components/ui/skeleton';
-import { query, collection, where, orderBy } from 'firebase/firestore';
+import { query, collection, where } from 'firebase/firestore';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -92,8 +92,7 @@ export default function ActivityPage() {
     if (!user) return null;
     return query(
       collection(firestore, `messageLogs`),
-      where('ownerUid', '==', user.uid),
-      orderBy('sentAt', 'desc')
+      where('ownerUid', '==', user.uid)
     );
   }, [firestore, user]);
 
@@ -125,7 +124,14 @@ export default function ActivityPage() {
   });
 
   const enrichedLogs = useMemo(() => {
-    return activityLogs.map(log => ({
+    // Sort logs by date descending before further processing
+    const sortedLogs = [...activityLogs].sort((a, b) => {
+        const timeA = new Date(a.sentAt || a.timestamp).getTime();
+        const timeB = new Date(b.sentAt || b.timestamp).getTime();
+        return timeB - timeA;
+    });
+
+    return sortedLogs.map(log => ({
       ...log,
       vendor: vendorsMap[log.vendorId] || { id: log.vendorId, name: 'Unknown Vendor', avatarUrl: '' }
     }))
@@ -143,8 +149,8 @@ export default function ActivityPage() {
 
         const matchesSearch =
           !searchTerm ||
-          log.vendor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          log.message.toLowerCase().includes(searchTerm.toLowerCase());
+          (log.vendor?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (log.message || '').toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus =
           statusFilter === 'all' || log.status === statusFilter;
