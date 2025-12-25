@@ -265,7 +265,7 @@ export default function ActivityPage() {
                     <TableHead>Channel</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-right">Timestamp</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">Timestamp</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -293,8 +293,8 @@ export default function ActivityPage() {
                       <TableCell className="text-right font-medium">
                         {log.amount ? `$${log.amount.toLocaleString()}` : '-'}
                       </TableCell>
-                      <TableCell className="text-right text-muted-foreground">
-                        {new Date(log.timestamp).toLocaleString()}
+                      <TableCell className="text-right text-muted-foreground whitespace-nowrap">
+                        {format(new Date(log.timestamp), 'PPpp')}
                       </TableCell>
                       <TableCell className="text-right">
                         {log.status === 'Failed' && (
