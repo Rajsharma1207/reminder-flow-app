@@ -33,7 +33,7 @@
     },
     "Vendor": {
       "title": "Vendor",
-      "description": "Represents a vendor or client entity.",
+      "description": "Represents a vendor, client, or payer entity.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -49,18 +49,18 @@
     },
     "Receivable": {
       "title": "Receivable",
-      "description": "Represents an expected future income or payment for a user.",
+      "description": "Represents an expected future income or payment.",
       "type": "object",
       "properties": {
         "ownerUid": { "type": "string", "description": "The UID of the user who owns this receivable." },
-        "payerName": { "type": "string", "description": "The name of the person or entity expected to pay." },
+        "vendorId": { "type": "string", "description": "The ID of the vendor/payer associated with this receivable." },
         "amount": { "type": "number", "description": "The expected monetary amount." },
         "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
         "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
         "status": { "type": "string", "enum": ["Pending", "Received", "Overdue"], "default": "Pending" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerUid", "payerName", "amount", "dueDate", "incomeType"]
+      "required": ["ownerUid", "vendorId", "amount", "dueDate", "incomeType"]
     },
     "Automation": {
       "title": "Automation",
@@ -80,6 +80,7 @@
           "description": "Configuration specific to the trigger type."
         },
         "receivableId": { "type": "string", "description": "Link to the receivable record if triggerType is 'future-receivable'." },
+        "vendorIds": { "type": "array", "items": { "type": "string" }, "description": "List of vendor IDs this automation applies to (for non-receivable triggers)." },
         "channel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
         "message": { "type": "string" },
         "status": { "type": "string", "enum": ["Active", "Paused", "Error"] },
@@ -116,19 +117,19 @@
     },
     "/users/{userId}/vendors/{vendorId}": {
       "schema": { "$ref": "#/entities/Vendor" },
-      "description": "Stores vendors created by a specific user."
+      "description": "Stores vendors (payers/clients) created by a specific user."
     },
-    "/users/{userId}/receivables/{receivableId}": {
-      "schema": { "$ref": "#/entities/Receivable" },
-      "description": "Stores a user's future receivable records."
+    "/receivables/{receivableId}": {
+        "schema": { "$ref": "#/entities/Receivable" },
+        "description": "Root collection for all receivables to enable efficient querying by Cloud Functions. The 'ownerUid' property links the receivable to its owner."
     },
     "/automations/{automationId}": {
         "schema": { "$ref": "#/entities/Automation" },
         "description": "Root collection for all automations to enable efficient querying by Cloud Functions. The 'ownerUid' property links the automation to its owner."
     },
-    "/users/{userId}/messageLogs/{logId}": {
+    "/messageLogs/{logId}": {
         "schema": { "$ref": "#/entities/MessageLog" },
-        "description": "Stores logs of messages sent by a specific user's automations."
+        "description": "Root collection for all message logs for auditing."
     }
   }
 }

@@ -43,6 +43,7 @@ import { format } from 'date-fns';
 const steps = [
     { id: 'name', name: 'Name', icon: Settings },
     { id: 'trigger', name: 'Choose Trigger', icon: Calendar },
+    { id: 'vendors', name: 'Select Vendor', icon: Users },
     { id: 'details', name: 'Add Details', icon: MessageSquare },
     { id: 'channel', name: 'Select Channel', icon: Send },
     { id: 'message', name: 'Compose Message', icon: MessageSquare },
@@ -74,9 +75,8 @@ export default function NewAutomationPage() {
     const [message, setMessage] = useState('');
 
     // State for receivable data
-    const [receivableData, setReceivableData] = useState<Partial<Omit<Receivable, 'id' | 'ownerUid' | 'createdAt'>>>({
+    const [receivableData, setReceivableData] = useState<Partial<Omit<Receivable, 'id' | 'ownerUid' | 'createdAt' | 'vendorId'>>>({
       amount: undefined,
-      payerName: '',
       incomeType: undefined,
       dueDate: undefined,
     });
@@ -84,22 +84,11 @@ export default function NewAutomationPage() {
     const isReceivableTrigger = selectedTrigger === 'future-receivable';
 
     const adjustedSteps = steps.filter(step => {
-        if (step.id === 'details') {
-            return selectedTrigger; // Show details if any trigger is selected
-        }
+        // Hide 'details' step unless it's a receivable trigger
+        if (step.id === 'details') return isReceivableTrigger;
+        // Always show other steps
         return true;
     });
-
-    if (isReceivableTrigger && adjustedSteps[2].id !== 'details') {
-        const detailsStep = adjustedSteps.splice(adjustedSteps.findIndex(s => s.id === 'details'), 1)[0];
-        const triggerIndex = adjustedSteps.findIndex(s => s.id === 'trigger');
-        adjustedSteps.splice(triggerIndex + 1, 0, detailsStep);
-    } else if (!isReceivableTrigger && selectedTrigger && !adjustedSteps.some(s => s.id === 'vendors')) {
-        const vendorsStep = { id: 'vendors', name: 'Select Vendors', icon: Users };
-        const detailsIndex = adjustedSteps.findIndex(s => s.id === 'details');
-        adjustedSteps.splice(detailsIndex + 1, 0, vendorsStep);
-    }
-    
 
     const handleNext = () => {
         // Validation before proceeding
@@ -113,12 +102,12 @@ export default function NewAutomationPage() {
         }
         const currentStepId = adjustedSteps[currentStep].id;
 
-        if (currentStepId === 'vendors' && !isReceivableTrigger && selectedVendorIds.length === 0) {
+        if (currentStepId === 'vendors' && selectedVendorIds.length === 0) {
             toast({ title: 'Please select at least one vendor.', variant: 'destructive' });
             return;
         }
         if (currentStepId === 'details' && isReceivableTrigger) {
-            if (!receivableData.payerName || !receivableData.amount || !receivableData.dueDate || !receivableData.incomeType) {
+            if (!receivableData.amount || !receivableData.dueDate || !receivableData.incomeType) {
                 toast({ title: 'Please fill all receivable details.', variant: 'destructive' });
                 return;
             }
@@ -137,21 +126,26 @@ export default function NewAutomationPage() {
     const handleBack = () => setCurrentStep(prev => Math.max(prev - 1, 0));
 
     const handleSelectVendor = (vendorId: string) => {
-        setSelectedVendorIds(prev =>
-            prev.includes(vendorId)
-                ? prev.filter(id => id !== vendorId)
-                : [...prev, vendorId]
-        );
+        if (isReceivableTrigger) {
+             // For receivable, only one vendor can be selected
+             setSelectedVendorIds([vendorId]);
+        } else {
+            setSelectedVendorIds(prev =>
+                prev.includes(vendorId)
+                    ? prev.filter(id => id !== vendorId)
+                    : [...prev, vendorId]
+            );
+        }
     };
 
     const handleGetAiSuggestion = async () => {
-        if (!isReceivableTrigger && selectedVendorIds.length === 0) {
+        if (selectedVendorIds.length === 0) {
             toast({ title: "Please select a vendor first to get an AI suggestion.", variant: 'destructive' });
             return;
         }
         setIsLoadingAi(true);
         try {
-            const vendor = !isReceivableTrigger ? vendors.find(v => v.id === selectedVendorIds[0]) : null;
+            const vendor = vendors.find(v => v.id === selectedVendorIds[0]);
 
             const suggestion = await suggestOptimalReminderTime({
                 vendorId: vendor?.id || user!.uid,
@@ -188,12 +182,13 @@ export default function NewAutomationPage() {
 
         if (isReceivableTrigger) {
             automationData.receivableData = receivableData;
+            automationData.vendorId = selectedVendorIds[0];
         } else {
-            automationData.vendors = selectedVendorIds;
+            automationData.vendorIds = selectedVendorIds;
         }
 
         try {
-            createAutomation(firestore, user.uid, automationData);
+            await createAutomation(firestore, user.uid, automationData);
             toast({
                 title: 'Automation Created!',
                 description: `The "${automationName}" automation has been successfully created.`,
@@ -291,85 +286,11 @@ export default function NewAutomationPage() {
                         </div>
                     </div>
                 );
-            case 'details':
-                if (isReceivableTrigger) {
-                    return (
-                        <div>
-                             <h3 className="text-xl font-semibold mb-4">Step 3: Add Receivable Details</h3>
-                             <div className="space-y-4 max-w-lg">
-                                 <div className="grid grid-cols-2 gap-4">
-                                     <div className="space-y-2">
-                                        <Label htmlFor="payerName">Payer Name</Label>
-                                        <Input id="payerName" placeholder="e.g., Client Name, Employer" value={receivableData.payerName} onChange={e => setReceivableData(d => ({ ...d, payerName: e.target.value }))} />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label htmlFor="amount">Expected Amount</Label>
-                                        <Input id="amount" type="number" placeholder="e.g., 1000" value={receivableData.amount || ''} onChange={e => setReceivableData(d => ({ ...d, amount: parseFloat(e.target.value) || undefined }))} />
-                                    </div>
-                                 </div>
-                                <div className="space-y-2">
-                                    <Label>Due Date</Label>
-                                    <Popover>
-                                        <PopoverTrigger asChild>
-                                        <Button
-                                            variant={"outline"}
-                                            className={cn(
-                                            "w-full justify-start text-left font-normal",
-                                            !receivableData.dueDate && "text-muted-foreground"
-                                            )}
-                                        >
-                                            <CalendarIcon className="mr-2 h-4 w-4" />
-                                            {receivableData.dueDate ? format(new Date(receivableData.dueDate), "PPP") : <span>Pick a date</span>}
-                                        </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0">
-                                            <CalendarComponent
-                                                mode="single"
-                                                selected={receivableData.dueDate ? new Date(receivableData.dueDate) : undefined}
-                                                onSelect={(date) => setReceivableData(d => ({ ...d, dueDate: date?.toISOString() }))}
-                                                initialFocus
-                                            />
-                                        </PopoverContent>
-                                    </Popover>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Income Type</Label>
-                                    <Select value={receivableData.incomeType} onValueChange={value => setReceivableData(d => ({ ...d, incomeType: value as any }))}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select an income type" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {incomeTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="reminder-timing">Reminder Timing</Label>
-                                    <Select
-                                        value={triggerConfig.reminderTiming || ''}
-                                        onValueChange={(value) => setTriggerConfig(c => ({...c, reminderTiming: value }))}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select reminder timing" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="same-day">Same Day</SelectItem>
-                                            <SelectItem value="1-day-before">1 Day Before</SelectItem>
-                                            <SelectItem value="2-days-before">2 Days Before</SelectItem>
-                                            <SelectItem value="custom">Custom</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                             </div>
-                        </div>
-                    )
-                }
-                return null;
             case 'vendors':
                  return (
                     <div>
-                        <h3 className="text-xl font-semibold mb-4">Step 4: Select Vendors</h3>
-                        <p className="text-sm text-muted-foreground mb-4">Choose the vendors this automation will apply to. You can select one or more.</p>
+                        <h3 className="text-xl font-semibold mb-4">Step 3: Select {isReceivableTrigger ? "Payer" : "Vendors"}</h3>
+                        <p className="text-sm text-muted-foreground mb-4">{isReceivableTrigger ? "Choose the person or company who is expected to pay." : "Choose the vendors this automation will apply to. You can select one or more."}</p>
                         {vendors.length > 0 ? (
                             <div className="space-y-2">
                                 {vendors.map((vendor: Vendor) => (
@@ -402,10 +323,77 @@ export default function NewAutomationPage() {
                         )}
                     </div>
                 );
+             case 'details': // Only for receivable trigger
+                return (
+                    <div>
+                         <h3 className="text-xl font-semibold mb-4">Step 4: Add Receivable Details</h3>
+                         <div className="space-y-4 max-w-lg">
+                             <div className="grid grid-cols-2 gap-4">
+                                 <div className="space-y-2">
+                                    <Label htmlFor="amount">Expected Amount</Label>
+                                    <Input id="amount" type="number" placeholder="e.g., 1000" value={receivableData.amount || ''} onChange={e => setReceivableData(d => ({ ...d, amount: parseFloat(e.target.value) || undefined }))} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Income Type</Label>
+                                    <Select value={receivableData.incomeType} onValueChange={value => setReceivableData(d => ({ ...d, incomeType: value as any }))}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a type" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {incomeTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                             </div>
+                            <div className="space-y-2">
+                                <Label>Due Date</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                    <Button
+                                        variant={"outline"}
+                                        className={cn(
+                                        "w-full justify-start text-left font-normal",
+                                        !receivableData.dueDate && "text-muted-foreground"
+                                        )}
+                                    >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {receivableData.dueDate ? format(new Date(receivableData.dueDate), "PPP") : <span>Pick a date</span>}
+                                    </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <CalendarComponent
+                                            mode="single"
+                                            selected={receivableData.dueDate ? new Date(receivableData.dueDate) : undefined}
+                                            onSelect={(date) => setReceivableData(d => ({ ...d, dueDate: date?.toISOString() }))}
+                                            initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="reminder-timing">Reminder Timing</Label>
+                                <Select
+                                    value={triggerConfig.reminderTiming || ''}
+                                    onValueChange={(value) => setTriggerConfig(c => ({...c, reminderTiming: value }))}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select reminder timing" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="same-day">Same Day</SelectItem>
+                                        <SelectItem value="1-day-before">1 Day Before</SelectItem>
+                                        <SelectItem value="2-days-before">2 Days Before</SelectItem>
+                                        <SelectItem value="custom">Custom</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                         </div>
+                    </div>
+                )
             case 'channel':
                  return (
                     <div>
-                        <h3 className="text-xl font-semibold mb-4">Step {isReceivableTrigger ? 4 : 5}: Select Channel</h3>
+                        <h3 className="text-xl font-semibold mb-4">Step {isReceivableTrigger ? 5 : 4}: Select Channel</h3>
                         <p className="text-sm text-muted-foreground mb-4">Choose how your message will be sent.</p>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 {flowBuilderChannels.map(channel => (
@@ -425,7 +413,7 @@ export default function NewAutomationPage() {
                     <div>
                         <div className="flex justify-between items-start mb-4">
                             <div>
-                                <h3 className="text-xl font-semibold">Step {isReceivableTrigger ? 5 : 6}: Compose Message</h3>
+                                <h3 className="text-xl font-semibold">Step {isReceivableTrigger ? 6 : 5}: Compose Message</h3>
                                 <p className="text-sm text-muted-foreground">
                                     Write your message below. You can use variables relevant to your trigger.
                                 </p>
@@ -436,19 +424,18 @@ export default function NewAutomationPage() {
                             </Button>
                         </div>
                         <Textarea
-                            placeholder={isReceivableTrigger ? "Hi {{user_name}}, you are expected to receive {{amount}} from {{payer_name}} on {{due_date}}." : "Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}."}
+                            placeholder={isReceivableTrigger ? "Hi {{user_name}}, you are expected to receive {{amount}} from {{vendor_name}} on {{due_date}}." : "Hi {{vendor_name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}."}
                             rows={8}
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
                         />
                         <p className="text-sm text-muted-foreground mt-2">
-                          {isReceivableTrigger ? 
-                          "Use variables like {{user_name}}, {{payer_name}}, {{amount}}, and {{due_date}}."
-                          : "Use variables like {{name}}, {{amount}}, and {{due_date}}."}
+                          {"Use variables like {{vendor_name}}, {{amount}}, and {{due_date}}."}
                         </p>
                     </div>
                 );
             case undefined: // This is the review step
+                 const selectedVendorName = vendors.find(v => v.id === selectedVendorIds[0])?.name;
                  return (
                      <div>
                         <h3 className="text-xl font-semibold mb-4">Final Step: Review and Activate</h3>
@@ -464,8 +451,12 @@ export default function NewAutomationPage() {
                             {isReceivableTrigger ? (
                                 <>
                                 <div>
+                                    <h4 className="font-semibold text-muted-foreground">Payer</h4>
+                                    <p>{selectedVendorName}</p>
+                                </div>
+                                <div>
                                     <h4 className="font-semibold text-muted-foreground">Receivable Details</h4>
-                                    <p className="text-sm">Expecting <span className="font-bold">${receivableData.amount}</span> from <span className="font-bold">{receivableData.payerName}</span> on <span className="font-bold">{receivableData.dueDate ? format(new Date(receivableData.dueDate), 'PPP') : ''}</span></p>
+                                    <p className="text-sm">Expecting <span className="font-bold">${receivableData.amount}</span> on <span className="font-bold">{receivableData.dueDate ? format(new Date(receivableData.dueDate), 'PPP') : ''}</span></p>
                                 </div>
                                 </>
 

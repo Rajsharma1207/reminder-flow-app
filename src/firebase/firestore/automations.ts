@@ -21,9 +21,12 @@ type AutomationData = {
   triggerConfig: { [key: string]: any };
   channel: string;
   message: string;
-  status: 'Active' | 'Paused' | 'Error';
-  vendors?: string[];
-  receivableData?: Omit<Receivable, 'id' | 'ownerUid' | 'createdAt' | 'status'>;
+  // This data is for the new receivable to be created
+  receivableData?: Omit<Receivable, 'id' | 'ownerUid' | 'createdAt' | 'status' | 'vendorId'>;
+  // This is the specific vendor for the receivable
+  vendorId?: string;
+  // These are the vendors for non-receivable automations
+  vendorIds?: string[];
 };
 
 /**
@@ -33,12 +36,12 @@ type AutomationData = {
  * @param userId - The ID of the user creating the automation.
  * @param automationData - The data for the new automation.
  */
-export function createAutomation(
+export async function createAutomation(
   firestore: Firestore,
   userId: string,
   automationData: AutomationData
 ) {
-    const { receivableData, ...restOfAutomationData } = automationData;
+    const { receivableData, vendorId, vendorIds, ...restOfAutomationData } = automationData;
 
     const baseDataToSave = {
         ...restOfAutomationData,
@@ -47,49 +50,56 @@ export function createAutomation(
         status: 'Active',
     };
 
-    if (automationData.triggerType === 'future-receivable' && receivableData) {
+    if (automationData.triggerType === 'future-receivable' && receivableData && vendorId) {
         const batch = writeBatch(firestore);
 
-        // 1. Create a new receivable document
-        const receivableRef = doc(collection(firestore, 'users', userId, 'receivables'));
+        // 1. Create a new receivable document in the root /receivables collection
+        const receivableRef = doc(collection(firestore, 'receivables'));
         const newReceivable = {
             ...receivableData,
             ownerUid: userId,
+            vendorId: vendorId, // Link to the selected vendor
             status: 'Pending',
             createdAt: serverTimestamp(),
         };
         batch.set(receivableRef, newReceivable);
 
-        // 2. Create the automation and link it to the receivable
-        const automationRef = doc(collection(firestore, 'users', userId, 'automations'));
+        // 2. Create the automation in the root /automations collection and link it to the receivable
+        const automationRef = doc(collection(firestore, 'automations'));
         const automationWithReceivable = {
             ...baseDataToSave,
             receivableId: receivableRef.id,
         };
         batch.set(automationRef, automationWithReceivable);
 
-        batch.commit().catch(async (serverError) => {
-            const permissionError = new FirestorePermissionError({
-                path: `batch write to receivables and automations`,
+        try {
+            await batch.commit()
+        } catch (serverError) {
+             const permissionError = new FirestorePermissionError({
+                path: `batch write to /receivables and /automations`,
                 operation: 'create',
                 requestResourceData: { automation: automationWithReceivable, receivable: newReceivable },
             });
             errorEmitter.emit('permission-error', permissionError);
-            throw serverError;
-        });
+            throw serverError; // Re-throw to be caught by the calling UI
+        }
 
     } else {
-        // Handle standard automations (for vendors)
-        const automationsRef = collection(firestore, 'users', userId, 'automations');
-        addDoc(automationsRef, baseDataToSave).catch(async (serverError) => {
+        // Handle standard, vendor-based automations
+        const automationRef = collection(firestore, 'automations');
+        const dataToSave = { ...baseDataToSave, vendorIds: vendorIds };
+        
+        try {
+            await addDoc(automationRef, dataToSave)
+        } catch(serverError) {
             const permissionError = new FirestorePermissionError({
-                path: automationsRef.path,
+                path: automationRef.path,
                 operation: 'create',
-                requestResourceData: baseDataToSave,
+                requestResourceData: dataToSave,
             });
             errorEmitter.emit('permission-error', permissionError);
-            throw serverError;
-        });
+            throw serverError; // Re-throw to be caught by the calling UI
+        }
     }
 }
 
@@ -97,17 +107,15 @@ export function createAutomation(
 /**
  * Updates the status of an automation document.
  * @param firestore - The Firestore instance.
- * @param userId - The ID of the user who owns the automation.
  * @param automationId - The ID of the automation to update.
  * @param status - The new status.
  */
 export function updateAutomationStatus(
   firestore: Firestore,
-  userId: string,
   automationId: string,
   status: 'Active' | 'Paused' | 'Error'
 ) {
-  const automationRef = doc(firestore, 'users', userId, 'automations', automationId);
+  const automationRef = doc(firestore, 'automations', automationId);
   const dataToUpdate = { status, updatedAt: serverTimestamp() };
 
   updateDoc(automationRef, dataToUpdate).catch(
@@ -126,15 +134,13 @@ export function updateAutomationStatus(
 /**
  * Deletes an automation document.
  * @param firestore - The Firestore instance.
- * @param userId - The ID of the user who owns the automation.
  * @param automationId - The ID of the automation to delete.
  */
 export function deleteAutomation(
   firestore: Firestore,
-  userId: string,
   automationId: string
 ) {
-  const automationRef = doc(firestore, 'users', userId, 'automations', automationId);
+  const automationRef = doc(firestore, 'automations', automationId);
 
   deleteDoc(automationRef).catch(async (serverError) => {
     const permissionError = new FirestorePermissionError({

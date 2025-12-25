@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
-import { query, collection, orderBy } from 'firebase/firestore';
+import { query, collection, where, orderBy } from 'firebase/firestore';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -48,22 +48,23 @@ export default function AutomationsPage() {
   const automationsQuery = useMemo(() => {
     if (!user) return null;
     return query(
-      collection(firestore, `users/${user.uid}/automations`),
+      collection(firestore, `automations`),
+      where('ownerUid', '==', user.uid),
       orderBy('createdAt', 'desc')
     );
   }, [firestore, user]);
 
-  const { data: automations, loading, error } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid, automationsQuery);
+  const { data: automations, loading, error } = useCollection<Automation>(firestore, `automations`, user?.uid, automationsQuery);
 
   const toggleStatus = (id: string, currentStatus: Automation['status']) => {
     if (!user) return;
     const newStatus = currentStatus === 'Active' ? 'Paused' : 'Active';
-    updateAutomationStatus(firestore, user.uid, id, newStatus);
+    updateAutomationStatus(firestore, id, newStatus);
   };
 
   const handleDelete = (id: string) => {
     if (!user) return;
-    deleteAutomation(firestore, user.uid, id);
+    deleteAutomation(firestore, id);
   };
 
 
@@ -118,8 +119,8 @@ export default function AutomationsPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="hidden md:table-cell">{flow.triggerType}</TableCell>
-                                <TableCell className="hidden lg:table-cell">{flow.vendors?.length || 0}</TableCell>
-                                <TableCell className="hidden lg:table-cell">{flow.lastRun || 'N/A'}</TableCell>
+                                <TableCell className="hidden lg:table-cell">{flow.vendorIds?.length || (flow.receivableId ? 1 : 0)}</TableCell>
+                                <TableCell className="hidden lg:table-cell">{flow.lastExecutionAt ? new Date(flow.lastExecutionAt).toLocaleDateString() : 'N/A'}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>

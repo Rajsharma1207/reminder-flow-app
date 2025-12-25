@@ -10,9 +10,8 @@ service cloud.firestore {
     
     // Users can read their own profile, and anyone can create one.
     match /users/{userId} {
-      allow read: if isOwner(userId);
+      allow read, write: if isOwner(userId);
       allow create: if request.auth != null;
-      allow write: if isOwner(userId);
     }
     
     // Users can only manage their own vendors
@@ -20,22 +19,30 @@ service cloud.firestore {
         allow read, create, update, delete: if isOwner(userId);
     }
 
-    // Users can only manage their own automations
-    match /users/{userId}/automations/{automationId} {
-        allow read, create, update, delete: if isOwner(userId);
+    // Records in root collections are owned by a user
+    function isResourceOwner() {
+      return request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
     
-    // Automations can be read by their owner. 
-    // This rule allows for querying the root collection by ownerUid.
-    match /automations/{automationId} {
-      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
-      // Write access for automations is handled via the subcollection rule.
-      allow write: if false; 
+    // Function to check ownership for a new document before it's created.
+    function isCreatingOwner() {
+        return request.auth != null && request.resource.data.ownerUid == request.auth.uid;
     }
 
-    // Users can only manage their own message logs
-    match /users/{userId}/messageLogs/{logId} {
-        allow read, create, update, delete: if isOwner(userId);
+    match /receivables/{receivableId} {
+      allow read, update, delete: if isResourceOwner();
+      allow create: if isCreatingOwner();
+    }
+
+    match /automations/{automationId} {
+      allow read, update, delete: if isResourceOwner();
+      allow create: if isCreatingOwner();
+    }
+
+    match /messageLogs/{logId} {
+      allow read: if isResourceOwner();
+      // Only backend processes should create logs
+      allow write: if false; 
     }
   }
 }

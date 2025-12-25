@@ -9,7 +9,7 @@ export type Organization = {
 
 export type User = {
   id: string;
-  name: string;
+  name:string;
   email: string;
   role: 'Admin' | 'Member';
 };
@@ -37,7 +37,7 @@ export type Vendor = {
 export type Receivable = {
     id: string;
     ownerUid: string;
-    payerName: string;
+    vendorId: string;
     amount: number;
     dueDate: string; // ISO string
     incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other';
@@ -48,15 +48,16 @@ export type Receivable = {
 export type Automation = {
   id: string;
   name: string;
+  ownerUid: string;
   triggerType: string;
   triggerConfig?: { [key: string]: any };
   channel: string;
   message: string;
   status: 'Active' | 'Paused' | 'Error';
-  ownerUid: string;
-  vendors?: string[];
-  receivableId?: string;
-  lastRun?: string;
+  receivableId?: string; // For receivable-based triggers
+  vendorIds?: string[]; // For vendor-based triggers
+  timezone?: string;
+  lastExecutionAt?: string;
   nextExecutionAt?: string;
   createdAt?: any;
 };
