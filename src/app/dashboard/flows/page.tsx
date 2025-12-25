@@ -1,6 +1,8 @@
 
+'use client';
+import { useState } from 'react';
 import Link from 'next/link';
-import { PlusCircle, MoreVertical, Play, Pause, Trash2, AlertCircle } from 'lucide-react';
+import { PlusCircle, MoreVertical, Play, Pause, Trash2, AlertCircle, Workflow } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,10 +27,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { automations } from '@/lib/placeholder-data';
+import { automations as initialAutomations } from '@/lib/placeholder-data';
 import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
-import { Workflow } from 'lucide-react';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -39,6 +40,25 @@ const statusStyles: { [key in Automation['status']]: string } = {
 
 
 export default function AutomationsPage() {
+  const [automations, setAutomations] = useState<Automation[]>(initialAutomations);
+
+  const toggleStatus = (id: string) => {
+    setAutomations(currentAutomations =>
+      currentAutomations.map(flow =>
+        flow.id === id
+          ? { ...flow, status: flow.status === 'Active' ? 'Paused' : 'Active' }
+          : flow
+      )
+    );
+  };
+
+  const deleteAutomation = (id: string) => {
+    setAutomations(currentAutomations =>
+        currentAutomations.filter(flow => flow.id !== id)
+    );
+  };
+
+
   return (
     <div className="flex min-h-screen w-full flex-col">
        <header className="mb-8 flex items-center justify-between">
@@ -101,13 +121,17 @@ export default function AutomationsPage() {
                                         </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
-                                        {flow.status === 'Active' ? (
-                                            <DropdownMenuItem><Pause className="mr-2 h-4 w-4" /> Pause</DropdownMenuItem>
-                                        ) : (
-                                            <DropdownMenuItem><Play className="mr-2 h-4 w-4" /> Resume</DropdownMenuItem>
-                                        )}
+                                        <DropdownMenuItem onClick={() => toggleStatus(flow.id)}>
+                                            {flow.status === 'Active' ? (
+                                                <><Pause className="mr-2 h-4 w-4" /> Pause</>
+                                            ) : (
+                                                <><Play className="mr-2 h-4 w-4" /> Resume</>
+                                            )}
+                                        </DropdownMenuItem>
                                         <DropdownMenuSeparator />
-                                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10"><Trash2 className="mr-2 h-4 w-4" /> Delete</DropdownMenuItem>
+                                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => deleteAutomation(flow.id)}>
+                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                        </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>

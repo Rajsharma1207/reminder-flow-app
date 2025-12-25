@@ -55,6 +55,11 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
   const handleLinkClick = () => {
     sessionStorage.setItem('currentVendor', JSON.stringify(vendor));
   }
+  
+  const handleDropdownClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+  }
 
   return (
     <Card className="shadow-sm hover:shadow-lg transition-shadow duration-300 flex flex-col">
@@ -73,14 +78,14 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
             </div>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={(e) => {e.preventDefault(); e.stopPropagation();}}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={handleDropdownClick}>
                         <MoreVertical className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={(e) => {e.preventDefault(); e.stopPropagation();}}><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
-                    <DropdownMenuItem onClick={(e) => {e.preventDefault(); e.stopPropagation();}}><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
-                    <DropdownMenuItem onClick={(e) => {e.preventDefault(); e.stopPropagation();}}><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
+                <DropdownMenuContent align="end" onClick={handleDropdownClick}>
+                    <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
+                    <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
+                    <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
