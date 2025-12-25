@@ -74,12 +74,23 @@ export function LoginForm() {
 
   const setupRecaptcha = () => {
     if (!auth) return;
+    // It's important that 'recaptcha-container' is visible.
+    // Firebase will handle rendering the widget.
     if (!(window as any).recaptchaVerifier) {
       (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         'size': 'invisible',
-        'callback': () => {
+        'callback': (response: any) => {
           // reCAPTCHA solved, allow signInWithPhoneNumber.
+          console.log("reCAPTCHA solved");
         },
+        'expired-callback': () => {
+            // Response expired. Ask user to solve reCAPTCHA again.
+             toast({
+                title: 'reCAPTCHA Expired',
+                description: 'Please try sending the code again.',
+                variant: 'destructive',
+            });
+        }
       });
     }
   }
@@ -181,6 +192,7 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
+        {/* This container is required for Firebase reCAPTCHA */}
         <div id="recaptcha-container"></div>
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
