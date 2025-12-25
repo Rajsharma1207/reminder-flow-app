@@ -33,6 +33,8 @@ import {
     TooltipProvider,
     TooltipTrigger,
   } from "@/components/ui/tooltip"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { AddVendorForm } from '@/components/vendors/AddVendorForm';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -159,7 +161,20 @@ export default function VendorsPage() {
         </div>
         <div className="flex items-center gap-2">
             <Button variant="outline"><Upload className="mr-2 h-4 w-4" /> Import CSV</Button>
-            <Button><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add New Vendor</DialogTitle>
+                  <DialogDescription>
+                    Fill in the details below to add a new vendor to your list.
+                  </DialogDescription>
+                </DialogHeader>
+                <AddVendorForm />
+              </DialogContent>
+            </Dialog>
         </div>
       </header>
       <div className="mb-6">
@@ -183,7 +198,20 @@ export default function VendorsPage() {
               <Users className="mx-auto h-12 w-12 mb-4" />
               <h3 className="text-lg font-semibold text-foreground">No Vendors Found</h3>
               <p>Get started by adding your first vendor.</p>
-              <Button className="mt-4"><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button className="mt-4"><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add New Vendor</DialogTitle>
+                    <DialogDescription>
+                      Fill in the details below to add a new vendor to your list.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <AddVendorForm />
+                </DialogContent>
+              </Dialog>
             </CardContent>
           </Card>
         )}
