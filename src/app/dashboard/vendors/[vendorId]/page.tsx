@@ -14,6 +14,8 @@ import {
   Send,
   AlarmClock,
   Edit,
+  DollarSign,
+  Receipt,
 } from 'lucide-react';
 import { activityLogs } from '@/lib/placeholder-data';
 import type { Vendor } from '@/lib/types';
@@ -163,6 +165,13 @@ export default function VendorDetailPage({
 
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 
+  const vendorInfo = [
+      { icon: ChannelIcon, label: 'Preferred', value: vendor.preferredChannel },
+      { icon: Clock, label: 'Hours', value: vendor.workingHours },
+      { icon: Languages, label: 'Lang', value: vendor.language.toUpperCase() },
+      { icon: Repeat, label: 'Cycle', value: vendor.paymentCycle },
+  ]
+
   return (
     <div className="flex w-full flex-col">
       <header className="mb-8">
@@ -202,27 +211,31 @@ export default function VendorDetailPage({
             </DropdownMenu>
           </CardHeader>
           <CardContent className='pt-4'>
-            <div className='flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground'>
-                <div className='flex items-center gap-2'><ChannelIcon className="h-4 w-4 text-primary" /> Preferred: {vendor.preferredChannel}</div>
-                <div className='flex items-center gap-2'><Clock className="h-4 w-4" /> {vendor.workingHours}</div>
-                <div className='flex items-center gap-2'><Languages className="h-4 w-4" /> Lang: {vendor.language.toUpperCase()}</div>
-                <div className='flex items-center gap-2'><Repeat className="h-4 w-4" /> Cycle: {vendor.paymentCycle}</div>
+            <div className='flex flex-wrap gap-2 text-sm'>
+                {vendorInfo.map(info => (
+                    <div key={info.label} className="flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1 text-muted-foreground">
+                        <info.icon className="h-4 w-4 text-primary" />
+                        <span>{info.value}</span>
+                    </div>
+                ))}
             </div>
           </CardContent>
         </Card>
         
         <div className="grid md:grid-cols-2 gap-8">
             <Card>
-                <CardHeader>
-                    <CardTitle>Total Sales</CardTitle>
+                <CardHeader className='flex-row justify-between items-center pb-2'>
+                    <CardTitle className='text-sm font-medium'>Total Sales</CardTitle>
+                    <DollarSign className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
                     <p className="text-4xl font-bold">${totalSales.toLocaleString()}</p>
                 </CardContent>
             </Card>
              <Card>
-                <CardHeader>
-                    <CardTitle>Total Transactions</CardTitle>
+                <CardHeader className='flex-row justify-between items-center pb-2'>
+                    <CardTitle className='text-sm font-medium'>Total Transactions</CardTitle>
+                    <Receipt className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
                     <p className="text-4xl font-bold">{totalTransactions}</p>
@@ -315,7 +328,7 @@ export default function VendorDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {vendorActivity.map(log => (
+                {vendorActivity.length > 0 ? vendorActivity.map(log => (
                   <TableRow key={log.id}>
                     <TableCell className="text-muted-foreground max-w-xs truncate">
                       {log.message}
@@ -336,7 +349,13 @@ export default function VendorDetailPage({
                       {new Date(log.timestamp).toLocaleString()}
                     </TableCell>
                   </TableRow>
-                ))}
+                )) : (
+                    <TableRow>
+                        <TableCell colSpan={5} className="h-24 text-center">
+                            No transactions found for this vendor.
+                        </TableCell>
+                    </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
