@@ -1,5 +1,6 @@
+
 'use client';
-import { useState, use, useEffect } from 'react';
+import { useState, use, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, notFound } from 'next/navigation';
 import {
@@ -17,8 +18,7 @@ import {
   DollarSign,
   Receipt,
 } from 'lucide-react';
-import { activityLogs } from '@/lib/placeholder-data';
-import type { Vendor } from '@/lib/types';
+import type { Vendor, MessageLog } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,14 +38,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import {
-  Bar,
-  BarChart,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from 'recharts';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import {
   Select,
   SelectContent,
@@ -60,6 +53,9 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
   } from "@/components/ui/dropdown-menu"
+import { useCollection, useFirebase, useUser } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { parseISO, format } from 'date-fns';
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -73,17 +69,17 @@ const statusStyles: { [key: string]: string } = {
 };
 
 const processChartData = (
-  logs: typeof activityLogs,
+  logs: MessageLog[],
   vendorId: string,
   filter: 'day' | 'month' | 'year'
 ) => {
   const dataMap = new Map<string, number>();
 
   logs
-    .filter(log => log.vendor.id === vendorId)
+    .filter(log => log.vendorId === vendorId)
     .forEach(log => {
       if (log.amount) {
-        const date = new Date(log.timestamp);
+        const date = parseISO(log.timestamp);
         let key: string;
 
         if (filter === 'day') {
@@ -128,9 +124,28 @@ export default function VendorDetailPage({
   params: { vendorId: string };
 }) {
   const resolvedParams = use(params);
+  const { user } = useUser();
+  const { firestore } = useFirebase();
+
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
   
+  const messageLogsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(
+        collection(firestore, 'messageLogs'),
+        where('ownerUid', '==', user.uid),
+        where('vendorId', '==', resolvedParams.vendorId)
+    );
+  }, [firestore, user, resolvedParams.vendorId]);
+
+  const { data: messageLogs, loading } = useCollection<MessageLog>(
+    firestore,
+    'messageLogs',
+    user?.uid,
+    messageLogsQuery
+  );
+
   useEffect(() => {
     const storedVendor = sessionStorage.getItem('currentVendor');
     if (storedVendor) {
@@ -146,7 +161,7 @@ export default function VendorDetailPage({
   }, [resolvedParams.vendorId]);
 
 
-  if (!vendor) {
+  if (!vendor || loading) {
     return (
         <div className="flex w-full flex-col items-center justify-center pt-20">
             <p>Loading vendor details...</p>
@@ -154,14 +169,9 @@ export default function VendorDetailPage({
     );
   }
 
-  const vendorActivity = activityLogs.filter(
-    log => log.vendor.id === resolvedParams.vendorId
-  );
-  const chartData = processChartData(activityLogs, resolvedParams.vendorId, filter);
-  
-  const totalSales = vendorActivity.reduce((acc, log) => acc + (log.amount || 0), 0);
-  const totalTransactions = vendorActivity.length;
-
+  const chartData = processChartData(messageLogs, resolvedParams.vendorId, filter);
+  const totalSales = messageLogs.reduce((acc, log) => acc + (log.amount || 0), 0);
+  const totalTransactions = messageLogs.length;
 
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 
@@ -328,10 +338,10 @@ export default function VendorDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {vendorActivity.length > 0 ? vendorActivity.map(log => (
+                {messageLogs.length > 0 ? messageLogs.map(log => (
                   <TableRow key={log.id}>
                     <TableCell className="text-muted-foreground max-w-xs truncate">
-                      {log.message}
+                      {log.content}
                     </TableCell>
                     <TableCell>{log.channel}</TableCell>
                     <TableCell>
@@ -346,7 +356,7 @@ export default function VendorDetailPage({
                       {log.amount ? `$${log.amount.toLocaleString()}` : '-'}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {new Date(log.timestamp).toLocaleString()}
+                      {format(parseISO(log.timestamp), 'PPpp')}
                     </TableCell>
                   </TableRow>
                 )) : (

@@ -45,7 +45,7 @@ import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { MessageLog, Vendor } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { addDays, format } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { query, collection, where } from 'firebase/firestore';
@@ -107,7 +107,7 @@ export default function ActivityPage() {
     messageLogsQuery
   );
 
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`);
 
   const vendorsMap = useMemo(() => {
     return vendors.reduce((acc, vendor) => {
@@ -124,23 +124,23 @@ export default function ActivityPage() {
   });
 
   const enrichedLogs = useMemo(() => {
-    // Sort logs by date descending before further processing
-    const sortedLogs = [...activityLogs].sort((a, b) => {
-        const timeA = new Date(a.sentAt || a.timestamp).getTime();
-        const timeB = new Date(b.sentAt || b.timestamp).getTime();
-        return timeB - timeA;
-    });
-
-    return sortedLogs.map(log => ({
+    return activityLogs.map(log => ({
       ...log,
       vendor: vendorsMap[log.vendorId] || { id: log.vendorId, name: 'Unknown Vendor', avatarUrl: '' }
     }))
   }, [activityLogs, vendorsMap]);
 
   const filteredLogs = useMemo(() => {
-    return enrichedLogs
+    // Sort logs by date descending before further processing
+    const sortedLogs = [...enrichedLogs].sort((a, b) => {
+        const timeA = parseISO(a.sentAt || a.timestamp).getTime();
+        const timeB = parseISO(b.sentAt || b.timestamp).getTime();
+        return timeB - timeA;
+    });
+
+    return sortedLogs
       .filter(log => {
-        const logDate = new Date(log.sentAt || log.timestamp);
+        const logDate = parseISO(log.sentAt || log.timestamp);
         const isInDateRange =
           !dateRange ||
           !dateRange.from ||
@@ -150,7 +150,7 @@ export default function ActivityPage() {
         const matchesSearch =
           !searchTerm ||
           (log.vendor?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-          (log.message || '').toLowerCase().includes(searchTerm.toLowerCase());
+          (log.content || '').toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus =
           statusFilter === 'all' || log.status === statusFilter;
@@ -178,10 +178,10 @@ export default function ActivityPage() {
           [
             log.id,
             `"${log.vendor.name}"`,
-            `"${log.message.replace(/"/g, '""')}"`,
+            `"${log.content.replace(/"/g, '""')}"`,
             log.channel,
             log.status,
-            new Date(log.sentAt || log.timestamp).toISOString(),
+            parseISO(log.sentAt || log.timestamp).toISOString(),
             `"${log.error ? log.error.replace(/"/g, '""') : ''}"`,
           ].join(',')
         ),
@@ -300,7 +300,7 @@ export default function ActivityPage() {
                         <span className="font-medium">{log.vendor?.name}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-xs truncate">
-                        {log.message}
+                        {log.content}
                       </TableCell>
                       <TableCell>{log.channel}</TableCell>
                       <TableCell>
@@ -315,7 +315,7 @@ export default function ActivityPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground whitespace-nowrap">
-                        {format(new Date(log.sentAt || log.timestamp), 'PPpp')}
+                        {format(parseISO(log.sentAt || log.timestamp), 'PPpp')}
                       </TableCell>
                       <TableCell className="text-right">
                         {log.status === 'Failed' && (

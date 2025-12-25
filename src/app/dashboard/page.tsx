@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { Automation, MessageLog, Vendor, Receivable } from '@/lib/types';
-import { isToday, format, isPast, add, isThisWeek } from 'date-fns';
+import { isToday, format, isPast, add, isThisWeek, parseISO } from 'date-fns';
 import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -49,7 +49,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -166,7 +166,7 @@ export default function DashboardPage() {
   
   const messageLogsQuery = useMemo(() => {
     if (!user) return null;
-    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid), orderBy('sentAt', 'desc'), where('sentAt', '!=', null));
+    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
   }, [user, firestore]);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, `messageLogs`, user?.uid, messageLogsQuery);
   
@@ -179,13 +179,12 @@ export default function DashboardPage() {
     }, {} as Record<string, Vendor>);
   }, [vendors]);
 
-  const upcomingReceivables = receivables
+  const upcomingReceivables = useMemo(() => receivables
     .filter(r => r.status === 'Pending' && !isPast(new Date(r.dueDate)))
     .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
-    .slice(0, 5);
+    .slice(0, 5), [receivables]);
 
   const stats = useMemo(() => {
-    const now = new Date();
     const totalOverdue = receivables.reduce((acc, r) => {
         if (r.status === 'Pending' && isPast(new Date(r.dueDate))) {
             return acc + r.amount;
@@ -199,9 +198,9 @@ export default function DashboardPage() {
         }
         return acc;
     }, 0);
-
+    
     const messagesSentToday = messageLogs.filter(
-        log => log.sentAt && isToday(new Date(log.sentAt))
+        log => log.sentAt && isToday(parseISO(log.sentAt))
     ).length;
 
     const failedMessages = messageLogs.filter(log => log.status === 'Failed').length;
@@ -209,10 +208,13 @@ export default function DashboardPage() {
     return { totalOverdue, expectedThisWeek, messagesSentToday, failedMessages };
   }, [receivables, messageLogs]);
 
-  const recentActivity = messageLogs.slice(0, 5).map(log => ({
-    ...log,
-    vendor: vendorsMap[log.vendorId]
-  }));
+  const recentActivity = useMemo(() => messageLogs
+    .sort((a, b) => parseISO(b.sentAt || b.timestamp).getTime() - parseISO(a.sentAt || a.timestamp).getTime())
+    .slice(0, 5)
+    .map(log => ({
+        ...log,
+        vendor: vendorsMap[log.vendorId]
+    })), [messageLogs, vendorsMap]);
   
 
   const summaryCards = [
@@ -383,7 +385,7 @@ export default function DashboardPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right text-muted-foreground">
-                                    {format(new Date(log.timestamp), 'h:mm a')}
+                                    {format(parseISO(log.timestamp), 'h:mm a')}
                                 </TableCell>
                                 </TableRow>
                             );
