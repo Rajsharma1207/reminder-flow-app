@@ -53,13 +53,24 @@
       "type": "object",
       "properties": {
         "name": { "type": "string" },
-        "trigger": { "type": "string", "enum": ["due-date", "after-invoice", "no-response", "recurring"] },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this automation." },
+        "triggerType": { "type": "string", "enum": ["due-date", "after-invoice", "no-response", "recurring"], "description": "The event that starts the automation." },
+        "triggerConfig": {
+          "type": "object",
+          "properties": {
+            "days": { "type": "number", "description": "e.g., days after invoice" },
+            "cron": { "type": "string", "description": "e.g., cron expression for recurring triggers" }
+          },
+          "description": "Configuration specific to the trigger type."
+        },
         "channel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
         "message": { "type": "string" },
         "status": { "type": "string", "enum": ["Active", "Paused", "Error"] },
-        "ownerUid": { "type": "string" }
+        "timezone": { "type": "string", "description": "Timezone for scheduling, e.g., 'America/New_York'" },
+        "nextExecutionAt": { "type": "string", "format": "date-time", "description": "The next scheduled execution time for this automation." },
+        "lastExecutionAt": { "type": "string", "format": "date-time", "description": "The last time this automation was executed." }
       },
-      "required": ["name", "trigger", "channel", "message", "status", "ownerUid"]
+      "required": ["name", "ownerUid", "triggerType", "channel", "message", "status"]
     },
     "MessageLog": {
         "title": "Message Log",
@@ -89,9 +100,9 @@
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores vendors created by a specific user."
     },
-    "/users/{userId}/automations/{automationId}": {
+    "/automations/{automationId}": {
         "schema": { "$ref": "#/entities/Automation" },
-        "description": "Stores automations created by a specific user."
+        "description": "Root collection for all automations to enable efficient querying by Cloud Functions. The 'ownerUid' property links the automation to its owner."
     },
     "/users/{userId}/messageLogs/{logId}": {
         "schema": { "$ref": "#/entities/MessageLog" },
