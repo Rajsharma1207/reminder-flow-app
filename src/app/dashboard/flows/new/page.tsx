@@ -8,10 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { vendors, flowBuilderTriggers, flowBuilderChannels } from '@/lib/placeholder-data';
+import { flowBuilderTriggers, flowBuilderChannels } from '@/lib/placeholder-data';
 import { suggestOptimalReminderTime, type SuggestOptimalReminderTimeOutput } from '@/ai/flows/suggest-optimal-reminder-time';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -22,6 +21,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
+import { useVendor } from '@/contexts/VendorContext';
+import type { Vendor } from '@/lib/types';
 
 
 const steps = [
@@ -33,6 +34,7 @@ const steps = [
 ];
 
 export default function NewAutomationPage() {
+    const { vendors } = useVendor();
     const [currentStep, setCurrentStep] = useState(0);
     const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([]);
     const [aiSuggestion, setAiSuggestion] = useState<SuggestOptimalReminderTimeOutput | null>(null);
@@ -116,7 +118,7 @@ export default function NewAutomationPage() {
                                 <h3 className="text-xl font-semibold mb-4">Step 1: Select Vendors</h3>
                                 <p className="text-sm text-muted-foreground mb-4">Choose the vendors this automation will apply to. You can select one or more.</p>
                                 <div className="space-y-2">
-                                    {vendors.map(vendor => (
+                                    {vendors.map((vendor: Vendor) => (
                                         <div key={vendor.id} className="flex items-center space-x-2 p-2 rounded-md hover:bg-muted">
                                             <Checkbox id={vendor.id} onCheckedChange={() => handleSelectVendor(vendor.id)} checked={selectedVendorIds.includes(vendor.id)} />
                                             <Label htmlFor={vendor.id} className="flex-1 font-normal">{vendor.name}</Label>
@@ -161,6 +163,9 @@ export default function NewAutomationPage() {
                         {currentStep === 3 && (
                             <div>
                                 <h3 className="text-xl font-semibold mb-4">Step 4: Compose Message</h3>
+                                 <p className="text-sm text-muted-foreground mb-4">
+                                    Write your message below. The recipient&apos;s details (like name and contact info) will be automatically populated from the vendor record when the message is sent.
+                                </p>
                                 <Textarea placeholder="Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}." rows={8} />
                                 <p className="text-sm text-muted-foreground mt-2">Use variables like {'{{name}}'}, {'{{amount}}'}, and {'{{due_date}}'}. These will be replaced with vendor-specific data.</p>
                             </div>

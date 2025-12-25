@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import type { Vendor } from '@/lib/types';
+import { useVendor } from '@/contexts/VendorContext';
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -32,11 +32,13 @@ const formSchema = z.object({
 type AddVendorFormValues = z.infer<typeof formSchema>;
 
 interface AddVendorFormProps {
-  onVendorAdded: (vendor: Omit<Vendor, 'id'>) => void;
+  onVendorAdded: () => void;
 }
 
 export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
   const { toast } = useToast();
+  const { addVendor } = useVendor();
+
   const form = useForm<AddVendorFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -47,12 +49,13 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
   });
 
   function onSubmit(values: AddVendorFormValues) {
-    onVendorAdded(values as any);
+    addVendor(values);
     toast({
       title: 'Vendor Created',
       description: `${values.name} has been added to your vendors.`,
     });
     form.reset();
+    onVendorAdded();
   }
 
   return (

@@ -1,6 +1,6 @@
 
 'use client';
-import { useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users } from 'lucide-react';
 import {
@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -25,7 +24,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
   } from "@/components/ui/dropdown-menu"
-import { vendors as initialVendors } from '@/lib/placeholder-data';
 import type { Vendor } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -36,6 +34,7 @@ import {
   } from "@/components/ui/tooltip"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AddVendorForm } from '@/components/vendors/AddVendorForm';
+import { useVendor } from '@/contexts/VendorContext';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -160,28 +159,9 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
 
 
 export default function VendorsPage() {
-  const [vendors, setVendors] = useState<Vendor[]>(initialVendors);
+  const { vendors } = useVendor();
   const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
   
-  const handleVendorAdded = (newVendor: Omit<Vendor, 'id'>) => {
-    const vendorWithId: Vendor = {
-        ...newVendor,
-        id: `vendor-${Date.now()}`,
-        avatarUrl: `https://i.pravatar.cc/150?u=${Date.now()}`,
-        lastContacted: 'Never',
-        consent: 'Granted',
-        timezone: 'UTC',
-        status: 'Pending',
-        responseTimes: [],
-        preferredChannel: 'Email',
-        workingHours: '09:00-17:00',
-        language: 'en',
-        paymentCycle: 'Monthly'
-    };
-    setVendors(prevVendors => [vendorWithId, ...prevVendors]);
-    setIsAddVendorOpen(false);
-  };
-
   return (
     <div className="flex min-h-screen w-full flex-col">
        <header className="mb-8 flex items-center justify-between">
@@ -206,7 +186,7 @@ export default function VendorsPage() {
                     Fill in the details below to add a new vendor to your list.
                   </DialogDescription>
                 </DialogHeader>
-                <AddVendorForm onVendorAdded={handleVendorAdded} />
+                <AddVendorForm onVendorAdded={() => setIsAddVendorOpen(false)} />
               </DialogContent>
             </Dialog>
         </div>
@@ -241,7 +221,7 @@ export default function VendorsPage() {
                       Fill in the details below to add a new vendor to your list.
                     </DialogDescription>
                   </DialogHeader>
-                  <AddVendorForm onVendorAdded={handleVendorAdded} />
+                  <AddVendorForm onVendorAdded={() => setIsAddVendorOpen(false)} />
                 </DialogContent>
               </Dialog>
             </CardContent>
