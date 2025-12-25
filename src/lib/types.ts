@@ -37,7 +37,8 @@ export type Vendor = {
 export type Automation = {
   id: string;
   name: string;
-  trigger: string;
+  triggerType: string;
+  triggerConfig?: { [key: string]: any };
   channel: string;
   message: string;
   status: 'Active' | 'Paused' | 'Error';
@@ -45,6 +46,7 @@ export type Automation = {
   vendors?: string[];
   lastRun?: string;
   nextExecutionAt?: string;
+  createdAt?: any;
 };
 
 export type MessageTask = {

@@ -27,6 +27,14 @@ import type { Vendor } from '@/lib/types';
 import { createAutomation } from '@/firebase/firestore/automations';
 import { useFirebase, useUser } from '@/firebase';
 import { AddVendorForm } from '@/components/vendors/AddVendorForm';
+import { cn } from '@/lib/utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 
 const steps = [
@@ -54,6 +62,7 @@ export default function NewAutomationPage() {
     // State for automation data
     const [automationName, setAutomationName] = useState('');
     const [selectedTrigger, setSelectedTrigger] = useState('');
+    const [triggerConfig, setTriggerConfig] = useState<{ days?: number; cron?: string }>({});
     const [selectedChannel, setSelectedChannel] = useState('');
     const [message, setMessage] = useState('');
 
@@ -132,7 +141,8 @@ export default function NewAutomationPage() {
 
         const automationData = {
             name: automationName,
-            trigger: selectedTrigger,
+            triggerType: selectedTrigger,
+            triggerConfig: triggerConfig,
             channel: selectedChannel,
             message: message,
             status: 'Active' as const,
@@ -156,6 +166,66 @@ export default function NewAutomationPage() {
             });
         }
     };
+
+    const renderTriggerConfig = () => {
+        const trigger = flowBuilderTriggers.find(t => t.id === selectedTrigger);
+        if (!trigger || !trigger.config) return null;
+
+        return (
+            <div className="mt-4 space-y-4 rounded-lg border bg-muted/50 p-4">
+                <h4 className="font-semibold">{trigger.name} Configuration</h4>
+                {trigger.config.type === 'days' && (
+                     <div className="space-y-2">
+                        <Label htmlFor="trigger-days">Days After Invoice</Label>
+                        <Input
+                            id="trigger-days"
+                            type="number"
+                            value={triggerConfig.days || ''}
+                            onChange={(e) => setTriggerConfig({ days: parseInt(e.target.value, 10) })}
+                            placeholder="e.g., 3"
+                            className="max-w-xs"
+                        />
+                         <p className="text-xs text-muted-foreground">The number of days after an invoice is sent to trigger this automation.</p>
+                    </div>
+                )}
+                {trigger.config.type === 'cron' && (
+                    <div className="space-y-2">
+                        <Label htmlFor="trigger-cron">Recurring Schedule</Label>
+                        <Select
+                            value={triggerConfig.cron || ''}
+                            onValueChange={(value) => setTriggerConfig({ cron: value })}
+                        >
+                            <SelectTrigger className="max-w-xs">
+                                <SelectValue placeholder="Select a schedule" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="0 9 * * 1">Weekly (Mondays at 9am)</SelectItem>
+                                <SelectItem value="0 9 1 * *">Monthly (1st of month at 9am)</SelectItem>
+                                <SelectItem value="0 9 1,15 * *">Twice a month (1st & 15th at 9am)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">Select a recurring schedule for this automation.</p>
+                    </div>
+                )}
+            </div>
+        )
+    }
+
+    const getTriggerConfigDescription = () => {
+        if (!selectedTrigger || !triggerConfig) return '';
+        if (selectedTrigger === 'after-invoice' && triggerConfig.days) {
+            return `${triggerConfig.days} days after invoice`;
+        }
+        if (selectedTrigger === 'recurring' && triggerConfig.cron) {
+            const cronMap: { [key: string]: string } = {
+                "0 9 * * 1": "Weekly (Mondays at 9am)",
+                "0 9 1 * *": "Monthly (1st of month at 9am)",
+                "0 9 1,15 * *": "Twice a month (1st & 15th at 9am)"
+            }
+            return cronMap[triggerConfig.cron] || 'Custom Schedule';
+        }
+        return '';
+    }
 
 
     return (
@@ -241,18 +311,24 @@ export default function NewAutomationPage() {
                                 <p className="text-sm text-muted-foreground mb-4">This is the event that will start your automation.</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {flowBuilderTriggers.map(trigger => (
-                                        <Card key={trigger.id}
-                                            className={`p-4 flex items-start gap-4 hover:bg-muted cursor-pointer ${selectedTrigger === trigger.id ? 'border-primary ring-2 ring-primary' : ''}`}
-                                            onClick={() => setSelectedTrigger(trigger.id)}
-                                        >
-                                            <trigger.icon className="w-8 h-8 text-primary mt-1" />
-                                            <div>
-                                                <h4 className="font-semibold">{trigger.name}</h4>
-                                                <p className="text-sm text-muted-foreground">{trigger.description}</p>
-                                            </div>
-                                        </Card>
+                                        <div key={trigger.id}>
+                                            <Card
+                                                className={cn(
+                                                    'p-4 flex items-start gap-4 hover:bg-muted cursor-pointer h-full',
+                                                    selectedTrigger === trigger.id && 'border-primary ring-2 ring-primary'
+                                                )}
+                                                onClick={() => setSelectedTrigger(trigger.id)}
+                                            >
+                                                <trigger.icon className="w-8 h-8 text-primary mt-1" />
+                                                <div>
+                                                    <h4 className="font-semibold">{trigger.name}</h4>
+                                                    <p className="text-sm text-muted-foreground">{trigger.description}</p>
+                                                </div>
+                                            </Card>
+                                        </div>
                                     ))}
                                 </div>
+                                {selectedTrigger && renderTriggerConfig()}
                             </div>
                         )}
                         {currentStep === 3 && (
@@ -309,7 +385,11 @@ export default function NewAutomationPage() {
                                     </div>
                                     <div>
                                         <h4 className="font-semibold text-muted-foreground">Trigger</h4>
-                                        <p>{flowBuilderTriggers.find(t => t.id === selectedTrigger)?.name}</p>
+                                        <p>{flowBuilderTriggers.find(t => t.id === selectedTrigger)?.name}
+                                        {getTriggerConfigDescription() && (
+                                            <span className="text-muted-foreground text-sm"> ({getTriggerConfigDescription()})</span>
+                                        )}
+                                        </p>
                                     </div>
                                      <div>
                                         <h4 className="font-semibold text-muted-foreground">Channel</h4>
@@ -328,15 +408,20 @@ export default function NewAutomationPage() {
                     <Button variant="outline" onClick={handleBack} disabled={currentStep === 0}>
                         <ChevronLeft className="h-4 w-4 mr-2" /> Back
                     </Button>
-                    {currentStep === steps.length - 1 ? (
+                    {currentStep === steps.length ? (
                         <Button className="bg-green-600 hover:bg-green-700" onClick={handleFinish}>
                            <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate
                         </Button>
                     ) : (
-                         <Button onClick={handleNext} disabled={currentStep === steps.length}>
-                            Next <ChevronRight className="h-4 w-4 ml-2" />
+                         <Button onClick={handleNext} disabled={currentStep > steps.length}>
+                            {currentStep === steps.length - 1 ? 'Review' : 'Next'} <ChevronRight className="h-4 w-4 ml-2" />
                         </Button>
                     )}
+                     {currentStep > steps.length && (
+                        <Button className="bg-green-600 hover:bg-green-700" onClick={handleFinish}>
+                           <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate
+                        </Button>
+                     )}
                 </div>
             </main>
 

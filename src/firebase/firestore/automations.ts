@@ -14,7 +14,8 @@ import { FirestorePermissionError } from '@/firebase/errors';
 // This corresponds to the Automation entity in docs/backend.json
 type AutomationData = {
   name: string;
-  trigger: string;
+  triggerType: string;
+  triggerConfig: { [key: string]: any };
   channel: string;
   message: string;
   status: 'Active' | 'Paused' | 'Error';

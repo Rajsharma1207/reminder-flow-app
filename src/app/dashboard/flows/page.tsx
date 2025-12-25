@@ -117,7 +117,7 @@ export default function AutomationsPage() {
                                         {flow.status}
                                     </Badge>
                                 </TableCell>
-                                <TableCell className="hidden md:table-cell">{flow.trigger}</TableCell>
+                                <TableCell className="hidden md:table-cell">{flow.triggerType}</TableCell>
                                 <TableCell className="hidden lg:table-cell">{flow.vendors?.length || 0}</TableCell>
                                 <TableCell className="hidden lg:table-cell">{flow.lastRun || 'N/A'}</TableCell>
                                 <TableCell className="text-right">
