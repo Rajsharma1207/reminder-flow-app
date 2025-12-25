@@ -39,6 +39,7 @@ export type CreateUserProfileData = {
 /* ---------------- FIRESTORE PROFILE ---------------- */
 
 const createUserProfile = async (userData: CreateUserProfileData) => {
+  if (!firestore) return;
   const userRef = doc(firestore, `users/${userData.uid}`);
   const snap = await getDoc(userRef);
 
@@ -66,6 +67,7 @@ export const signUpWithEmail = async (
   password: string,
   additionalData?: { displayName: string }
 ) => {
+  if (!auth) throw new Error('Auth service is not initialized.');
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   const user = cred.user;
 
@@ -87,18 +89,21 @@ export const signUpWithEmail = async (
 };
 
 export const signInWithEmail = async (email: string, password: string) => {
+  if (!auth) throw new Error('Auth service is not initialized.');
   return await signInWithEmailAndPassword(auth, email, password);
 };
 
 /* ---------------- GOOGLE AUTH (REDIRECT) ---------------- */
 
 export const signInWithGoogle = async () => {
+  if (!auth) throw new Error('Auth service is not initialized.');
   const provider = new GoogleAuthProvider();
   await signInWithRedirect(auth, provider);
 };
 
 /* ✅ CALL THIS ON APP LOAD */
 export const handleGoogleRedirectResult = async () => {
+  if (!auth) return;
   const result = await getRedirectResult(auth);
 
   if (result?.user) {
@@ -122,6 +127,7 @@ export const sendPhoneOtp = async (
   phoneNumber: string,
   appVerifier: RecaptchaVerifier
 ): Promise<ConfirmationResult> => {
+    if (!auth) throw new Error('Auth service is not initialized.');
   return await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
 };
 
@@ -146,9 +152,14 @@ export const verifyPhoneOtp = async (
 /* ---------------- COMMON ---------------- */
 
 export const signOutUser = async () => {
+  if (!auth) throw new Error('Auth service is not initialized.');
   return await signOut(auth);
 };
 
 export const onAuthChange = (callback: (user: User | null) => void) => {
+  if (!auth) {
+    callback(null);
+    return () => {};
+  }
   return onAuthStateChanged(auth, callback);
 };

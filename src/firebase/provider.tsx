@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { initializeFirebase } from './index';
 import { getAuth, getRedirectResult } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 export function FirebaseClientProvider({
   children,
@@ -18,22 +19,22 @@ export function FirebaseClientProvider({
     const handleRedirect = async () => {
       try {
         const result = await getRedirectResult(auth);
-        if (!result) return;
+        if (result?.user) {
+            const user = result.user;
+            const ref = doc(firestore, `users/${user.uid}`);
+            const snap = await getDoc(ref);
 
-        const user = result.user;
-        const ref = doc(firestore, `users/${user.uid}`);
-        const snap = await getDoc(ref);
-
-        if (!snap.exists()) {
-          await setDoc(ref, {
-            uid: user.uid,
-            email: user.email,
-            displayName:
-              user.displayName || user.email?.split('@')[0] || 'User',
-            photoURL: user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`,
-            providerId: user.providerData[0]?.providerId,
-            createdAt: serverTimestamp(),
-          });
+            if (!snap.exists()) {
+            await setDoc(ref, {
+                uid: user.uid,
+                email: user.email,
+                displayName:
+                user.displayName || user.email?.split('@')[0] || 'User',
+                photoURL: user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`,
+                providerId: user.providerData[0]?.providerId,
+                createdAt: serverTimestamp(),
+            });
+            }
         }
       } catch (error) {
           // This can happen if the user clicks the sign-in button multiple times
@@ -45,5 +46,10 @@ export function FirebaseClientProvider({
     handleRedirect();
   }, [auth, firestore]);
 
-  return <>{children}</>;
+  return (
+    <>
+        {children}
+        <FirebaseErrorListener />
+    </>
+  );
 }
