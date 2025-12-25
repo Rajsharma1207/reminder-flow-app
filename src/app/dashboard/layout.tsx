@@ -53,12 +53,8 @@ export default function DashboardLayout({
     }
   }, [user, loading, router]);
 
-  if (loading) {
+  if (loading || !user) {
     return <DashboardSkeleton />;
-  }
-
-  if (!user) {
-    return null;
   }
 
   return (

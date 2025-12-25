@@ -22,10 +22,10 @@ import { Separator } from '@/components/ui/separator';
 import { GoogleIcon } from '@/components/icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmail, signInWithGoogle, sendPhoneOtp, verifyPhoneOtp, type CreateUserProfileData } from '@/firebase/auth/auth';
+import { signInWithEmail, signInWithGoogle, sendPhoneOtp, verifyPhoneOtp } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/firebase';
-import { RecaptchaVerifier } from 'firebase/auth';
+import { RecaptchaVerifier, type ConfirmationResult } from 'firebase/auth';
 
 const emailFormSchema = z.object({
   email: z.string().email({
@@ -50,8 +50,11 @@ export function LoginForm() {
   
   const [activeTab, setActiveTab] = useState('email');
   const [showOtpInput, setShowOtpInput] = useState(false);
-  const [confirmationResult, setConfirmationResult] = useState<any>(null);
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isPhoneLoading, setIsPhoneLoading] = useState(false);
+
 
   const emailForm = useForm<z.infer<typeof emailFormSchema>>({
     resolver: zodResolver(emailFormSchema),
@@ -74,7 +77,7 @@ export function LoginForm() {
     if (!(window as any).recaptchaVerifier) {
       (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         'size': 'invisible',
-        'callback': (response: any) => {
+        'callback': () => {
           // reCAPTCHA solved, allow signInWithPhoneNumber.
         },
       });
@@ -98,7 +101,7 @@ export function LoginForm() {
   }
 
   async function onGoogleSubmit() {
-    setIsLoading(true);
+    setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
       router.push('/dashboard');
@@ -109,12 +112,12 @@ export function LoginForm() {
         variant: 'destructive',
       });
     } finally {
-      setIsLoading(false);
+      setIsGoogleLoading(false);
     }
   }
 
   async function onPhoneSubmit(values: z.infer<typeof phoneFormSchema>) {
-    setIsLoading(true);
+    setIsPhoneLoading(true);
     setupRecaptcha();
     const appVerifier = (window as any).recaptchaVerifier;
 
@@ -134,12 +137,12 @@ export function LoginForm() {
             variant: 'destructive',
         });
       } finally {
-        setIsLoading(false);
+        setIsPhoneLoading(false);
       }
     } else {
       if (!confirmationResult || !values.otp) {
         toast({ title: 'Please enter the OTP.', variant: 'destructive' });
-        setIsLoading(false);
+        setIsPhoneLoading(false);
         return;
       }
       try {
@@ -156,7 +159,7 @@ export function LoginForm() {
             variant: 'destructive',
         });
       } finally {
-        setIsLoading(false);
+        setIsPhoneLoading(false);
       }
     }
   }
@@ -169,6 +172,7 @@ export function LoginForm() {
     emailForm.reset();
   }
 
+  const anyLoading = isLoading || isGoogleLoading || isPhoneLoading;
 
   return (
     <Card className="w-full shadow-2xl shadow-primary/10">
@@ -180,8 +184,8 @@ export function LoginForm() {
         <div id="recaptcha-container"></div>
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="email" disabled={isLoading}>Email</TabsTrigger>
-                <TabsTrigger value="phone" disabled={isLoading}>Phone</TabsTrigger>
+                <TabsTrigger value="email" disabled={anyLoading}>Email</TabsTrigger>
+                <TabsTrigger value="phone" disabled={anyLoading}>Phone</TabsTrigger>
             </TabsList>
             <TabsContent value="email">
                 <Form {...emailForm}>
@@ -233,7 +237,7 @@ export function LoginForm() {
                                     <FormItem>
                                     <FormLabel>Phone Number</FormLabel>
                                     <FormControl>
-                                        <Input type="tel" placeholder="+1 (555) 123-4567" {...field} disabled={isLoading}/>
+                                        <Input type="tel" placeholder="+1 (555) 123-4567" {...field} disabled={isPhoneLoading}/>
                                     </FormControl>
                                     <FormMessage />
                                     </FormItem>
@@ -247,19 +251,19 @@ export function LoginForm() {
                                     <FormItem>
                                     <FormLabel>One-Time Code for {phoneForm.getValues('phone')}</FormLabel>
                                     <FormControl>
-                                        <Input type="text" placeholder="123456" {...field} disabled={isLoading}/>
+                                        <Input type="text" placeholder="123456" {...field} disabled={isPhoneLoading}/>
                                     </FormControl>
                                     <FormMessage />
                                     </FormItem>
                                 )}
                             />
                         )}
-                        <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
+                             {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             {showOtpInput ? 'Verify Code' : 'Send One-Time Code'}
                         </Button>
                          {showOtpInput && (
-                            <Button variant="link" size="sm" className="w-full" onClick={() => setShowOtpInput(false)} disabled={isLoading}>
+                            <Button variant="link" size="sm" className="w-full" onClick={() => setShowOtpInput(false)} disabled={isPhoneLoading}>
                                 Back to phone number entry
                             </Button>
                         )}
@@ -272,8 +276,8 @@ export function LoginForm() {
             <span className="mx-4 text-xs text-muted-foreground">OR CONTINUE WITH</span>
             <Separator className="flex-1" />
         </div>
-        <Button variant="outline" className="w-full" size="lg" onClick={onGoogleSubmit} disabled={isLoading}>
-            {isLoading && activeTab !== 'email' && activeTab !== 'phone' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-5 w-5" />}
+        <Button variant="outline" className="w-full" size="lg" onClick={onGoogleSubmit} disabled={anyLoading}>
+            {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-5 w-5" />}
             Sign in with Google
         </Button>
         <p className="mt-6 text-center text-sm text-muted-foreground">

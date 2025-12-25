@@ -8,9 +8,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
     
-    // Users can only read and write their own profile
+    // Users can read their own profile, and anyone can create one.
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read: if isOwner(userId);
+      allow create: if request.auth != null;
+      allow write: if isOwner(userId);
     }
     
     // Users can only manage their own vendors
@@ -27,8 +29,7 @@ service cloud.firestore {
     // This rule allows for querying the root collection by ownerUid.
     match /automations/{automationId} {
       allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
-      // Write access is generally more restricted, e.g., only from server-side functions.
-      // For this app, we'll assume creates/updates/deletes are handled through the /users/{userId}/automations path.
+      // Write access for automations is handled via the subcollection rule.
       allow write: if false; 
     }
 

@@ -35,18 +35,29 @@ const createUserProfile = async (userData: CreateUserProfileData) => {
   if (!userSnap.exists()) {
     const { uid, email, displayName, photoURL, providerId } = userData;
     const createdAt = serverTimestamp();
-    try {
-      await setDoc(userRef, {
+    const dataToSave = {
         uid,
         email,
-        displayName: displayName || 'User',
+        displayName: displayName || email?.split('@')[0] || 'User',
         photoURL: photoURL || `https://i.pravatar.cc/150?u=${uid}`,
         createdAt,
-        providerId: providerId || 'email',
+        providerId: providerId || 'password',
+      };
+    
+    setDoc(userRef, dataToSave).catch(async (serverError) => {
+      // This is a critical operation. If it fails due to permissions,
+      // it's important to know why.
+      const { FirestorePermissionError } = await import('../errors');
+      const { errorEmitter } = await import('../error-emitter');
+
+      const permissionError = new FirestorePermissionError({
+        path: userRef.path,
+        operation: 'create',
+        requestResourceData: dataToSave,
       });
-    } catch (error) {
-      console.error("Error creating user profile:", error);
-    }
+      errorEmitter.emit('permission-error', permissionError);
+      console.error("Error creating user profile:", serverError); // Also log original
+    });
   }
 };
 
