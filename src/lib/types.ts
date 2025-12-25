@@ -31,17 +31,19 @@ export type Vendor = {
   workingHours: string; // e.g., "09:00-17:00"
   language: string; // e.g., "en"
   paymentCycle: 'Weekly' | 'Monthly';
+  ownerUid?: string;
 };
 
 export type Automation = {
   id: string;
   name: string;
-  vendorsCount: number;
   trigger: string;
-  lastRun?: string;
-  nextRun?: string;
+  channel: string;
+  message: string;
   status: 'Active' | 'Paused' | 'Error';
-  failureCount: number;
+  ownerUid: string;
+  vendors?: string[];
+  lastRun?: string;
 };
 
 export type MessageTask = {

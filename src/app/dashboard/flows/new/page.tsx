@@ -1,11 +1,11 @@
-
 'use client';
 import * as React from 'react';
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Users, Settings, MessageSquare, Send, Calendar, Bot, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,26 +23,61 @@ import {
 } from "@/components/ui/dialog"
 import { useVendor } from '@/contexts/VendorContext';
 import type { Vendor } from '@/lib/types';
+import { createAutomation } from '@/firebase/firestore/automations';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 
 
 const steps = [
+    { id: 'name', name: 'Name', icon: Settings },
     { id: 'vendors', name: 'Select Vendors', icon: Users },
-    { id: 'trigger', name: 'Choose Trigger', icon: Settings },
+    { id: 'trigger', name: 'Choose Trigger', icon: Calendar },
     { id: 'channel', name: 'Select Channel', icon: Send },
     { id: 'message', name: 'Compose Message', icon: MessageSquare },
-    { id: 'schedule', name: 'Schedule & Review', icon: Calendar },
 ];
 
 export default function NewAutomationPage() {
     const { vendors } = useVendor();
+    const router = useRouter();
+    const firestore = useFirestore();
+    const { user } = useUser();
+    const { toast } = useToast();
+
     const [currentStep, setCurrentStep] = useState(0);
     const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([]);
     const [aiSuggestion, setAiSuggestion] = useState<SuggestOptimalReminderTimeOutput | null>(null);
     const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
     const [isLoadingAi, setIsLoadingAi] = useState(false);
-    const { toast } = useToast();
 
-    const handleNext = () => setCurrentStep(prev => Math.min(prev + 1, steps.length - 1));
+    // State for automation data
+    const [automationName, setAutomationName] = useState('');
+    const [selectedTrigger, setSelectedTrigger] = useState('');
+    const [selectedChannel, setSelectedChannel] = useState('');
+    const [message, setMessage] = useState('');
+
+    const handleNext = () => {
+        // Validation before proceeding
+        if (currentStep === 0 && !automationName) {
+            toast({ title: 'Automation name is required.', variant: 'destructive' });
+            return;
+        }
+        if (currentStep === 1 && selectedVendorIds.length === 0) {
+            toast({ title: 'Please select at least one vendor.', variant: 'destructive' });
+            return;
+        }
+        if (currentStep === 2 && !selectedTrigger) {
+            toast({ title: 'Please select a trigger.', variant: 'destructive' });
+            return;
+        }
+        if (currentStep === 3 && !selectedChannel) {
+            toast({ title: 'Please select a channel.', variant: 'destructive' });
+            return;
+        }
+        if (currentStep === 4 && !message) {
+            toast({ title: 'Please compose a message.', variant: 'destructive' });
+            return;
+        }
+        setCurrentStep(prev => Math.min(prev + 1, steps.length));
+    }
     const handleBack = () => setCurrentStep(prev => Math.max(prev - 1, 0));
 
     const handleSelectVendor = (vendorId: string) => {
@@ -53,38 +88,43 @@ export default function NewAutomationPage() {
         );
     };
 
-    const handleAiSuggest = async () => {
-        if(selectedVendorIds.length === 0) {
-            toast({
-                title: 'Select a Vendor',
-                description: 'Please select at least one vendor to get an AI suggestion.',
-                variant: 'destructive',
-            });
+    const handleFinish = async () => {
+        if (!user) {
+            toast({ title: 'You must be logged in to create an automation.', variant: 'destructive' });
             return;
         }
-        setIsLoadingAi(true);
-        try {
-            const vendor = vendors.find(v => v.id === selectedVendorIds[0]);
-            if (!vendor) return;
+        if (!message) {
+             toast({ title: 'Please compose a message.', variant: 'destructive' });
+            return;
+        }
 
-            const suggestion = await suggestOptimalReminderTime({
-                vendorId: vendor.id,
-                pastResponseTimes: vendor.responseTimes,
-                invoiceDueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(), // Due in 5 days
-            });
-            setAiSuggestion(suggestion);
-            setIsAiDialogOpen(true);
-        } catch (error) {
+        const automationData = {
+            name: automationName,
+            trigger: selectedTrigger,
+            channel: selectedChannel,
+            message: message,
+            status: 'Active',
+            ownerUid: user.uid,
+            vendors: selectedVendorIds, // Storing selected vendor IDs
+        };
+
+        try {
+            await createAutomation(firestore, user.uid, automationData);
             toast({
-                title: 'AI Suggestion Failed',
-                description: 'Could not generate a suggestion. Please try again.',
+                title: 'Automation Created!',
+                description: `The "${automationName}" automation has been successfully created.`,
+            });
+            router.push('/dashboard/flows');
+        } catch (error) {
+            console.error("Failed to create automation:", error);
+            toast({
+                title: 'Error',
+                description: 'Failed to create the automation. Please try again.',
                 variant: 'destructive',
             });
-            console.error(error);
-        } finally {
-            setIsLoadingAi(false);
         }
-    }
+    };
+
 
     return (
         <div className="flex flex-col w-full">
@@ -112,10 +152,24 @@ export default function NewAutomationPage() {
 
             <main>
                 <Card>
-                    <CardContent className="p-6">
-                        {currentStep === 0 && (
+                    <CardContent className="p-6 min-h-[300px]">
+                         {currentStep === 0 && (
                             <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 1: Select Vendors</h3>
+                                <h3 className="text-xl font-semibold mb-4">Step 1: Name Your Automation</h3>
+                                <p className="text-sm text-muted-foreground mb-4">Give your automation a memorable name so you can identify it later.</p>
+                                <Label htmlFor="automation-name">Automation Name</Label>
+                                <Input
+                                    id="automation-name"
+                                    placeholder="e.g., 'Monthly Invoice Reminder'"
+                                    value={automationName}
+                                    onChange={(e) => setAutomationName(e.target.value)}
+                                    className="max-w-md"
+                                />
+                            </div>
+                        )}
+                        {currentStep === 1 && (
+                            <div>
+                                <h3 className="text-xl font-semibold mb-4">Step 2: Select Vendors</h3>
                                 <p className="text-sm text-muted-foreground mb-4">Choose the vendors this automation will apply to. You can select one or more.</p>
                                 <div className="space-y-2">
                                     {vendors.map((vendor: Vendor) => (
@@ -128,13 +182,16 @@ export default function NewAutomationPage() {
                                 </div>
                             </div>
                         )}
-                        {currentStep === 1 && (
+                        {currentStep === 2 && (
                             <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 2: Choose Trigger</h3>
+                                <h3 className="text-xl font-semibold mb-4">Step 3: Choose Trigger</h3>
                                 <p className="text-sm text-muted-foreground mb-4">This is the event that will start your automation.</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {flowBuilderTriggers.map(trigger => (
-                                        <Card key={trigger.id} className="p-4 flex items-start gap-4 hover:bg-muted cursor-pointer">
+                                        <Card key={trigger.id}
+                                            className={`p-4 flex items-start gap-4 hover:bg-muted cursor-pointer ${selectedTrigger === trigger.id ? 'border-primary ring-2 ring-primary' : ''}`}
+                                            onClick={() => setSelectedTrigger(trigger.id)}
+                                        >
                                             <trigger.icon className="w-8 h-8 text-primary mt-1" />
                                             <div>
                                                 <h4 className="font-semibold">{trigger.name}</h4>
@@ -145,14 +202,16 @@ export default function NewAutomationPage() {
                                 </div>
                             </div>
                         )}
-                        {currentStep === 2 && (
+                        {currentStep === 3 && (
                             <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 3: Select Channel(s)</h3>
-                                <p className="text-sm text-muted-foreground mb-4">Choose how your message will be sent. The system will use the vendor's preferred channel if available.</p>
+                                <h3 className="text-xl font-semibold mb-4">Step 4: Select Channel</h3>
+                                <p className="text-sm text-muted-foreground mb-4">Choose how your message will be sent.</p>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                      {flowBuilderChannels.map(channel => (
-                                        <Card key={channel.id} className="p-4 flex items-center gap-4 hover:bg-muted cursor-pointer">
-                                            <Checkbox id={channel.id} />
+                                        <Card key={channel.id}
+                                            className={`p-4 flex items-center gap-4 hover:bg-muted cursor-pointer ${selectedChannel === channel.name ? 'border-primary ring-2 ring-primary' : ''}`}
+                                            onClick={() => setSelectedChannel(channel.name)}
+                                        >
                                             <channel.icon className="w-6 h-6 text-primary" />
                                             <Label htmlFor={channel.id} className="font-semibold">{channel.name}</Label>
                                         </Card>
@@ -160,45 +219,44 @@ export default function NewAutomationPage() {
                                 </div>
                             </div>
                         )}
-                        {currentStep === 3 && (
-                            <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 4: Compose Message</h3>
-                                 <p className="text-sm text-muted-foreground mb-4">
-                                    Write your message below. The recipient&apos;s details (like name and contact info) will be automatically populated from the vendor record when the message is sent.
-                                </p>
-                                <Textarea placeholder="Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}." rows={8} />
-                                <p className="text-sm text-muted-foreground mt-2">Use variables like {'{{name}}'}, {'{{amount}}'}, and {'{{due_date}}'}. These will be replaced with vendor-specific data.</p>
-                            </div>
-                        )}
                         {currentStep === 4 && (
                             <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 5: Schedule & Conditions</h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    <div className="space-y-4">
-                                        <h4 className="font-semibold">Schedule</h4>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="date">Reminder Date</Label>
-                                            <Input id="date" type="date" />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="time">Reminder Time</Label>
-                                            <Input id="time" type="time" />
-                                        </div>
-                                        <Button variant="outline" onClick={handleAiSuggest} disabled={isLoadingAi || selectedVendorIds.length === 0}>
-                                            <Bot className="h-4 w-4 mr-2" />
-                                            {isLoadingAi ? 'Analyzing...' : 'Get AI Suggestion'}
-                                        </Button>
+                                <h3 className="text-xl font-semibold mb-4">Step 5: Compose Message</h3>
+                                 <p className="text-sm text-muted-foreground mb-4">
+                                    Write your message below. The recipient&apos;s details will be automatically populated from the vendor record.
+                                </p>
+                                <Textarea
+                                    placeholder="Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}."
+                                    rows={8}
+                                    value={message}
+                                    onChange={(e) => setMessage(e.target.value)}
+                                />
+                                <p className="text-sm text-muted-foreground mt-2">Use variables like {'{{name}}'}, {'{{amount}}'}, and {'{{due_date}}'}.</p>
+                            </div>
+                        )}
+                        {currentStep === 5 && (
+                             <div>
+                                <h3 className="text-xl font-semibold mb-4">Final Step: Review and Activate</h3>
+                                <div className="space-y-4 bg-muted/50 p-6 rounded-lg">
+                                    <div>
+                                        <h4 className="font-semibold text-muted-foreground">Automation Name</h4>
+                                        <p>{automationName}</p>
                                     </div>
-                                    <div className="space-y-4">
-                                        <h4 className="font-semibold">Conditions</h4>
-                                         <div className="flex items-center space-x-2">
-                                            <Checkbox id="stop-on-payment" />
-                                            <Label htmlFor="stop-on-payment" className="font-normal">Stop if payment is received</Label>
-                                        </div>
-                                        <div className="flex items-center space-x-2">
-                                            <Checkbox id="escalate" />
-                                            <Label htmlFor="escalate" className="font-normal">Escalate after 3 reminders with no response</Label>
-                                        </div>
+                                    <div>
+                                        <h4 className="font-semibold text-muted-foreground">Vendors ({selectedVendorIds.length})</h4>
+                                        <p className="text-sm truncate">{vendors.filter(v => selectedVendorIds.includes(v.id)).map(v => v.name).join(', ')}</p>
+                                    </div>
+                                    <div>
+                                        <h4 className="font-semibold text-muted-foreground">Trigger</h4>
+                                        <p>{selectedTrigger}</p>
+                                    </div>
+                                     <div>
+                                        <h4 className="font-semibold text-muted-foreground">Channel</h4>
+                                        <p>{selectedChannel}</p>
+                                    </div>
+                                    <div>
+                                        <h4 className="font-semibold text-muted-foreground">Message</h4>
+                                        <p className="text-sm border p-3 rounded-md bg-background">{message}</p>
                                     </div>
                                 </div>
                             </div>
@@ -209,9 +267,9 @@ export default function NewAutomationPage() {
                     <Button variant="outline" onClick={handleBack} disabled={currentStep === 0}>
                         <ChevronLeft className="h-4 w-4 mr-2" /> Back
                     </Button>
-                    {currentStep === steps.length - 1 ? (
-                        <Button className="bg-green-600 hover:bg-green-700">
-                           <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate Automation
+                    {currentStep === steps.length ? (
+                        <Button className="bg-green-600 hover:bg-green-700" onClick={handleFinish}>
+                           <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate
                         </Button>
                     ) : (
                         <Button onClick={handleNext}>
@@ -220,34 +278,6 @@ export default function NewAutomationPage() {
                     )}
                 </div>
             </main>
-            
-            <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><Bot className="w-5 h-5 text-primary" /> AI Reminder Suggestion</DialogTitle>
-                    <DialogDescription>
-                        Based on past interactions, here's the optimal time to send your reminder.
-                    </DialogDescription>
-                    </DialogHeader>
-                    {aiSuggestion && (
-                        <div className="space-y-4 py-4">
-                            <div className="p-4 bg-muted rounded-lg">
-                                <p className="text-sm text-muted-foreground">Suggested Time</p>
-                                <p className="text-lg font-semibold text-primary">{new Date(aiSuggestion.suggestedReminderTime).toLocaleString()}</p>
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold">Reasoning</p>
-                                <p className="text-sm text-muted-foreground">{aiSuggestion.reasoning}</p>
-                            </div>
-                        </div>
-                    )}
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsAiDialogOpen(false)}>Close</Button>
-                        <Button onClick={() => setIsAiDialogOpen(false)}>Apply Suggestion</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
         </div>
     );
 }

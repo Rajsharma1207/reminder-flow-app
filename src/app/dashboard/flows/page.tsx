@@ -27,9 +27,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { automations as initialAutomations } from '@/lib/placeholder-data';
 import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -40,22 +41,19 @@ const statusStyles: { [key in Automation['status']]: string } = {
 
 
 export default function AutomationsPage() {
-  const [automations, setAutomations] = useState<Automation[]>(initialAutomations);
+  const firestore = useFirestore();
+  const { user } = useUser();
+  const { data: automations, loading, error } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
 
-  const toggleStatus = (id: string) => {
-    setAutomations(currentAutomations =>
-      currentAutomations.map(flow =>
-        flow.id === id
-          ? { ...flow, status: flow.status === 'Active' ? 'Paused' : 'Active' }
-          : flow
-      )
-    );
+  const toggleStatus = (id: string, currentStatus: Automation['status']) => {
+    if (!user) return;
+    const newStatus = currentStatus === 'Active' ? 'Paused' : 'Active';
+    updateAutomationStatus(firestore, user.uid, id, newStatus);
   };
 
-  const deleteAutomation = (id: string) => {
-    setAutomations(currentAutomations =>
-        currentAutomations.filter(flow => flow.id !== id)
-    );
+  const handleDelete = (id: string) => {
+    if (!user) return;
+    deleteAutomation(firestore, user.uid, id);
   };
 
 
@@ -83,7 +81,9 @@ export default function AutomationsPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-            {automations.length > 0 ? (
+            {loading && <p>Loading automations...</p>}
+            {error && <p className='text-destructive'>Error loading automations: {error.message}</p>}
+            {!loading && automations.length > 0 ? (
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -92,7 +92,6 @@ export default function AutomationsPage() {
                         <TableHead className="hidden md:table-cell">Trigger</TableHead>
                         <TableHead className="hidden lg:table-cell">Vendors</TableHead>
                         <TableHead className="hidden lg:table-cell">Last Run</TableHead>
-                        <TableHead className="text-right">Next Run</TableHead>
                         <TableHead>
                             <span className="sr-only">Actions</span>
                         </TableHead>
@@ -109,9 +108,8 @@ export default function AutomationsPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="hidden md:table-cell">{flow.trigger}</TableCell>
-                                <TableCell className="hidden lg:table-cell">{flow.vendorsCount}</TableCell>
-                                <TableCell className="hidden lg:table-cell">{flow.lastRun}</TableCell>
-                                <TableCell className="text-right">{flow.nextRun}</TableCell>
+                                <TableCell className="hidden lg:table-cell">{flow.vendors?.length || 0}</TableCell>
+                                <TableCell className="hidden lg:table-cell">{flow.lastRun || 'N/A'}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
@@ -121,7 +119,7 @@ export default function AutomationsPage() {
                                         </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => toggleStatus(flow.id)}>
+                                        <DropdownMenuItem onClick={() => toggleStatus(flow.id, flow.status)}>
                                             {flow.status === 'Active' ? (
                                                 <><Pause className="mr-2 h-4 w-4" /> Pause</>
                                             ) : (
@@ -129,7 +127,7 @@ export default function AutomationsPage() {
                                             )}
                                         </DropdownMenuItem>
                                         <DropdownMenuSeparator />
-                                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => deleteAutomation(flow.id)}>
+                                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => handleDelete(flow.id)}>
                                             <Trash2 className="mr-2 h-4 w-4" /> Delete
                                         </DropdownMenuItem>
                                         </DropdownMenuContent>
@@ -140,6 +138,7 @@ export default function AutomationsPage() {
                     </TableBody>
                 </Table>
             ) : (
+             !loading && (
               <div className="text-center py-12 text-muted-foreground">
                 <Workflow className="mx-auto h-12 w-12 mb-4" />
                 <h3 className="text-lg font-semibold text-foreground">No Automations Found</h3>
@@ -148,6 +147,7 @@ export default function AutomationsPage() {
                   <Link href="/dashboard/flows/new"><PlusCircle className="mr-2 h-4 w-4" /> Create Automation</Link>
                 </Button>
               </div>
+              )
             )}
             </CardContent>
         </Card>
