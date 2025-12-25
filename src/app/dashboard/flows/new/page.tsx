@@ -24,7 +24,7 @@ import {
 import { useVendor } from '@/contexts/VendorContext';
 import type { Vendor } from '@/lib/types';
 import { createAutomation } from '@/firebase/firestore/automations';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 
 
 const steps = [
@@ -103,13 +103,12 @@ export default function NewAutomationPage() {
             trigger: selectedTrigger,
             channel: selectedChannel,
             message: message,
-            status: 'Active',
-            ownerUid: user.uid,
+            status: 'Active' as const,
             vendors: selectedVendorIds, // Storing selected vendor IDs
         };
 
         try {
-            await createAutomation(firestore, user.uid, automationData);
+            createAutomation(firestore, user.uid, automationData);
             toast({
                 title: 'Automation Created!',
                 description: `The "${automationName}" automation has been successfully created.`,
@@ -248,7 +247,7 @@ export default function NewAutomationPage() {
                                     </div>
                                     <div>
                                         <h4 className="font-semibold text-muted-foreground">Trigger</h4>
-                                        <p>{selectedTrigger}</p>
+                                        <p>{flowBuilderTriggers.find(t => t.id === selectedTrigger)?.name}</p>
                                     </div>
                                      <div>
                                         <h4 className="font-semibold text-muted-foreground">Channel</h4>
@@ -272,7 +271,7 @@ export default function NewAutomationPage() {
                            <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate
                         </Button>
                     ) : (
-                        <Button onClick={handleNext}>
+                         <Button onClick={handleNext} disabled={currentStep === steps.length}>
                             Next <ChevronRight className="h-4 w-4 ml-2" />
                         </Button>
                     )}

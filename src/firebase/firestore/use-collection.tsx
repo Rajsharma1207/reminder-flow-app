@@ -13,7 +13,7 @@ import {
 
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
-  collectionName: string,
+  path: string,
   uid?: string | null
 ) {
   const [data, setData] = useState<T[]>([]);
@@ -26,8 +26,12 @@ export function useCollection<T = DocumentData>(
       return;
     }
 
-    const collectionRef = collection(firestore, collectionName);
-    const q: Query<DocumentData> = query(collectionRef, where('ownerUid', '==', uid));
+    // The path is now the full path to the collection, e.g. `users/${uid}/automations`
+    const collectionRef = collection(firestore, path);
+    
+    // The query is now just the collection ref, as the path already includes the user ID.
+    // If you needed to filter further, you would add where() clauses here.
+    const q: Query<DocumentData> = collectionRef;
 
     const unsubscribe = onSnapshot(
       q,
@@ -37,14 +41,14 @@ export function useCollection<T = DocumentData>(
         setLoading(false);
       },
       (err) => {
-        console.error(err);
+        console.error(`Error fetching collection at ${path}:`, err);
         setError(err);
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [firestore, collectionName, uid]);
+  }, [firestore, path, uid]);
 
   return { data, loading, error };
 }

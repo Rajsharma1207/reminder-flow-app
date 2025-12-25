@@ -18,7 +18,6 @@ type AutomationData = {
   channel: string;
   message: string;
   status: 'Active' | 'Paused' | 'Error';
-  ownerUid: string;
   vendors?: string[];
 };
 
@@ -31,7 +30,7 @@ type AutomationData = {
 export function createAutomation(
   firestore: Firestore,
   userId: string,
-  automationData: Omit<AutomationData, 'ownerUid'> & { vendors?: string[] }
+  automationData: AutomationData
 ) {
   const automationsRef = collection(firestore, 'users', userId, 'automations');
   const dataToSave = {
