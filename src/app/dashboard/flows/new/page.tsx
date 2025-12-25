@@ -88,6 +88,35 @@ export default function NewAutomationPage() {
         );
     };
 
+    const handleGetAiSuggestion = async () => {
+        if (selectedVendorIds.length === 0) {
+            toast({ title: "Please select a vendor first to get an AI suggestion.", variant: 'destructive' });
+            return;
+        }
+        setIsLoadingAi(true);
+        try {
+            // For simplicity, we'll use the first selected vendor's data
+            const vendor = vendors.find(v => v.id === selectedVendorIds[0]);
+            if (!vendor) {
+                toast({ title: 'Could not find vendor data.', variant: 'destructive'});
+                return;
+            }
+
+            const suggestion = await suggestOptimalReminderTime({
+                vendorId: vendor.id,
+                pastResponseTimes: vendor.responseTimes,
+                invoiceDueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), // Dummy due date 14 days from now
+            });
+            setAiSuggestion(suggestion);
+            setIsAiDialogOpen(true);
+        } catch (error) {
+            console.error("AI Suggestion failed:", error);
+            toast({ title: 'AI suggestion failed.', description: 'Could not fetch an optimal time. Please try again.', variant: 'destructive' });
+        } finally {
+            setIsLoadingAi(false);
+        }
+    }
+
     const handleFinish = async () => {
         if (!user) {
             toast({ title: 'You must be logged in to create an automation.', variant: 'destructive' });
@@ -108,6 +137,7 @@ export default function NewAutomationPage() {
         };
 
         try {
+            if(!firestore) return;
             createAutomation(firestore, user.uid, automationData);
             toast({
                 title: 'Automation Created!',
@@ -220,10 +250,18 @@ export default function NewAutomationPage() {
                         )}
                         {currentStep === 4 && (
                             <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 5: Compose Message</h3>
-                                 <p className="text-sm text-muted-foreground mb-4">
-                                    Write your message below. The recipient&apos;s details will be automatically populated from the vendor record.
-                                </p>
+                                <div className="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h3 className="text-xl font-semibold">Step 5: Compose Message</h3>
+                                        <p className="text-sm text-muted-foreground">
+                                            Write your message below. You can use AI to suggest an optimal time.
+                                        </p>
+                                    </div>
+                                    <Button variant="outline" onClick={handleGetAiSuggestion} disabled={isLoadingAi}>
+                                        <Bot className="mr-2 h-4 w-4" />
+                                        {isLoadingAi ? 'Analyzing...' : 'Ask AI'}
+                                    </Button>
+                                </div>
                                 <Textarea
                                     placeholder="Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}."
                                     rows={8}
@@ -266,7 +304,7 @@ export default function NewAutomationPage() {
                     <Button variant="outline" onClick={handleBack} disabled={currentStep === 0}>
                         <ChevronLeft className="h-4 w-4 mr-2" /> Back
                     </Button>
-                    {currentStep === steps.length ? (
+                    {currentStep === steps.length - 1 ? (
                         <Button className="bg-green-600 hover:bg-green-700" onClick={handleFinish}>
                            <CheckCircle className="h-4 w-4 mr-2" /> Finish & Activate
                         </Button>
@@ -277,6 +315,35 @@ export default function NewAutomationPage() {
                     )}
                 </div>
             </main>
+
+            <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2"><Bot className="w-5 h-5 text-primary" /> AI Suggestion</DialogTitle>
+                        <DialogDescription>
+                            Based on the vendor's history, here's the optimal time to send a reminder.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {aiSuggestion && (
+                        <div className="space-y-4 py-4">
+                            <div>
+                                <h4 className="font-semibold">Suggested Time</h4>
+                                <p className="text-lg text-primary font-mono bg-muted/50 p-2 rounded-md mt-1">
+                                    {new Date(aiSuggestion.suggestedReminderTime).toLocaleString()}
+                                </p>
+                            </div>
+                             <div>
+                                <h4 className="font-semibold">Reasoning</h4>
+                                <p className="text-muted-foreground text-sm">{aiSuggestion.reasoning}</p>
+                            </div>
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <Button onClick={() => setIsAiDialogOpen(false)}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
         </div>
     );
 }
