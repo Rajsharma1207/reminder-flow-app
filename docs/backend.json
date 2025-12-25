@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Represents a user's profile in the system.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique ID from Firebase Auth."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the user's profile picture."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the user profile was created."
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Represents a vendor or client entity.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "consent": { "type": "string", "enum": ["Granted", "Revoked"] },
+        "timezone": { "type": "string" },
+        "preferredChannel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
+        "language": { "type": "string" },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this vendor record." }
+      },
+      "required": ["name", "ownerUid"]
+    },
+    "Automation": {
+      "title": "Automation",
+      "description": "Defines an automated messaging workflow.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "trigger": { "type": "string", "enum": ["due-date", "after-invoice", "no-response", "recurring"] },
+        "channel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "Paused", "Error"] },
+        "ownerUid": { "type": "string" }
+      },
+      "required": ["name", "trigger", "channel", "message", "status", "ownerUid"]
+    },
+    "MessageLog": {
+        "title": "Message Log",
+        "description": "Logs every message sent by an automation.",
+        "type": "object",
+        "properties": {
+            "automationId": { "type": "string" },
+            "vendorId": { "type": "string" },
+            "status": { "type": "string", "enum": ["Scheduled", "Sent", "Delivered", "Read", "Failed"] },
+            "channel": { "type": "string", "enum": ["SMS", "WhatsApp", "Email"]},
+            "content": { "type": "string" },
+            "sentAt": { "type": "string", "format": "date-time" },
+            "error": { "type": "string" }
+        },
+        "required": ["automationId", "vendorId", "status", "channel", "content", "sentAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password", "phone"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores public profiles for users."
+    },
+    "/users/{userId}/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/Vendor" },
+      "description": "Stores vendors created by a specific user."
+    },
+    "/users/{userId}/automations/{automationId}": {
+        "schema": { "$ref": "#/entities/Automation" },
+        "description": "Stores automations created by a specific user."
+    },
+    "/users/{userId}/messageLogs/{logId}": {
+        "schema": { "$ref": "#/entities/MessageLog" },
+        "description": "Stores logs of messages sent by a specific user's automations."
+    }
+  }
+}
