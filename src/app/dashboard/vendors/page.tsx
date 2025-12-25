@@ -315,7 +315,7 @@ export default function VendorsPage() {
                     <DialogDescription>
                       Fill in the details below to add a new vendor to your list.
                     </DialogDescription>
-                  </Header>
+                  </DialogHeader>
                   <AddVendorForm onVendorAdded={() => setIsAddVendorOpen(false)} />
                 </DialogContent>
               </Dialog>
