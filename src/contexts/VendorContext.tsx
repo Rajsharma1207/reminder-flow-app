@@ -1,40 +1,65 @@
-
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import type { Vendor } from '@/lib/types';
-import { vendors as initialVendors } from '@/lib/placeholder-data';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
+
+type NewVendorData = Omit<Vendor, 'id' | 'avatarUrl' | 'lastContacted' | 'consent' | 'timezone' | 'status' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle' | 'ownerUid'>;
 
 interface VendorContextType {
   vendors: Vendor[];
-  addVendor: (vendorData: Omit<Vendor, 'id' | 'avatarUrl' | 'lastContacted' | 'consent' | 'timezone' | 'status' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle'>) => void;
+  addVendor: (vendorData: NewVendorData) => Promise<void>;
+  loading: boolean;
 }
 
 const VendorContext = createContext<VendorContextType | undefined>(undefined);
 
 export function VendorProvider({ children }: { children: ReactNode }) {
-  const [vendors, setVendors] = useState<Vendor[]>(initialVendors);
+  const firestore = useFirestore();
+  const { user } = useUser();
+  
+  const { data: vendors, loading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
 
-  const addVendor = (vendorData: Omit<Vendor, 'id' | 'avatarUrl' | 'lastContacted' | 'consent' | 'timezone' | 'status' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle'>) => {
-    const newVendor: Vendor = {
+  const addVendor = async (vendorData: NewVendorData) => {
+    if (!user) {
+        throw new Error('User must be logged in to add a vendor.');
+    }
+    const vendorsRef = collection(firestore, 'users', user.uid, 'vendors');
+    const newVendorData = {
       ...vendorData,
-      id: `vendor-${Date.now()}`,
+      ownerUid: user.uid,
       avatarUrl: `https://i.pravatar.cc/150?u=${Date.now()}`,
       lastContacted: 'Never',
-      consent: 'Granted',
+      consent: 'Granted' as const,
       timezone: 'UTC',
-      status: 'Pending',
+      status: 'Pending' as const,
       responseTimes: [],
-      preferredChannel: 'Email',
+      preferredChannel: 'Email' as const,
       workingHours: '09:00-17:00',
       language: 'en',
-      paymentCycle: 'Monthly'
+      paymentCycle: 'Monthly' as const,
+      createdAt: serverTimestamp(),
     };
-    setVendors(prevVendors => [newVendor, ...prevVendors]);
+    
+    try {
+        await addDoc(vendorsRef, newVendorData);
+    } catch(serverError) {
+        const permissionError = new FirestorePermissionError({
+            path: vendorsRef.path,
+            operation: 'create',
+            requestResourceData: newVendorData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
   };
 
   return (
-    <VendorContext.Provider value={{ vendors, addVendor }}>
+    <VendorContext.Provider value={{ vendors, addVendor, loading }}>
       {children}
     </VendorContext.Provider>
   );

@@ -1,8 +1,8 @@
 
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users } from 'lucide-react';
+import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users, Workflow } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -25,7 +25,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
   } from "@/components/ui/dropdown-menu"
-import type { Vendor } from '@/lib/types';
+import type { Vendor, Automation } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
     Tooltip,
@@ -36,6 +36,8 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AddVendorForm } from '@/components/vendors/AddVendorForm';
 import { useVendor } from '@/contexts/VendorContext';
+import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -49,7 +51,7 @@ const channelIcons = {
     'Email': Mail,
 }
 
-function VendorCard({ vendor }: { vendor: Vendor }) {
+function VendorCard({ vendor, automationCount }: { vendor: Vendor, automationCount: number }) {
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 
   const handleLinkClick = () => {
@@ -107,9 +109,18 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
                 </Tooltip>
             </TooltipProvider>
          </div>
-         <div className="border-t border-border pt-4">
+          <div className="border-t border-border pt-4">
              <TooltipProvider>
                 <div className="flex justify-around text-muted-foreground">
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div className="flex items-center gap-2 cursor-default">
+                                <Workflow className="h-4 w-4" />
+                                <span className="text-xs font-medium">{automationCount}</span>
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent>Active Automations</TooltipContent>
+                    </Tooltip>
                      <Tooltip>
                         <TooltipTrigger asChild>
                             <div className="flex items-center gap-2 cursor-default">
@@ -160,9 +171,83 @@ function VendorCard({ vendor }: { vendor: Vendor }) {
 
 
 export default function VendorsPage() {
-  const { vendors } = useVendor();
-  const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
+  const { vendors, addVendor, loading: vendorsLoading } = useVendor();
+  const firestore = useFirestore();
+  const { user } = useUser();
+  const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
+  const { toast } = useToast();
   
+  const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'text/csv') {
+      toast({
+        title: 'Invalid File Type',
+        description: 'Please upload a valid CSV file.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const text = e.target?.result as string;
+      const lines = text.split(/\r\n|\n/);
+      const headers = lines[0].split(',').map(h => h.trim());
+      
+      // Basic header validation
+      const requiredHeaders = ['name', 'email', 'phone'];
+      if (!requiredHeaders.every(h => headers.includes(h))) {
+        toast({
+            title: 'Invalid CSV Headers',
+            description: `CSV must include the following headers: ${requiredHeaders.join(', ')}`,
+            variant: 'destructive',
+        });
+        return;
+      }
+      
+      let importedCount = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const data = lines[i].split(',');
+        if (data.length === headers.length) {
+            const vendorData = headers.reduce((obj, header, index) => {
+                obj[header] = data[index].trim();
+                return obj;
+            }, {} as any);
+
+            // Basic validation
+            if (vendorData.name && vendorData.email && vendorData.phone) {
+                 if (!vendors.some(v => v.phone === vendorData.phone)) {
+                    await addVendor(vendorData);
+                    importedCount++;
+                 }
+            }
+        }
+      }
+      toast({
+          title: 'Import Complete',
+          description: `${importedCount} new vendors were successfully imported.`,
+      });
+    };
+    reader.readAsText(file);
+    // Reset file input
+    event.target.value = '';
+  };
+
+  const getAutomationCountForVendor = (vendorId: string) => {
+    return automations.filter(auto => auto.vendors?.includes(vendorId)).length;
+  }
+
+  const isLoading = vendorsLoading || automationsLoading;
+
   return (
     <div className="flex min-h-screen w-full flex-col">
        <header className="mb-8 flex items-center justify-between">
@@ -175,7 +260,14 @@ export default function VendorsPage() {
             </p>
         </div>
         <div className="flex items-center gap-2">
-            <Button variant="outline"><Upload className="mr-2 h-4 w-4" /> Import CSV</Button>
+            <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept=".csv"
+                onChange={handleFileChange}
+            />
+            <Button variant="outline" onClick={handleImportClick}><Upload className="mr-2 h-4 w-4" /> Import CSV</Button>
             <Dialog open={isAddVendorOpen} onOpenChange={setIsAddVendorOpen}>
               <DialogTrigger asChild>
                 <Button><PlusCircle className="mr-2 h-4 w-4" /> Add Vendor</Button>
@@ -199,13 +291,15 @@ export default function VendorsPage() {
         </div>
       </div>
       <main>
-        {vendors.length > 0 ? (
+        {isLoading && <p>Loading vendors...</p>}
+        {!isLoading && vendors.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {vendors.map(vendor => (
-              <VendorCard vendor={vendor} key={vendor.id} />
+              <VendorCard vendor={vendor} key={vendor.id} automationCount={getAutomationCountForVendor(vendor.id)} />
             ))}
           </div>
         ) : (
+          !isLoading && (
           <Card className="flex flex-col items-center justify-center py-20">
             <CardContent className="text-center text-muted-foreground">
               <Users className="mx-auto h-12 w-12 mb-4" />
@@ -221,12 +315,13 @@ export default function VendorsPage() {
                     <DialogDescription>
                       Fill in the details below to add a new vendor to your list.
                     </DialogDescription>
-                  </DialogHeader>
+                  </Header>
                   <AddVendorForm onVendorAdded={() => setIsAddVendorOpen(false)} />
                 </DialogContent>
               </Dialog>
             </CardContent>
           </Card>
+          )
         )}
       </main>
     </div>
