@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to check ownership
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Users can only read and write their own profile
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    // Users can only manage their own vendors
+    match /users/{userId}/vendors/{vendorId} {
+        allow read, create, update, delete: if isOwner(userId);
+    }
+
+    // Users can only manage their own automations
+    match /users/{userId}/automations/{automationId} {
+        allow read, create, update, delete: if isOwner(userId);
+    }
+    
+    // Automations can be read by their owner. 
+    // This rule allows for querying the root collection by ownerUid.
+    match /automations/{automationId} {
+      allow read: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      // Write access is generally more restricted, e.g., only from server-side functions.
+      // For this app, we'll assume creates/updates/deletes are handled through the /users/{userId}/automations path.
+      allow write: if false; 
+    }
+
+    // Users can only manage their own message logs
+    match /users/{userId}/messageLogs/{logId} {
+        allow read, create, update, delete: if isOwner(userId);
+    }
+  }
+}

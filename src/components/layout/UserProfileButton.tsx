@@ -13,10 +13,31 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LogOut, Settings, Moon, Sun } from 'lucide-react';
 import Link from 'next/link';
+import { useUser } from '@/firebase';
+import { signOutUser } from '@/firebase/auth/auth';
+import { Skeleton } from '../ui/skeleton';
 
 export function UserProfileButton() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const { user, loading } = useUser();
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    router.push('/');
+  }
+
+  if (loading) {
+    return (
+        <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-full" />
+            <div className="flex-1">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-3 w-32 mt-1" />
+            </div>
+        </div>
+    );
+  }
 
   return (
     <DropdownMenu>
@@ -27,13 +48,13 @@ export function UserProfileButton() {
         >
           <div className="flex items-center gap-3">
             <Avatar>
-              <AvatarImage src="https://i.pravatar.cc/150?u=user" alt="User" />
-              <AvatarFallback>U</AvatarFallback>
+              <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+              <AvatarFallback>{user?.displayName?.charAt(0) || user?.email?.charAt(0) || 'U'}</AvatarFallback>
             </Avatar>
-            <div className="flex-1">
-              <p className="text-sm font-medium">User</p>
-              <p className="text-xs text-muted-foreground">
-                user@reminderflow.com
+            <div className="flex-1 truncate">
+              <p className="text-sm font-medium truncate">{user?.displayName || 'User'}</p>
+              <p className="text-xs text-muted-foreground truncate">
+                {user?.email || 'No email provided'}
               </p>
             </div>
           </div>
@@ -42,9 +63,9 @@ export function UserProfileButton() {
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">User</p>
-            <p className="text-xs leading-none text-muted-foreground">
-              user@reminderflow.com
+            <p className="text-sm font-medium leading-none truncate">{user?.displayName || 'User'}</p>
+            <p className="text-xs leading-none text-muted-foreground truncate">
+              {user?.email}
             </p>
           </div>
         </DropdownMenuLabel>
@@ -66,7 +87,7 @@ export function UserProfileButton() {
           <span>Toggle Theme</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push('/')}>
+        <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
           <span>Log out</span>
         </DropdownMenuItem>
