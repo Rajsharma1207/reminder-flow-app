@@ -14,6 +14,9 @@ import {
   Clock3,
   Mail,
   MessageCircle,
+  PlusCircle,
+  Users,
+  Upload,
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import type { Automation, MessageLog, Vendor } from '@/lib/types';
@@ -76,6 +79,16 @@ const channelIcons: { [key: string]: React.ElementType } = {
 function DashboardSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-8">
+       <Card>
+        <CardHeader>
+            <Skeleton className="h-5 w-32" />
+        </CardHeader>
+        <CardContent className="flex gap-4">
+            <Skeleton className="h-10 w-36" />
+            <Skeleton className="h-10 w-48" />
+            <Skeleton className="h-10 w-40" />
+        </CardContent>
+       </Card>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
@@ -231,6 +244,23 @@ export default function DashboardPage() {
           <DashboardSkeleton />
         ) : (
           <>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline">
+                        <Link href="/dashboard/vendors"><Users /> Add Vendor</Link>
+                    </Button>
+                    <Button asChild>
+                        <Link href="/dashboard/flows/new"><PlusCircle /> Create Automation</Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                        <Link href="/dashboard/vendors"><Upload /> Import Vendors</Link>
+                    </Button>
+                </CardContent>
+            </Card>
+
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {summaryCards.map(card => (
                 <Card
