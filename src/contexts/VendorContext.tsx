@@ -20,9 +20,9 @@ const VendorContext = createContext<VendorContextType | undefined>(undefined);
 
 export function VendorProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   
-  const { data: vendors, loading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, !userLoading && user?.uid);
 
   const addVendor = async (vendorData: NewVendorData) => {
     if (!user) {
@@ -57,6 +57,8 @@ export function VendorProvider({ children }: { children: ReactNode }) {
         throw serverError;
     }
   };
+
+  const loading = userLoading || vendorsLoading;
 
   return (
     <VendorContext.Provider value={{ vendors, addVendor, loading }}>
