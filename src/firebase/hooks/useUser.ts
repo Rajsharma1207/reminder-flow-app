@@ -1,17 +1,16 @@
 'use client';
-
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { useAuth } from '../provider';
+import { useFirebase } from './useFirebase';
 
-export function useUser() {
-  const auth = useAuth();
+export const useUser = () => {
+  const { auth } = useFirebase();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+    const unsubscribe = onAuthStateChanged(auth, (authUser) => {
+      setUser(authUser);
       setLoading(false);
     });
 
@@ -19,4 +18,4 @@ export function useUser() {
   }, [auth]);
 
   return { user, loading };
-}
+};

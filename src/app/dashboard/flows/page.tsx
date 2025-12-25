@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirebase } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
 
 
@@ -41,7 +41,7 @@ const statusStyles: { [key in Automation['status']]: string } = {
 
 
 export default function AutomationsPage() {
-  const firestore = useFirestore();
+  const { firestore } = useFirebase();
   const { user } = useUser();
   const { data: automations, loading, error } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
 

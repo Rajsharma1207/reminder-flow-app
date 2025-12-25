@@ -24,7 +24,7 @@ import {
 import { useVendor } from '@/contexts/VendorContext';
 import type { Vendor } from '@/lib/types';
 import { createAutomation } from '@/firebase/firestore/automations';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirebase, useUser } from '@/firebase';
 
 
 const steps = [
@@ -38,7 +38,7 @@ const steps = [
 export default function NewAutomationPage() {
     const { vendors } = useVendor();
     const router = useRouter();
-    const firestore = useFirestore();
+    const { firestore } = useFirebase();
     const { user } = useUser();
     const { toast } = useToast();
 

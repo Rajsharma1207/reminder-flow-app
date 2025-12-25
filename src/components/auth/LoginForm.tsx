@@ -24,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { signInWithEmail, signInWithGoogle, sendPhoneOtp, verifyPhoneOtp } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
-import { useAuth } from '@/firebase';
+import { useFirebase } from '@/firebase';
 import { RecaptchaVerifier, type ConfirmationResult } from 'firebase/auth';
 
 const emailFormSchema = z.object({
@@ -46,7 +46,7 @@ const phoneFormSchema = z.object({
 export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
-  const auth = useAuth();
+  const { auth } = useFirebase();
   
   const [activeTab, setActiveTab] = useState('email');
   const [showOtpInput, setShowOtpInput] = useState(false);

@@ -40,7 +40,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { MessageLog } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -82,7 +82,7 @@ function ActivitySkeleton() {
 
 export default function ActivityPage() {
   const { toast } = useToast();
-  const firestore = useFirestore();
+  const { firestore } = useFirebase();
   const { user } = useUser();
 
   const {

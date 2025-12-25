@@ -86,7 +86,7 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
     }
   }
 
-  const isSubmitting = loading || userLoading;
+  const isSubmitting = form.formState.isSubmitting || loading || userLoading;
 
   return (
     <Form {...form}>
@@ -98,7 +98,7 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
             <FormItem>
               <FormLabel>Vendor Name</FormLabel>
               <FormControl>
-                <Input placeholder="Acme Inc." {...field} />
+                <Input placeholder="Acme Inc." {...field} disabled={isSubmitting} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -111,7 +111,7 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
             <FormItem>
               <FormLabel>Email Address</FormLabel>
               <FormControl>
-                <Input placeholder="contact@acme.com" {...field} />
+                <Input placeholder="contact@acme.com" {...field} disabled={isSubmitting} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -124,7 +124,7 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
             <FormItem>
               <FormLabel>Phone Number</FormLabel>
               <FormControl>
-                <Input placeholder="+1 (555) 123-4567" {...field} />
+                <Input placeholder="+1 (555) 123-4567" {...field} disabled={isSubmitting} />
               </FormControl>
               <FormMessage />
             </FormItem>

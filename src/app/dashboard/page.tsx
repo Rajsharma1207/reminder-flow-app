@@ -18,7 +18,7 @@ import {
   Users,
   Upload,
 } from 'lucide-react';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { Automation, MessageLog, Vendor } from '@/lib/types';
 import { isToday, format, isPast, isAfter, isBefore, add } from 'date-fns';
 
@@ -155,7 +155,7 @@ function DashboardSkeleton() {
 }
 
 export default function DashboardPage() {
-  const firestore = useFirestore();
+  const { firestore } = useFirebase();
   const { user } = useUser();
   const router = useRouter();
 

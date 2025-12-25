@@ -36,7 +36,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AddVendorForm } from '@/components/vendors/AddVendorForm';
 import { useVendor } from '@/contexts/VendorContext';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 
 const statusStyles: { [key: string]: string } = {
@@ -172,7 +172,7 @@ function VendorCard({ vendor, automationCount }: { vendor: Vendor, automationCou
 
 export default function VendorsPage() {
   const { vendors, addVendor, loading: vendorsLoading } = useVendor();
-  const firestore = useFirestore();
+  const { firestore } = useFirebase();
   const { user } = useUser();
   const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
   const { toast } = useToast();

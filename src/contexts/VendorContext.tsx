@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import type { Vendor } from '@/lib/types';
-import { useCollection, useUser, useFirestore } from '@/firebase';
+import { useCollection, useUser, useFirebase } from '@/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -19,10 +19,10 @@ interface VendorContextType {
 const VendorContext = createContext<VendorContextType | undefined>(undefined);
 
 export function VendorProvider({ children }: { children: ReactNode }) {
-  const firestore = useFirestore();
+  const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, !userLoading && user?.uid);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
 
   const addVendor = async (vendorData: NewVendorData) => {
     if (!user) {
