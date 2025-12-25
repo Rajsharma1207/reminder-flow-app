@@ -64,7 +64,7 @@ const statusOptions = ['Sent', 'Scheduled', 'Delivered', 'Read', 'Failed'];
 function ActivitySkeleton() {
   return (
     <div className="space-y-4">
-      {[...Array(5)].map(i => (
+      {[...Array(5)].map((_, i) => (
         <div key={i} className="flex items-center space-x-4 p-4 border rounded-lg">
             <Skeleton className="h-8 w-8 rounded-full" />
             <div className="flex-1"><Skeleton className="h-4 w-3/4" /></div>
