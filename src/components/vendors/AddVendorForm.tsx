@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
+import { useUser } from '@/firebase';
 
 const formSchema = z.object({
   name: z.string().min(2, {
@@ -37,6 +38,7 @@ interface AddVendorFormProps {
 export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
   const { toast } = useToast();
   const { addVendor, vendors, loading } = useVendor();
+  const { user, loading: userLoading } = useUser();
 
   const form = useForm<AddVendorFormValues>({
     resolver: zodResolver(formSchema),
@@ -48,6 +50,15 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
   });
 
   async function onSubmit(values: AddVendorFormValues) {
+    if (!user) {
+        toast({
+            title: 'Authentication Error',
+            description: 'You must be logged in to add a vendor. Please wait a moment and try again.',
+            variant: 'destructive',
+        });
+        return;
+    }
+
     // Prevent duplicate phone numbers
     if (vendors.some(vendor => vendor.phone === values.phone)) {
         form.setError('phone', {
@@ -73,8 +84,9 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
           variant: 'destructive'
         });
     }
-
   }
+
+  const isSubmitting = loading || userLoading;
 
   return (
     <Form {...form}>
@@ -118,8 +130,8 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? 'Please wait...' : 'Add Vendor'}
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? 'Please wait...' : 'Add Vendor'}
         </Button>
       </form>
     </Form>
