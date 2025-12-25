@@ -1,12 +1,10 @@
-// This file is a placeholder for your Firebase configuration.
-// You will need to create a Firebase project and paste the config object here.
-// See the instructions in the chat for more details.
-
+// Your web app's Firebase configuration
+// This object is used to initialize the Firebase app.
 export const firebaseConfig = {
-  apiKey: "REPLACE_WITH_YOUR_API_KEY",
-  authDomain: "REPLACE_WITH_YOUR_AUTH_DOMAIN",
-  projectId: "REPLACE_WITH_YOUR_PROJECT_ID",
-  storageBucket: "REPLACE_WITH_YOUR_STORAGE_BUCKET",
-  messagingSenderId: "REPLACE_WITH_YOUR_MESSAGING_SENDER_ID",
-  appId: "REPLACE_WITH_YOUR_APP_ID",
+  apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
+  authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
+  projectId: "coffee-spark-ai-barista-c7863",
+  storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
+  messagingSenderId: "242030546202",
+  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3"
 };
