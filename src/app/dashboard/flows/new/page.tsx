@@ -27,9 +27,9 @@ import {
 const steps = [
     { id: 'vendors', name: 'Select Vendors', icon: Users },
     { id: 'trigger', name: 'Choose Trigger', icon: Settings },
-    { id: 'message', name: 'Compose Message', icon: MessageSquare },
     { id: 'channel', name: 'Select Channel', icon: Send },
-    { id: 'schedule', name: 'Schedule & Conditions', icon: Calendar },
+    { id: 'message', name: 'Compose Message', icon: MessageSquare },
+    { id: 'schedule', name: 'Schedule & Review', icon: Calendar },
 ];
 
 export default function NewAutomationPage() {
@@ -114,6 +114,7 @@ export default function NewAutomationPage() {
                         {currentStep === 0 && (
                             <div>
                                 <h3 className="text-xl font-semibold mb-4">Step 1: Select Vendors</h3>
+                                <p className="text-sm text-muted-foreground mb-4">Choose the vendors this automation will apply to. You can select one or more.</p>
                                 <div className="space-y-2">
                                     {vendors.map(vendor => (
                                         <div key={vendor.id} className="flex items-center space-x-2 p-2 rounded-md hover:bg-muted">
@@ -121,12 +122,14 @@ export default function NewAutomationPage() {
                                             <Label htmlFor={vendor.id} className="flex-1 font-normal">{vendor.name}</Label>
                                         </div>
                                     ))}
+                                    {vendors.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No vendors found. Please add vendors first.</p>}
                                 </div>
                             </div>
                         )}
                         {currentStep === 1 && (
                             <div>
                                 <h3 className="text-xl font-semibold mb-4">Step 2: Choose Trigger</h3>
+                                <p className="text-sm text-muted-foreground mb-4">This is the event that will start your automation.</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {flowBuilderTriggers.map(trigger => (
                                         <Card key={trigger.id} className="p-4 flex items-start gap-4 hover:bg-muted cursor-pointer">
@@ -142,14 +145,8 @@ export default function NewAutomationPage() {
                         )}
                         {currentStep === 2 && (
                             <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 3: Compose Message</h3>
-                                <Textarea placeholder="Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}." rows={8} />
-                                <p className="text-sm text-muted-foreground mt-2">Use variables like {'{{name}}'}, {'{{amount}}'}, and {'{{due_date}}'}.</p>
-                            </div>
-                        )}
-                        {currentStep === 3 && (
-                            <div>
-                                <h3 className="text-xl font-semibold mb-4">Step 4: Select Channel(s)</h3>
+                                <h3 className="text-xl font-semibold mb-4">Step 3: Select Channel(s)</h3>
+                                <p className="text-sm text-muted-foreground mb-4">Choose how your message will be sent. The system will use the vendor's preferred channel if available.</p>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                      {flowBuilderChannels.map(channel => (
                                         <Card key={channel.id} className="p-4 flex items-center gap-4 hover:bg-muted cursor-pointer">
@@ -159,6 +156,13 @@ export default function NewAutomationPage() {
                                         </Card>
                                     ))}
                                 </div>
+                            </div>
+                        )}
+                        {currentStep === 3 && (
+                            <div>
+                                <h3 className="text-xl font-semibold mb-4">Step 4: Compose Message</h3>
+                                <Textarea placeholder="Hi {{name}}, just a friendly reminder about invoice #123 for {{amount}} due on {{due_date}}." rows={8} />
+                                <p className="text-sm text-muted-foreground mt-2">Use variables like {'{{name}}'}, {'{{amount}}'}, and {'{{due_date}}'}. These will be replaced with vendor-specific data.</p>
                             </div>
                         )}
                         {currentStep === 4 && (
@@ -175,7 +179,7 @@ export default function NewAutomationPage() {
                                             <Label htmlFor="time">Reminder Time</Label>
                                             <Input id="time" type="time" />
                                         </div>
-                                        <Button variant="outline" onClick={handleAiSuggest} disabled={isLoadingAi}>
+                                        <Button variant="outline" onClick={handleAiSuggest} disabled={isLoadingAi || selectedVendorIds.length === 0}>
                                             <Bot className="h-4 w-4 mr-2" />
                                             {isLoadingAi ? 'Analyzing...' : 'Get AI Suggestion'}
                                         </Button>
