@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useCollection, useUser, useFirestore } from '@/firebase';
 import type { Automation, MessageLog, Vendor } from '@/lib/types';
-import { isToday, format, isPast, isWithin24Hours } from 'date-fns';
+import { isToday, format, isPast, isAfter, isBefore, add } from 'date-fns';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -161,9 +161,12 @@ export default function DashboardPage() {
     user?.uid
   );
 
-  const scheduledTodayCount = automations.filter(
-    a => a.nextExecutionAt && isWithin24Hours(new Date(a.nextExecutionAt), new Date()) && isPast(new Date(a.nextExecutionAt)) === false
-  ).length;
+  const now = new Date();
+  const scheduledTodayCount = automations.filter(a => {
+    if (!a.nextExecutionAt) return false;
+    const nextExecution = new Date(a.nextExecutionAt);
+    return isAfter(nextExecution, now) && isBefore(nextExecution, add(now, { hours: 24 }));
+  }).length;
   
   const messagesSentToday = messageLogs.filter(
     log => log.sentAt && isToday(new Date(log.sentAt))
