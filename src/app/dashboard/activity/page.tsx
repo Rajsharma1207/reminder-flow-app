@@ -1,5 +1,6 @@
+
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -41,12 +42,14 @@ import {
 } from '@/components/ui/select';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import type { MessageLog } from '@/lib/types';
+import type { MessageLog, Vendor } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { addDays, format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
 import { Skeleton } from '@/components/ui/skeleton';
+import { query, collection, where, orderBy } from 'firebase/firestore';
+
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -85,15 +88,34 @@ export default function ActivityPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
 
+  const messageLogsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, `messageLogs`),
+      where('ownerUid', '==', user.uid),
+      orderBy('sentAt', 'desc')
+    );
+  }, [firestore, user]);
+
   const {
     data: activityLogs,
-    loading,
+    loading: logsLoading,
     error,
   } = useCollection<MessageLog>(
     firestore,
-    `users/${user?.uid}/messageLogs`,
-    user?.uid
+    `messageLogs`,
+    user?.uid,
+    messageLogsQuery
   );
+
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+
+  const vendorsMap = useMemo(() => {
+    return vendors.reduce((acc, vendor) => {
+        acc[vendor.id] = vendor;
+        return acc;
+    }, {} as {[key: string]: Vendor})
+  }, [vendors]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -102,10 +124,17 @@ export default function ActivityPage() {
     to: new Date(),
   });
 
+  const enrichedLogs = useMemo(() => {
+    return activityLogs.map(log => ({
+      ...log,
+      vendor: vendorsMap[log.vendorId] || { id: log.vendorId, name: 'Unknown Vendor', avatarUrl: '' }
+    }))
+  }, [activityLogs, vendorsMap]);
+
   const filteredLogs = useMemo(() => {
-    return activityLogs
+    return enrichedLogs
       .filter(log => {
-        const logDate = new Date(log.timestamp);
+        const logDate = new Date(log.sentAt || log.timestamp);
         const isInDateRange =
           !dateRange ||
           !dateRange.from ||
@@ -121,9 +150,8 @@ export default function ActivityPage() {
           statusFilter === 'all' || log.status === statusFilter;
 
         return isInDateRange && matchesSearch && matchesStatus;
-      })
-      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-  }, [activityLogs, searchTerm, statusFilter, dateRange]);
+      });
+  }, [enrichedLogs, searchTerm, statusFilter, dateRange]);
 
   const handleExport = () => {
     if (filteredLogs.length === 0) {
@@ -135,16 +163,7 @@ export default function ActivityPage() {
       return;
     }
 
-    const headers = [
-      'ID',
-      'Vendor Name',
-      'Message',
-      'Channel',
-      'Status',
-      'Timestamp',
-      'Amount',
-      'Error',
-    ];
+    const headers = ['ID', 'Vendor Name', 'Message', 'Channel', 'Status', 'Timestamp', 'Error' ];
     const csvContent =
       'data:text/csv;charset=utf-8,' +
       [
@@ -156,8 +175,7 @@ export default function ActivityPage() {
             `"${log.message.replace(/"/g, '""')}"`,
             log.channel,
             log.status,
-            new Date(log.timestamp).toISOString(),
-            log.amount || '',
+            new Date(log.sentAt || log.timestamp).toISOString(),
             `"${log.error ? log.error.replace(/"/g, '""') : ''}"`,
           ].join(',')
         ),
@@ -181,12 +199,13 @@ export default function ActivityPage() {
     // Placeholder for future implementation with Cloud Functions
     toast({
       title: 'Retrying Message...',
-      description: `Request to retry message ${logId} has been sent.`,
+      description: `Request to retry message ${logId} has been sent. This requires a backend implementation.`,
     });
     console.log(`Retry requested for message log: ${logId}`);
   };
 
   const hasActiveFilters = searchTerm || statusFilter !== 'all' || dateRange;
+  const loading = logsLoading || vendorsLoading;
 
   const clearFilters = () => {
     setSearchTerm('');
@@ -264,8 +283,7 @@ export default function ActivityPage() {
                     <TableHead>Message Preview</TableHead>
                     <TableHead>Channel</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-right whitespace-nowrap">Timestamp</TableHead>
+                    <TableHead className="text-right">Sent At</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -273,7 +291,7 @@ export default function ActivityPage() {
                   {filteredLogs.map(log => (
                     <TableRow key={log.id}>
                       <TableCell>
-                        <span className="font-medium">{log.vendor.name}</span>
+                        <span className="font-medium">{log.vendor?.name}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-xs truncate">
                         {log.message}
@@ -290,11 +308,8 @@ export default function ActivityPage() {
                           {log.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {log.amount ? `$${log.amount.toLocaleString()}` : '-'}
-                      </TableCell>
                       <TableCell className="text-right text-muted-foreground whitespace-nowrap">
-                        {format(new Date(log.timestamp), 'PPpp')}
+                        {format(new Date(log.sentAt || log.timestamp), 'PPpp')}
                       </TableCell>
                       <TableCell className="text-right">
                         {log.status === 'Failed' && (

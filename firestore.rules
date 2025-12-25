@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check ownership
+    // Helper function to check ownership based on a userId parameter
     function isOwner(userId) {
       return request.auth != null && request.auth.uid == userId;
     }
@@ -19,29 +19,36 @@ service cloud.firestore {
         allow read, create, update, delete: if isOwner(userId);
     }
 
-    // Records in root collections are owned by a user
+    // This function checks if the requesting user is the owner of the document
+    // they are trying to access in a root collection. It checks the `ownerUid` field.
     function isResourceOwner() {
       return request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
     
-    // Function to check ownership for a new document before it's created.
+    // This function checks ownership for a NEW document before it's created.
+    // It inspects the incoming data (`request.resource.data`).
     function isCreatingOwner() {
-        return request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+      return request.auth != null && request.resource.data.ownerUid == request.auth.uid;
     }
 
+    // Rules for the root /receivables collection
     match /receivables/{receivableId} {
       allow read, update, delete: if isResourceOwner();
       allow create: if isCreatingOwner();
     }
 
+    // Rules for the root /automations collection
     match /automations/{automationId} {
       allow read, update, delete: if isResourceOwner();
       allow create: if isCreatingOwner();
     }
 
+    // Rules for the root /messageLogs collection
     match /messageLogs/{logId} {
+      // Users can only read their own logs.
       allow read: if isResourceOwner();
-      // Only backend processes should create logs
+      // Only backend processes (like Cloud Functions) should create logs,
+      // so client-side creation is disallowed.
       allow write: if false; 
     }
   }

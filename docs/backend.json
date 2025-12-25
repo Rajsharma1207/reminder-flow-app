@@ -5,35 +5,17 @@
       "description": "Represents a user's profile in the system.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "The user's unique ID from Firebase Auth."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "The user's email address."
-        },
-        "displayName": {
-          "type": "string",
-          "description": "The user's display name."
-        },
-        "photoURL": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL of the user's profile picture."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The timestamp when the user profile was created."
-        }
+        "uid": { "type": "string", "description": "The user's unique ID from Firebase Auth." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "photoURL": { "type": "string", "format": "uri", "description": "URL of the user's profile picture." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "The timestamp when the user profile was created." }
       },
       "required": ["uid", "email"]
     },
     "Vendor": {
       "title": "Vendor",
-      "description": "Represents a vendor, client, or payer entity.",
+      "description": "Represents a vendor, client, or payer entity. This is the single source of truth for payer information.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
@@ -49,62 +31,58 @@
     },
     "Receivable": {
       "title": "Receivable",
-      "description": "Represents an expected future income or payment.",
+      "description": "Represents an expected future income or payment. This is the core trigger source for reminders.",
       "type": "object",
       "properties": {
         "ownerUid": { "type": "string", "description": "The UID of the user who owns this receivable." },
         "vendorId": { "type": "string", "description": "The ID of the vendor/payer associated with this receivable." },
+        "automationId": { "type": "string", "description": "The ID of the automation template to use for this receivable." },
         "amount": { "type": "number", "description": "The expected monetary amount." },
         "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
         "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
         "status": { "type": "string", "enum": ["Pending", "Received", "Overdue"], "default": "Pending" },
+        "notes": { "type": "string", "description": "Optional user notes for the receivable."},
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerUid", "vendorId", "amount", "dueDate", "incomeType"]
+      "required": ["ownerUid", "vendorId", "automationId", "amount", "dueDate", "incomeType", "status"]
     },
     "Automation": {
       "title": "Automation",
-      "description": "Defines an automated messaging workflow.",
+      "description": "Defines a template for an automated messaging workflow. This is not the trigger itself, but the rules for how a trigger should behave.",
       "type": "object",
       "properties": {
-        "name": { "type": "string" },
-        "ownerUid": { "type": "string", "description": "The UID of the user who owns this automation." },
-        "triggerType": { "type": "string", "enum": ["due-date", "after-invoice", "no-response", "recurring", "future-receivable"], "description": "The event that starts the automation." },
+        "name": { "type": "string", "description": "User-defined name for the template, e.g., 'Gentle Reminder'." },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this automation template." },
+        "triggerType": { "type": "string", "enum": ["due-date"], "description": "The event that this template is designed for." },
         "triggerConfig": {
           "type": "object",
           "properties": {
-            "days": { "type": "number", "description": "e.g., days after invoice" },
-            "cron": { "type": "string", "description": "e.g., cron expression for recurring triggers" },
-            "reminderTiming": { "type": "string", "enum": ["same-day", "1-day-before", "2-days-before", "custom"] }
+            "reminderTiming": { "type": "string", "enum": ["same-day", "1-day-before", "2-days-before", "custom"], "description": "When to send the reminder relative to the receivable's due date." }
           },
           "description": "Configuration specific to the trigger type."
         },
-        "receivableId": { "type": "string", "description": "Link to the receivable record if triggerType is 'future-receivable'." },
-        "vendorIds": { "type": "array", "items": { "type": "string" }, "description": "List of vendor IDs this automation applies to (for non-receivable triggers)." },
         "channel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
-        "message": { "type": "string" },
-        "status": { "type": "string", "enum": ["Active", "Paused", "Error"] },
-        "timezone": { "type": "string", "description": "Timezone for scheduling, e.g., 'America/New_York'" },
-        "nextExecutionAt": { "type": "string", "format": "date-time", "description": "The next scheduled execution time for this automation." },
-        "lastExecutionAt": { "type": "string", "format": "date-time", "description": "The last time this automation was executed." }
+        "message": { "type": "string", "description": "The message template, with variables like {{vendor_name}}, {{amount}}, {{due_date}}." },
+        "status": { "type": "string", "enum": ["Active", "Archived"], "default": "Active", "description": "The status of the template." }
       },
       "required": ["name", "ownerUid", "triggerType", "channel", "message", "status"]
     },
     "MessageLog": {
         "title": "Message Log",
-        "description": "Logs every message sent by an automation.",
+        "description": "Logs every message sent as a result of a triggered receivable and automation.",
         "type": "object",
         "properties": {
+            "ownerUid": { "type": "string" },
+            "receivableId": { "type": "string" },
             "automationId": { "type": "string" },
             "vendorId": { "type": "string" },
-            "receivableId": { "type": "string" },
             "status": { "type": "string", "enum": ["Scheduled", "Sent", "Delivered", "Read", "Failed"] },
             "channel": { "type": "string", "enum": ["SMS", "WhatsApp", "Email"]},
             "content": { "type": "string" },
             "sentAt": { "type": "string", "format": "date-time" },
             "error": { "type": "string" }
         },
-        "required": ["automationId", "status", "channel", "content", "sentAt"]
+        "required": ["ownerUid", "receivableId", "automationId", "vendorId", "status", "channel", "content", "sentAt"]
     }
   },
   "auth": {
@@ -121,15 +99,15 @@
     },
     "/receivables/{receivableId}": {
         "schema": { "$ref": "#/entities/Receivable" },
-        "description": "Root collection for all receivables to enable efficient querying by Cloud Functions. The 'ownerUid' property links the receivable to its owner."
+        "description": "Root collection for all receivables. Enables efficient querying by Cloud Functions for scheduled jobs. The 'ownerUid' property links the receivable to its owner."
     },
     "/automations/{automationId}": {
         "schema": { "$ref": "#/entities/Automation" },
-        "description": "Root collection for all automations to enable efficient querying by Cloud Functions. The 'ownerUid' property links the automation to its owner."
+        "description": "Root collection for all automation templates. Enables efficient querying by Cloud Functions. The 'ownerUid' property links the template to its owner."
     },
     "/messageLogs/{logId}": {
         "schema": { "$ref": "#/entities/MessageLog" },
-        "description": "Root collection for all message logs for auditing."
+        "description": "Root collection for all message logs for auditing. The 'ownerUid' property links the log to its owner."
     }
   }
 }

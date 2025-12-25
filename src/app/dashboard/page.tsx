@@ -1,3 +1,4 @@
+
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -6,22 +7,22 @@ import {
   Send,
   AlertTriangle,
   Clock,
-  CreditCard,
-  Bell,
+  PlusCircle,
+  Users,
+  Upload,
+  Receipt,
   AlertCircle,
   CheckCircle2,
   XCircle,
   Clock3,
   Mail,
   MessageCircle,
-  PlusCircle,
-  Users,
-  Upload,
+  Bell
 } from 'lucide-react';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import type { Automation, MessageLog, Vendor } from '@/lib/types';
-import { isToday, format, isPast, isAfter, isBefore, add } from 'date-fns';
-
+import type { Automation, MessageLog, Vendor, Receivable } from '@/lib/types';
+import { isToday, format, isPast, add, isThisWeek } from 'date-fns';
+import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,17 +49,15 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { collection, query, where } from 'firebase/firestore';
 
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
-  Scheduled:
-    'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-  Delivered:
-    'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+  Scheduled: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+  Delivered: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
   Read: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
-  Failed:
-    'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+  Failed: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
 const statusIcons: { [key: string]: React.ElementType } = {
@@ -113,7 +112,7 @@ function DashboardSkeleton() {
             </CardHeader>
             <CardContent>
             <div className="space-y-2">
-                {[...Array(10)].map((_, i) => (
+                {[...Array(5)].map((_, i) => (
                 <div key={i} className="flex items-center gap-4 p-2 rounded-md">
                     <Skeleton className="h-8 w-8 rounded-full" />
                     <div className="flex-1">
@@ -129,9 +128,9 @@ function DashboardSkeleton() {
         </Card>
          <Card>
             <CardHeader>
-                <CardTitle>Today's Priorities</CardTitle>
+                <CardTitle>Upcoming Receivables</CardTitle>
                 <CardDescription>
-                Upcoming automations scheduled for today.
+                Payments you are expecting to receive soon.
                 </CardDescription>
             </CardHeader>
              <CardContent>
@@ -159,75 +158,97 @@ export default function DashboardPage() {
   const { user } = useUser();
   const router = useRouter();
 
-  const { data: automations, loading: automationsLoading } =
-    useCollection<Automation>(firestore, `/automations`, user?.uid);
-
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
-    firestore,
-    `users/${user?.uid}/messageLogs`,
-    user?.uid
-  );
+  const receivablesQuery = useMemo(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
+  }, [user, firestore]);
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
   
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
-    firestore,
-    `users/${user?.uid}/vendors`,
-    user?.uid
-  );
-
-  const now = new Date();
-  const scheduledTodayCount = automations.filter(a => {
-    if (!a.nextExecutionAt) return false;
-    const nextExecution = new Date(a.nextExecutionAt);
-    return isAfter(nextExecution, now) && isBefore(nextExecution, add(now, { hours: 24 }));
-  }).length;
+  const messageLogsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid), orderBy('sentAt', 'desc'), where('sentAt', '!=', null));
+  }, [user, firestore]);
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, `messageLogs`, user?.uid, messageLogsQuery);
   
-  const messagesSentToday = messageLogs.filter(
-    log => log.sentAt && isToday(new Date(log.sentAt))
-  ).length;
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
 
-  const pendingPayments = vendors.filter(
-    v => v.status === 'Pending' || v.status === 'Overdue'
-  ).length;
+  const vendorsMap = useMemo(() => {
+    return vendors.reduce((acc, vendor) => {
+      acc[vendor.id] = vendor;
+      return acc;
+    }, {} as Record<string, Vendor>);
+  }, [vendors]);
 
-  const failedAutomations = messageLogs.filter(log => log.status === 'Failed').length;
+  const upcomingReceivables = receivables
+    .filter(r => r.status === 'Pending' && !isPast(new Date(r.dueDate)))
+    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+    .slice(0, 5);
 
-  const recentActivity = messageLogs
-    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .slice(0, 10);
+  const stats = useMemo(() => {
+    const now = new Date();
+    const totalOverdue = receivables.reduce((acc, r) => {
+        if (r.status === 'Pending' && isPast(new Date(r.dueDate))) {
+            return acc + r.amount;
+        }
+        return acc;
+    }, 0);
+
+    const expectedThisWeek = receivables.reduce((acc, r) => {
+        if (r.status === 'Pending' && isThisWeek(new Date(r.dueDate), { weekStartsOn: 1 })) {
+            return acc + r.amount;
+        }
+        return acc;
+    }, 0);
+
+    const messagesSentToday = messageLogs.filter(
+        log => log.sentAt && isToday(new Date(log.sentAt))
+    ).length;
+
+    const failedMessages = messageLogs.filter(log => log.status === 'Failed').length;
+
+    return { totalOverdue, expectedThisWeek, messagesSentToday, failedMessages };
+  }, [receivables, messageLogs]);
+
+  const recentActivity = messageLogs.slice(0, 5).map(log => ({
+    ...log,
+    vendor: vendorsMap[log.vendorId]
+  }));
   
-  const todaysPriorities = automations
-    .filter(a => a.nextExecutionAt && isToday(new Date(a.nextExecutionAt)))
-    .sort((a, b) => new Date(a.nextExecutionAt!).getTime() - new Date(b.nextExecutionAt!).getTime())
-    .slice(0, 3);
 
   const summaryCards = [
     {
-      label: 'Messages Scheduled Today',
-      value: scheduledTodayCount.toString(),
-      icon: Clock,
-      description: 'Automations set to run in the next 24 hours.',
+      label: 'Expected This Week',
+      value: `$${stats.expectedThisWeek.toLocaleString()}`,
+      icon: Receipt,
+      description: 'Pending payments due this week.',
+    },
+    {
+      label: 'Total Overdue',
+      value: `$${stats.totalOverdue.toLocaleString()}`,
+      icon: AlertTriangle,
+      description: 'Total amount of all overdue payments.',
     },
     {
       label: 'Messages Sent Today',
-      value: messagesSentToday.toString(),
+      value: stats.messagesSentToday.toString(),
       icon: Send,
       description: 'Total messages sent across all channels.',
     },
     {
-      label: 'Pending Payments',
-      value: pendingPayments.toString(),
-      icon: CreditCard,
-      description: 'Vendors with pending or overdue status.',
-    },
-    {
-      label: 'Failed Automations',
-      value: failedAutomations.toString(),
-      icon: AlertTriangle,
+      label: 'Failed Messages',
+      value: stats.failedMessages.toString(),
+      icon: AlertCircle,
       description: 'Messages that failed to send.',
     },
   ];
 
   const quickActions = [
+      {
+          label: 'Add Receivable',
+          icon: Receipt,
+          href: '/dashboard/receivables/new',
+          variant: 'default' as const
+      },
       {
           label: 'Add New Vendor',
           icon: Users,
@@ -235,20 +256,14 @@ export default function DashboardPage() {
           variant: 'outline' as const
       },
       {
-        label: 'Create Automation',
+        label: 'Create Template',
         icon: PlusCircle,
         href: '/dashboard/flows/new',
-        variant: 'default' as const
-      },
-      {
-        label: 'Import Vendors',
-        icon: Upload,
-        href: '/dashboard/vendors',
         variant: 'outline' as const
-      }
+      },
   ]
 
-  const isLoading = automationsLoading || logsLoading || vendorsLoading;
+  const isLoading = receivablesLoading || logsLoading || vendorsLoading;
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -313,7 +328,7 @@ export default function DashboardPage() {
                     <div className="grid gap-2">
                     <CardTitle>Recent Activity</CardTitle>
                     <CardDescription>
-                        An overview of the latest messages sent and scheduled.
+                        An overview of the latest messages sent.
                     </CardDescription>
                     </div>
                     <Button asChild size="sm" className="ml-auto gap-1">
@@ -344,15 +359,15 @@ export default function DashboardPage() {
                                     <div className="flex items-center gap-3">
                                     <Avatar className="h-8 w-8">
                                         <AvatarImage
-                                        src={log.vendor.avatarUrl}
-                                        alt={log.vendor.name}
+                                        src={log.vendor?.avatarUrl}
+                                        alt={log.vendor?.name}
                                         />
                                         <AvatarFallback>
-                                        {log.vendor.name.charAt(0)}
+                                        {log.vendor?.name.charAt(0)}
                                         </AvatarFallback>
                                     </Avatar>
                                     <div className="font-medium">
-                                        {log.vendor.name}
+                                        {log.vendor?.name || 'Unknown'}
                                     </div>
                                     </div>
                                 </TableCell>
@@ -379,7 +394,7 @@ export default function DashboardPage() {
                     <div className="text-center py-12 text-muted-foreground">
                         <p>No recent activity yet.</p>
                         <p className="text-sm">
-                        Create an automation to get started.
+                        Sent messages will appear here.
                         </p>
                     </div>
                     )}
@@ -388,25 +403,24 @@ export default function DashboardPage() {
 
                  <Card className="shadow-sm">
                     <CardHeader>
-                        <CardTitle>Today's Priorities</CardTitle>
-                        <CardDescription>Upcoming automations scheduled for today.</CardDescription>
+                        <CardTitle>Upcoming Receivables</CardTitle>
+                        <CardDescription>Payments you are expecting to receive soon.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {todaysPriorities.length > 0 ? (
+                        {upcomingReceivables.length > 0 ? (
                         <div className="space-y-4">
-                            {todaysPriorities.map(auto => {
-                                const automationVendors = vendors.filter(v => auto.vendors?.includes(v.id));
-                                const isOverdue = automationVendors.some(v => v.status === 'Overdue');
-                                const hasExecuted = isPast(new Date(auto.nextExecutionAt!));
+                            {upcomingReceivables.map(item => {
+                                const vendor = vendorsMap[item.vendorId];
+                                const isOverdue = isPast(new Date(item.dueDate));
                                 return (
-                                <div key={auto.id} className="flex items-start gap-4 p-3 rounded-lg hover:bg-muted/50">
+                                <div key={item.id} className="flex items-start gap-4 p-3 rounded-lg hover:bg-muted/50">
                                     <div className={cn("mt-1 p-2 rounded-full", isOverdue ? 'bg-red-100 dark:bg-red-900/50' : 'bg-primary/10')}>
                                         <Bell className={cn("h-4 w-4", isOverdue ? 'text-red-600' : 'text-primary')} />
                                     </div>
                                     <div className="flex-1">
-                                        <p className="font-medium">{auto.name}</p>
+                                        <p className="font-medium">${item.amount.toLocaleString()}</p>
                                         <p className="text-xs text-muted-foreground truncate max-w-xs">
-                                        Vendors: {automationVendors.map(v => v.name).join(', ') || 'None'}
+                                        From: {vendor?.name || 'Unknown'}
                                         </p>
                                     </div>
                                     <div className="text-right text-sm flex items-center gap-2">
@@ -417,13 +431,13 @@ export default function DashboardPage() {
                                                     <AlertCircle className="h-4 w-4 text-red-500" />
                                                 </TooltipTrigger>
                                                 <TooltipContent>
-                                                    <p>One or more vendors are overdue.</p>
+                                                    <p>This payment is overdue.</p>
                                                 </TooltipContent>
                                                 </Tooltip>
                                             </TooltipProvider>
                                         )}
-                                        <Badge variant={hasExecuted ? 'secondary' : 'outline'} className="font-normal">
-                                            {format(new Date(auto.nextExecutionAt!), 'h:mm a')}
+                                        <Badge variant={'outline'} className="font-normal">
+                                            {format(new Date(item.dueDate), 'MMM d')}
                                         </Badge>
                                     </div>
                                 </div>
@@ -432,7 +446,8 @@ export default function DashboardPage() {
                         </div>
                         ) : (
                         <div className="text-center py-12 text-muted-foreground">
-                             <p>No automations scheduled for today.</p>
+                             <p>No upcoming receivables.</p>
+                             <p className="text-sm">Add a receivable to track it here.</p>
                         </div>
                         )}
                     </CardContent>

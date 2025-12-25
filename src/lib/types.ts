@@ -21,10 +21,8 @@ export type Vendor = {
   phone: string;
   avatarUrl: string;
   lastContacted: string;
-  // New compliance fields
   consent: 'Granted' | 'Revoked';
   timezone: string; // e.g., "America/New_York"
-  // Existing fields
   status: 'Paid' | 'Pending' | 'Overdue';
   responseTimes: number[]; // in hours
   preferredChannel: 'WhatsApp' | 'SMS' | 'Email';
@@ -38,10 +36,12 @@ export type Receivable = {
     id: string;
     ownerUid: string;
     vendorId: string;
+    automationId: string;
     amount: number;
     dueDate: string; // ISO string
     incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other';
     status: 'Pending' | 'Received' | 'Overdue';
+    notes?: string;
     createdAt: any; // serverTimestamp
 };
 
@@ -49,16 +49,13 @@ export type Automation = {
   id: string;
   name: string;
   ownerUid: string;
-  triggerType: string;
-  triggerConfig?: { [key: string]: any };
-  channel: string;
+  triggerType: 'due-date';
+  triggerConfig: {
+      reminderTiming: 'same-day' | '1-day-before' | '2-days-before' | 'custom';
+  };
+  channel: 'WhatsApp' | 'SMS' | 'Email';
   message: string;
-  status: 'Active' | 'Paused' | 'Error';
-  receivableId?: string; // For receivable-based triggers
-  vendorIds?: string[]; // For vendor-based triggers
-  timezone?: string;
-  lastExecutionAt?: string;
-  nextExecutionAt?: string;
+  status: 'Active' | 'Archived';
   createdAt?: any;
 };
 
@@ -76,12 +73,15 @@ export type MessageTask = {
 
 export type MessageLog = {
   id: string;
-  taskId: string;
-  vendor: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>;
+  ownerUid: string;
+  receivableId: string;
+  automationId: string;
+  vendorId: string;
+  vendor?: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>; // Denormalized for easy display
   status: 'Delivered' | 'Read' | 'Failed' | 'Sent' | 'Scheduled';
-  message: string;
+  message: string; // The final rendered message content
   channel: 'SMS' | 'WhatsApp' | 'Email';
-  timestamp: string;
+  timestamp: string; // ISO string
   sentAt?: string;
   amount?: number;
   error?: string;

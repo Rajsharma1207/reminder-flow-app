@@ -9,17 +9,9 @@ import {
   Hourglass,
   Send,
   AlertTriangle,
-  Users,
-  Workflow,
-  History,
-  Settings,
-  Repeat,
   Calendar,
   Mail,
   MessageCircle,
-  Info,
-  Wind,
-  DollarSign,
 } from 'lucide-react';
 
 export const summaryCards: SummaryCard[] = [
@@ -50,11 +42,12 @@ export const activityLogs: MessageLog[] = [];
 export const automations: Automation[] = [];
 
 export const flowBuilderTriggers = [
-    { id: 'future-receivable', name: 'Future Receivable', icon: DollarSign, description: 'Remind yourself about an upcoming payment.' },
-    { id: 'due-date', name: 'Vendor Due Date', icon: Calendar, description: 'When a vendor invoice due date arrives.' },
-    { id: 'after-invoice', name: 'X Days After Invoice', icon: Repeat, description: 'A set number of days after an invoice is sent.', config: { type: 'days' } },
-    { id: 'no-response', name: 'Vendor No Response', icon: Info, description: 'If a vendor has not responded after a certain time.' },
-    { id: 'recurring', name: 'Recurring Schedule', icon: Wind, description: 'On a repeating weekly or monthly basis.', config: { type: 'cron' } },
+    { 
+      id: 'due-date', 
+      name: 'Due Date Reminder', 
+      icon: Calendar, 
+      description: 'A reminder relative to a receivable\'s due date.' 
+    },
 ];
 
 export const flowBuilderChannels = [
