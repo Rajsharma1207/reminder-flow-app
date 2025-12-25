@@ -33,7 +33,11 @@ service cloud.firestore {
 
     // Rules for the root /receivables collection
     match /receivables/{receivableId} {
-      allow read, update, delete: if isResourceOwner();
+      // Allow reading a single document if the user is the owner.
+      allow get, update, delete: if isResourceOwner();
+      // Allow listing documents only if the query is filtered by the user's UID.
+      allow list: if request.query.get("ownerUid") == request.auth.uid;
+      // Allow creating a document if the user is the owner.
       allow create: if isCreatingOwner();
     }
 
