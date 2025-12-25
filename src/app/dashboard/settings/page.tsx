@@ -1,3 +1,4 @@
+
 'use client';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
@@ -129,7 +130,7 @@ export default function SettingsPage() {
             <CardHeader>
                 <CardTitle>Account & Billing</CardTitle>
                 <CardDescription>Manage your subscription and billing details.</CardDescription>
-            </Header>
+            </CardHeader>
             <CardContent>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                     <div>
