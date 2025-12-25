@@ -95,15 +95,15 @@ export default function NewAutomationPage() {
 
             <div className="mb-8 flex items-center justify-center px-4">
                 {steps.map((step, index) => (
-                    <>
-                        <div key={step.id} className="flex flex-col items-center">
+                    <React.Fragment key={step.id}>
+                        <div className="flex flex-col items-center">
                             <div className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors ${index === currentStep ? 'bg-primary text-primary-foreground' : 'bg-card border'}`}>
                                 <step.icon className="w-6 h-6" />
                             </div>
                             <p className={`mt-2 text-sm text-center ${index === currentStep ? 'text-primary font-semibold' : 'text-muted-foreground'}`}>{step.name}</p>
                         </div>
                         {index < steps.length - 1 && <div className="flex-1 h-px bg-border mx-4"></div>}
-                    </>
+                    </React.Fragment>
                 ))}
             </div>
 
