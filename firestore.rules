@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -36,7 +37,7 @@ service cloud.firestore {
       // Allow reading a single document if the user is the owner.
       allow get, update, delete: if isResourceOwner();
       // Allow listing documents only if the query is filtered by the user's UID.
-      allow list: if request.query.get("ownerUid") == request.auth.uid;
+      allow list: if request.auth != null && request.auth.uid == request.query.where.ownerUid;
       // Allow creating a document if the user is the owner.
       allow create: if isCreatingOwner();
     }
@@ -57,3 +58,5 @@ service cloud.firestore {
     }
   }
 }
+
+    

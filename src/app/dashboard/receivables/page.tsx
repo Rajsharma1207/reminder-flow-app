@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import { query, collection, where, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { format, isPast } from 'date-fns';
+import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -51,10 +51,10 @@ export default function ReceivablesPage() {
 
   const receivablesQuery = useMemo(() => {
     if (!user) return null;
+    // Query only by ownerUid to avoid needing a composite index
     return query(
       collection(firestore, `receivables`),
-      where('ownerUid', '==', user.uid),
-      orderBy('dueDate', 'desc')
+      where('ownerUid', '==', user.uid)
     );
   }, [firestore, user]);
 
@@ -67,6 +67,12 @@ export default function ReceivablesPage() {
         return acc;
     }, {} as {[key: string]: Vendor})
   }, [vendors]);
+
+  // Sort on the client-side
+  const sortedReceivables = useMemo(() => {
+    return [...receivables].sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
+  }, [receivables]);
+
 
   const handleUpdateStatus = (id: string, status: 'Pending' | 'Received') => {
     if (!user) return;
@@ -147,7 +153,7 @@ export default function ReceivablesPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {receivables.map(item => {
+                        {sortedReceivables.map(item => {
                             const vendor = vendorsMap[item.vendorId];
                             const isOverdue = isPast(new Date(item.dueDate)) && item.status === 'Pending';
                             const status = isOverdue ? 'Overdue' : item.status;
@@ -209,3 +215,5 @@ export default function ReceivablesPage() {
     </div>
   );
 }
+
+    
