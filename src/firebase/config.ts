@@ -7,12 +7,12 @@ import { initializeApp } from "firebase/app";
 // 3. For your web app, click the "Config" radio button.
 // 4. Copy the `firebaseConfig` object and paste it here.
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID",
+  apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
+  authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
+  projectId: "coffee-spark-ai-barista-c7863",
+  storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
+  messagingSenderId: "242030546202",
+  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3",
 };
 
 // 🔥 VERY IMPORTANT: export app
