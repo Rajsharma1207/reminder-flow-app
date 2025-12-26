@@ -63,7 +63,7 @@ export type Receivable = {
 };
 
 export type Schedule = {
-    startDate: Date;
+    startDate: Date | string;
     time: string;
     repeat: 'ONCE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
     days: ('SUN' | 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT')[];

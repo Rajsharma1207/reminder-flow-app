@@ -229,11 +229,11 @@ export default function ReceivableDetailPage() {
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
 
   useEffect(() => {
-    // Only call notFound() if loading is complete and there's still no receivable or there's an error.
+    // Only call notFound() if loading is complete and there's still no receivable.
     if (!receivableLoading && !receivable) {
         notFound();
     }
-  }, [receivable, receivableLoading, receivableError]);
+  }, [receivable, receivableLoading]);
 
 
   const sortedPayments = useMemo(() => {
@@ -241,7 +241,7 @@ export default function ReceivableDetailPage() {
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
 
-  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
+  const isLoading = receivableLoading || (receivable && vendorLoading) || paymentsLoading;
 
   if (isLoading || !receivable) {
     return <DetailPageSkeleton />;

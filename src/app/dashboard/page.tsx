@@ -429,7 +429,7 @@ export default function DashboardPage() {
                                         <Bell className={cn("h-4 w-4", isOverdue ? 'text-red-600' : 'text-primary')} />
                                     </div>
                                     <div className="flex-1">
-                                        <p className="font-medium">${item.amount.toLocaleString()}</p>
+                                        <p className="font-medium">${(item.amount || 0).toLocaleString()}</p>
                                         <p className="text-xs text-muted-foreground truncate max-w-xs">
                                         From: {vendor?.name || 'Unknown'}
                                         </p>
