@@ -149,8 +149,8 @@ export default function ReceivablesPage() {
                         {sortedReceivables.map(item => (
                             <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
                                 <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
-                                <TableCell>${item.amount.toLocaleString()}</TableCell>
-                                <TableCell className="font-medium text-muted-foreground">${item.remainingAmount.toLocaleString()}</TableCell>
+                                <TableCell>${typeof item.amount === 'number' ? item.amount.toLocaleString() : '0.00'}</TableCell>
+                                <TableCell className="font-medium text-muted-foreground">${typeof item.remainingAmount === 'number' ? item.remainingAmount.toLocaleString() : '0.00'}</TableCell>
                                 <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                 <TableCell>
                                     <Badge variant="outline" className={cn("font-semibold", statusStyles[item.displayStatus])}>
