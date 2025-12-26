@@ -71,6 +71,7 @@ export default function ReceivablesPage() {
   }, [vendors]);
 
   const sortedReceivables = useMemo(() => {
+    if (!receivables) return [];
     const receivablesWithStatus = receivables.map(r => {
         const isOverdue = isPast(parseISO(r.dueDate)) && r.status !== 'Received';
         return {
@@ -130,7 +131,7 @@ export default function ReceivablesPage() {
             </CardHeader>
             <CardContent>
             {isLoading && <p>Loading receivables...</p>}
-            {!isLoading && receivables.length > 0 ? (
+            {!isLoading && sortedReceivables.length > 0 ? (
                 <Table>
                     <TableHeader>
                         <TableRow>
