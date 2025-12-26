@@ -190,8 +190,8 @@ export default function ReceivablesPage() {
                            </TableRow>
                         ) : vendorLedger.length > 0 ? (
                             vendorLedger.map(({ vendor, transactions, netPosition, totalInflow, totalOutflow }) => (
-                                <Collapsible asChild key={vendor.id} >
-                                    <React.Fragment>
+                                <Collapsible key={vendor.id} asChild>
+                                    <>
                                         <CollapsibleTrigger asChild>
                                             <TableRow className="cursor-pointer hover:bg-muted/50">
                                                 <TableCell>
@@ -264,7 +264,7 @@ export default function ReceivablesPage() {
                                                 </td>
                                             </tr>
                                         </CollapsibleContent>
-                                    </React.Fragment>
+                                    </>
                                 </Collapsible>
                             ))
                         ) : (
