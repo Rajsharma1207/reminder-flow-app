@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, ChevronRight } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -193,6 +193,7 @@ export default function ReceivablesPage() {
   const { toast } = useToast();
   const router = useRouter();
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
 
   const receivablesQuery = useMemo(() => {
@@ -249,6 +250,8 @@ export default function ReceivablesPage() {
 
   const handleDeleteVendor = async () => {
     if (!user || !firestore || !vendorToDelete) return;
+    
+    setIsDeleting(true);
 
     const vendorRef = doc(firestore, 'users', user.uid, 'vendors', vendorToDelete.id);
     // Find all receivables associated with this vendor
@@ -278,6 +281,7 @@ export default function ReceivablesPage() {
       toast({ title: 'Error', description: 'Failed to delete vendor. Check permissions and try again.', variant: 'destructive'});
     } finally {
         setVendorToDelete(null);
+        setIsDeleting(false);
     }
   };
 
@@ -357,8 +361,9 @@ export default function ReceivablesPage() {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteVendor} className="bg-destructive hover:bg-destructive/90">
-                    Delete Vendor
+                <AlertDialogAction onClick={handleDeleteVendor} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isDeleting ? 'Deleting...' : 'Delete Vendor'}
                 </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
