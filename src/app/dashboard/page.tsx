@@ -157,7 +157,7 @@ export default function DashboardPage() {
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user.uid}/vendors`, user?.uid, vendorsQuery);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
 
   const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
 
@@ -182,34 +182,29 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     if (isLoading) return { dailyCashFlow: 0, accountHealth: 0 };
     
-    // Inflows from dedicated payments collection
     const paymentInflows = payments
-      .filter(p => isToday(parseISO(p.paymentDate)))
-      .reduce((sum, p) => sum + p.amount, 0);
+        .filter(p => isToday(parseISO(p.paymentDate)))
+        .reduce((sum, p) => sum + p.amount, 0);
 
-    // Inflows from receivables created today with an initial payment
     const receivableInflows = receivables
-      .filter(r => r.type === 'RECEIVABLE' && r.createdAt && isToday(r.createdAt.toDate()) && r.receivedAmount > 0)
-      .reduce((sum, r) => sum + r.receivedAmount, 0);
+        .filter(r => r.type === 'RECEIVABLE' && r.createdAt?.toDate && isToday(r.createdAt.toDate()) && r.receivedAmount > 0)
+        .reduce((sum, r) => {
+            const associatedPayments = payments.filter(p => p.receivableId === r.id && isToday(parseISO(p.paymentDate)));
+            // Only add received amount if it's not already counted in today's payments
+            return associatedPayments.length === 0 ? sum + r.receivedAmount : sum;
+        }, 0);
 
     const inflows = paymentInflows + receivableInflows;
 
-    // Outflows for payables due today
     const dueOutflows = receivables
-        .filter(r => r.type === 'PAYABLE' && r.dueDate && isToday(parseISO(r.dueDate)))
+        .filter(r => r.type === 'PAYABLE' && r.dueDate && isToday(parseISO(r.dueDate)) && r.status === 'Paid')
         .reduce((sum, r) => sum + r.amount, 0);
 
-    // Outflows for payables created and paid today
     const paidTodayOutflows = receivables
-        .filter(r => r.type === 'PAYABLE' && r.createdAt && isToday(r.createdAt.toDate()) && r.status === 'Paid')
-        .reduce((sum,r) => sum + r.amount, 0);
-    
-    // Prevent double counting if a payable is created and due on the same day
-    const uniquePaidTodayOutflows = receivables
-        .filter(r => r.type === 'PAYABLE' && r.createdAt && isToday(r.createdAt.toDate()) && r.status === 'Paid' && !isToday(parseISO(r.dueDate)))
-        .reduce((sum,r) => sum + r.amount, 0);
+        .filter(r => r.type === 'PAYABLE' && r.createdAt?.toDate && isToday(r.createdAt.toDate()) && r.status === 'Paid')
+        .reduce((sum, r) => sum + r.amount, 0);
 
-    const outflows = dueOutflows + uniquePaidTodayOutflows;
+    const outflows = dueOutflows + paidTodayOutflows;
 
     const dailyCashFlow = inflows - outflows;
 
@@ -222,7 +217,7 @@ export default function DashboardPage() {
             .filter(p => p.receivableId === receivable.id)
             .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
 
-        if (!finalPayment) return sum; // Should not happen if status is Received
+        if (!finalPayment) return sum; 
         
         const paymentDate = parseISO(finalPayment.paymentDate);
         const diffDays = (paymentDate.getTime() - dueDate.getTime()) / (1000 * 3600 * 24);
@@ -230,7 +225,6 @@ export default function DashboardPage() {
     }, 0);
     
     const avgDaysToPay = totalDaysToPay / paidReceivables.length;
-    // Simple scoring: 100 for on-time/early, decreases for every day late. Capped at 0.
     const accountHealth = Math.max(0, Math.min(100, 100 - avgDaysToPay * 2));
 
     return { dailyCashFlow, accountHealth };
@@ -488,5 +482,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
