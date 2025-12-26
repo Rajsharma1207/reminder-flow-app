@@ -221,10 +221,9 @@ export default function DashboardPage() {
     if (isLoading) return [];
     return messageLogs
       .sort((a, b) => {
-          if (a.sentAt && b.sentAt) {
-            return parseISO(b.sentAt).getTime() - parseISO(a.sentAt).getTime();
-          }
-          return 0;
+          const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
+          const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
+          return timeB - timeA;
       })
       .slice(0, 5)
       .map(log => ({

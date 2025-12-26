@@ -184,8 +184,8 @@ export default function SettingsPage() {
 
   const filteredLogs = useMemo(() => {
     const sortedLogs = [...enrichedLogs].sort((a, b) => {
-        const timeA = parseISO(a.sentAt || new Date(0).toISOString()).getTime();
-        const timeB = parseISO(b.sentAt || new Date(0).toISOString()).getTime();
+        const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
+        const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
         return timeB - timeA;
     });
 
@@ -284,7 +284,7 @@ export default function SettingsPage() {
             `"${log.content.replace(/"/g, '""')}"`,
             log.channel,
             log.status,
-            parseISO(log.sentAt || new Date(0).toISOString()).toISOString(),
+            log.sentAt ? parseISO(log.sentAt).toISOString() : '',
             `"${log.error ? log.error.replace(/"/g, '""') : ''}"`,
           ].join(',')
         ),
@@ -543,7 +543,7 @@ export default function SettingsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground whitespace-nowrap">
-                        {format(parseISO(log.sentAt || new Date(0).toISOString()), 'PPpp')}
+                        {log.sentAt ? format(parseISO(log.sentAt), 'PPpp') : ''}
                       </TableCell>
                       <TableCell className="text-right">
                         {log.status === 'Failed' && (
@@ -612,5 +612,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-
-    
