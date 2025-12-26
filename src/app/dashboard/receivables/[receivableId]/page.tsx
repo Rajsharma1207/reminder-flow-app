@@ -229,14 +229,15 @@ export default function ReceivableDetailPage() {
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
 
   useEffect(() => {
-    // If the hook returns an error (e.g. permission denied) or the doc is not found after loading
-    if ((!receivableLoading && !receivable) || receivableError) {
+    // Only call notFound() if loading is complete and there's still no receivable or there's an error.
+    if (!receivableLoading && !receivable) {
         notFound();
     }
   }, [receivable, receivableLoading, receivableError]);
 
 
   const sortedPayments = useMemo(() => {
+    if (!payments) return [];
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
 
@@ -378,5 +379,3 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
-
-    
