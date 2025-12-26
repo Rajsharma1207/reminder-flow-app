@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Info, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Bot } from 'lucide-react';
+import { ChevronLeft, Info, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Bot, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -279,12 +279,13 @@ export default function NewReceivablePage() {
 
                                         <Alert className="bg-background">
                                             <Bot className="h-4 w-4" />
-                                            <AlertTitle className="font-semibold text-primary">Smart Suggestion</AlertTitle>
+                                            <AlertTitle className="font-semibold text-primary">Automate The Follow-Up</AlertTitle>
                                             <AlertDescription>
-                                                It looks like you are handling a partial transaction. Would you like to automate the follow-up?
+                                                There's a remaining balance. Would you like to create a reminder for it?
                                                 <div className="flex gap-2 mt-3">
-                                                    <Button size="sm" variant="outline" disabled>Auto-Schedule Balance Reminder</Button>
-                                                    <Button size="sm" variant="outline" disabled>Create Installment Plan</Button>
+                                                    <Button size="sm" variant="outline" asChild>
+                                                        <Link href="/dashboard/flows"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
+                                                    </Button>
                                                 </div>
                                             </AlertDescription>
                                         </Alert>
