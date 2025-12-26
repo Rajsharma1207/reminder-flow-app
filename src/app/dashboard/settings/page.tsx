@@ -183,15 +183,14 @@ export default function SettingsPage() {
   }, [activityLogs, vendorsMap]);
 
   const filteredLogs = useMemo(() => {
-    const sortedLogs = [...enrichedLogs].sort((a, b) => {
-        const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
-        const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
-        return timeB - timeA;
-    });
-
-    return sortedLogs
+    return enrichedLogs
+      .sort((a, b) => {
+          const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
+          const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
+          return timeB - timeA;
+      })
       .filter(log => {
-        const logDate = parseISO(log.sentAt || new Date(0).toISOString());
+        const logDate = log.sentAt ? parseISO(log.sentAt) : new Date(0);
         const isInDateRange =
           !dateRange ||
           !dateRange.from ||
@@ -324,7 +323,7 @@ export default function SettingsPage() {
 
   if (isLoading) {
       return (
-        <div className="w-full max-w-4xl mx-auto">
+        <div className="w-full max-w-4xl mx-auto pb-24">
             <header className="mb-8">
                 <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
                 <p className="text-muted-foreground">
@@ -338,7 +337,7 @@ export default function SettingsPage() {
 
 
   return (
-    <div className="w-full max-w-4xl mx-auto">
+    <div className="w-full max-w-4xl mx-auto pb-24">
       <header className="mb-8 flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
