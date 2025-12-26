@@ -101,7 +101,7 @@ export default function NewReceivablePage() {
     const isLoading = vendorsLoading || userLoading || automationsLoading;
 
     return (
-        <div className="flex flex-col w-full max-w-2xl mx-auto">
+        <div className="flex flex-col w-full max-w-2xl mx-auto pb-24">
             <header className="mb-8">
                 <Button variant="ghost" asChild>
                     <Link href="/dashboard/receivables"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Receivables</Link>
@@ -130,7 +130,7 @@ export default function NewReceivablePage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="amount">Total Amount</Label>
                                     <Input id="amount" type="number" placeholder="e.g., 1000" value={amount} onChange={e => setAmount(parseFloat(e.target.value) || '')} />
@@ -192,8 +192,8 @@ export default function NewReceivablePage() {
                             </div>
                         </CardContent>
                     </Card>
-                    <div className="mt-8 flex justify-end">
-                        <Button type="submit" disabled={isLoading}>
+                    <div className="mt-8">
+                        <Button type="submit" disabled={isLoading} className="w-full md:w-auto md:float-right">
                             {isLoading ? 'Saving...' : 'Save Receivable'}
                         </Button>
                     </div>
