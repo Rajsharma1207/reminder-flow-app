@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Bot, Calendar as CalendarIcon, Clock, Repeat } from 'lucide-react';
+import { ChevronLeft, Bot, Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -34,14 +34,14 @@ const flowBuilderChannels = [
     { id: 'WhatsApp', name: 'WhatsApp' },
 ];
 
-const daysOfWeek = [
-    { id: 'SUN', name: 'S' },
-    { id: 'MON', name: 'M' },
-    { id: 'TUE', name: 'T' },
-    { id: 'WED', name: 'W' },
-    { id: 'THU', name: 'T' },
-    { id: 'FRI', name: 'F' },
-    { id: 'SAT', name: 'S' },
+const daysOfWeek: {id: Schedule['days'][number], name: string, longName: string}[] = [
+    { id: 'SUN', name: 'S', longName: 'Sunday' },
+    { id: 'MON', name: 'M', longName: 'Monday' },
+    { id: 'TUE', name: 'T', longName: 'Tuesday' },
+    { id: 'WED', name: 'W', longName: 'Wednesday' },
+    { id: 'THU', name: 'T', longName: 'Thursday' },
+    { id: 'FRI', name: 'F', longName: 'Friday' },
+    { id: 'SAT', name: 'S', longName: 'Saturday' },
 ];
 
 
@@ -85,7 +85,14 @@ export default function NewAutomationPage() {
                 break;
             case 'WEEKLY':
                 if (schedule.days.length === 0) return 'Please select at least one day for weekly repeats.';
-                const dayNames = schedule.days.sort((a,b) => daysOfWeek.findIndex(d => d.id === a) - daysOfWeek.findIndex(d => d.id === b)).join(', ');
+                 const sortedDays = schedule.days
+                    .map(dayId => daysOfWeek.find(d => d.id === dayId))
+                    .filter(Boolean)
+                    .sort((a, b) => daysOfWeek.findIndex(d => d.id === a!.id) - daysOfWeek.findIndex(d => d.id === b!.id))
+                    .map(d => d!.longName);
+
+                const dayNames = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' }).format(sortedDays);
+
                 summary += `every ${dayNames} at ${schedule.time}.`;
                 break;
             case 'MONTHLY':
@@ -259,12 +266,19 @@ export default function NewAutomationPage() {
                                     <ToggleGroup 
                                         type="multiple" 
                                         variant="outline" 
-                                        className="justify-start"
+                                        className="justify-start gap-2"
                                         value={schedule.days}
                                         onValueChange={(days) => handleScheduleChange('days', days)}
                                     >
                                         {daysOfWeek.map(day => (
-                                            <ToggleGroupItem key={day.id} value={day.id} aria-label={`Toggle ${day.id}`}>{day.name}</ToggleGroupItem>
+                                            <ToggleGroupItem 
+                                                key={day.id} 
+                                                value={day.id} 
+                                                aria-label={`Toggle ${day.longName}`}
+                                                className="h-9 w-9 rounded-full data-[state=on]:bg-primary data-[state=on]:text-primary-foreground border"
+                                            >
+                                                {day.name}
+                                            </ToggleGroupItem>
                                         ))}
                                     </ToggleGroup>
                                 </div>
@@ -365,3 +379,5 @@ export default function NewAutomationPage() {
         </div>
     );
 }
+
+    
