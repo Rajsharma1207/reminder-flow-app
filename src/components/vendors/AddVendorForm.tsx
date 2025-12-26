@@ -25,9 +25,10 @@ const formSchema = z.object({
   email: z.string().email({
     message: 'Please enter a valid email address.',
   }),
-  phone: z.string().min(10, {
-    message: 'Please enter a valid phone number.',
-  }),
+  phone: z.string()
+    .regex(/^[0-9]{10}$/, {
+        message: 'Phone number must be exactly 10 digits.',
+    }),
 });
 
 type AddVendorFormValues = z.infer<typeof formSchema>;
@@ -126,7 +127,20 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
             <FormItem>
               <FormLabel>Phone Number</FormLabel>
               <FormControl>
-                <Input placeholder="+1 (555) 123-4567" {...field} disabled={isSubmitting} />
+                <Input 
+                    type="tel" 
+                    placeholder="1234567890" 
+                    maxLength={10}
+                    {...field} 
+                    onChange={(e) => {
+                        const { value } = e.target;
+                        // Allow only numeric input
+                        if (/^[0-9]*$/.test(value)) {
+                            field.onChange(value);
+                        }
+                    }}
+                    disabled={isSubmitting} 
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
