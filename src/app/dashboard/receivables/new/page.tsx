@@ -143,8 +143,8 @@ export default function NewReceivablePage() {
             }
             
             const paymentAmount = Number(totalAmount);
-            if (paymentAmount > selectedInvoice.remainingAmount) {
-                toast({ title: 'Payment exceeds remaining balance.', variant: 'destructive'});
+            if (paymentAmount > selectedInvoice.remainingAmount + 0.01) { // Allow for small floating point discrepancies
+                toast({ title: 'Payment exceeds remaining balance.', description: `You are trying to pay $${paymentAmount} but only $${selectedInvoice.remainingAmount} is remaining.`, variant: 'destructive'});
                 return;
             }
 
@@ -175,7 +175,7 @@ export default function NewReceivablePage() {
 
             try {
                 await batch.commit();
-                toast({ title: 'Payment Recorded!', description: `Payment of $${paymentAmount} applied to invoice ${selectedInvoice.invoiceId}.`});
+                toast({ title: 'Payment Recorded!', description: `Payment of $${paymentAmount.toLocaleString()} applied to invoice ${selectedInvoice.invoiceId}.`});
                 router.push('/dashboard/receivables');
             } catch (serverError) {
                  toast({ title: 'Error recording payment.', variant: 'destructive'});
@@ -195,7 +195,15 @@ export default function NewReceivablePage() {
         const finalPaid = isPartial ? Number(amountPaid) : 0;
         const finalRemaining = finalAmount - finalPaid;
 
-        const newTransaction: Omit<Receivable, 'id'> = {
+        if (finalPaid > finalAmount) {
+            toast({ title: 'Invalid Initial Payment', description: 'The amount received cannot be greater than the total amount.', variant: 'destructive' });
+            return;
+        }
+
+        const batch = writeBatch(firestore);
+        const receivableRef = doc(collection(firestore, 'receivables'));
+        
+        const newTransactionData: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
             invoiceId,
@@ -210,20 +218,33 @@ export default function NewReceivablePage() {
             type: 'RECEIVABLE',
         };
 
-        const receivablesRef = collection(firestore, 'receivables');
+        batch.set(receivableRef, newTransactionData);
+
+        // If an initial payment was made, create a payment document for it as well
+        if (finalPaid > 0) {
+            const paymentRef = doc(collection(firestore, 'payments'));
+            const newPaymentData = {
+                receivableId: receivableRef.id,
+                ownerUid: user.uid,
+                amount: finalPaid,
+                paymentDate: new Date().toISOString(), // Assume initial payment is made today
+                notes: 'Initial payment recorded at time of invoice creation.',
+                createdAt: serverTimestamp()
+            };
+            batch.set(paymentRef, newPaymentData);
+        }
         
         try {
-            await addDoc(receivablesRef, newTransaction);
+            await batch.commit();
             toast({
                 title: 'Transaction Recorded!',
-                description: 'Your new transaction has been successfully recorded.',
+                description: 'Your new invoice has been successfully recorded.',
             });
             router.push('/dashboard/receivables');
         } catch (serverError) {
             const permissionError = new FirestorePermissionError({
-                path: receivablesRef.path,
+                path: 'batch-write', // Special path for batch writes
                 operation: 'create',
-                requestResourceData: newTransaction,
             });
             errorEmitter.emit('permission-error', permissionError);
             toast({
@@ -245,8 +266,8 @@ export default function NewReceivablePage() {
                 <Button variant="ghost" asChild>
                     <Link href="/dashboard/receivables"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Accounting Hub</Link>
                 </Button>
-                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">{isPayable ? 'Record a Bill / Payment' : 'Create a New Invoice'}</h1>
-                <p className="text-muted-foreground">{isPayable ? 'Log a new expense or bill you need to pay.' : 'Log a new income you are expecting to receive.'}</p>
+                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">{isPayable ? 'Record a Payment' : 'Create a New Invoice'}</h1>
+                <p className="text-muted-foreground">{isPayable ? 'Apply a payment to an existing vendor invoice.' : 'Log a new income you are expecting to receive.'}</p>
             </header>
 
             <main>
@@ -275,7 +296,7 @@ export default function NewReceivablePage() {
                                         <span className="text-xs font-normal text-muted-foreground">(Inflow)</span>
                                     </ToggleGroupItem>
                                     <ToggleGroupItem value="PAYABLE" className="gap-2 h-12 flex-col">
-                                         <div className="flex items-center gap-2"><ArrowDownLeft className="h-4 w-4" /> A Bill to Pay</div>
+                                         <div className="flex items-center gap-2"><ArrowDownLeft className="h-4 w-4" /> A Bill Payment</div>
                                          <span className="text-xs font-normal text-muted-foreground">(Outflow)</span>
                                     </ToggleGroupItem>
                                 </ToggleGroup>
@@ -360,7 +381,7 @@ export default function NewReceivablePage() {
                             </div>
                             
                             
-                            <div className="flex items-center space-x-2">
+                            <div className={cn("flex items-center space-x-2", isPayable && "hidden")}>
                                 <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} disabled={isPayable} />
                                 <Label htmlFor="is-partial" className="font-normal">
                                     Record an initial payment for this invoice
@@ -400,7 +421,7 @@ export default function NewReceivablePage() {
                                 </Card>
                             )}
                             
-                            <div className="space-y-2">
+                            <div className={cn("space-y-2", isPayable && "hidden")}>
                                 <Label htmlFor="incomeType">Category</Label>
                                 <Select onValueChange={setIncomeType} value={incomeType} disabled={isPayable}>
                                     <SelectTrigger id="incomeType">
@@ -427,6 +448,5 @@ export default function NewReceivablePage() {
         </div>
     );
 }
-
 
     
