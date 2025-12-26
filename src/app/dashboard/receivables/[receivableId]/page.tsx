@@ -228,20 +228,20 @@ export default function ReceivableDetailPage() {
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
 
+  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
+  
   useEffect(() => {
-    // Only call notFound() if loading is complete and there's still no receivable.
-    if (!receivableLoading && !receivable) {
+    // If loading is finished and receivable is still null (or error occurred), then it's a 404.
+    if (!isLoading && !receivable) {
         notFound();
     }
-  }, [receivable, receivableLoading]);
+  }, [isLoading, receivable]);
 
 
   const sortedPayments = useMemo(() => {
     if (!payments) return [];
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
-
-  const isLoading = receivableLoading || (receivable && vendorLoading) || paymentsLoading;
 
   if (isLoading || !receivable) {
     return <DetailPageSkeleton />;
