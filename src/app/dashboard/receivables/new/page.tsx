@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Info, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Bot, Workflow } from 'lucide-react';
+import { ChevronLeft, Info, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Bot, Workflow, Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import type { Receivable } from '@/lib/types';
+import type { Receivable, Payment } from '@/lib/types';
 import { useFirebase, useUser, useCollection } from '@/firebase';
 import {
   Select,
@@ -23,7 +23,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { format } from 'date-fns';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -71,6 +71,10 @@ export default function NewReceivablePage() {
     const [isPartial, setIsPartial] = useState(false);
     const [amountPaid, setAmountPaid] = useState<number | ''>('');
     const [suggestion, setSuggestion] = useState<{ text: string, value: number } | null>(null);
+    
+    // New state for linking invoices
+    const [linkedInvoiceId, setLinkedInvoiceId] = useState<string>('');
+
 
     // Effect to handle the vendor ID from the redirect
     useEffect(() => {
@@ -85,6 +89,7 @@ export default function NewReceivablePage() {
      useEffect(() => {
         if (!receivablesLoading && allReceivables && transactionType === 'RECEIVABLE') {
             setInvoiceId(generateInvoiceId(allReceivables));
+            setLinkedInvoiceId(''); // Clear linked invoice when switching to inflow
         } else {
             setInvoiceId('');
         }
@@ -98,34 +103,20 @@ export default function NewReceivablePage() {
         return (Number(totalAmount) || 0);
     }, [totalAmount, amountPaid, isPartial]);
 
-    useEffect(() => {
-        if (vendorId && allReceivables.length > 0 && totalAmount && transactionType === 'RECEIVABLE') {
-            const vendorHistory = allReceivables
-                .filter(r => r.vendorId === vendorId && r.receivedAmount > 0 && r.receivedAmount < r.amount)
-                .slice(-3);
+    const openInvoicesForVendor = useMemo(() => {
+        if (!vendorId) return [];
+        return allReceivables.filter(r => r.vendorId === vendorId && r.remainingAmount > 0 && r.type === 'RECEIVABLE');
+    }, [vendorId, allReceivables]);
 
-            if (vendorHistory.length > 1) {
-                const partialPercentages = vendorHistory.map(r => (r.receivedAmount / r.amount) * 100);
-                const avgPercentage = partialPercentages.reduce((a, b) => a + b) / partialPercentages.length;
-                
-                if (avgPercentage > 10 && avgPercentage < 90) {
-                    const suggestedPaidAmount = (Number(totalAmount) || 0) * (avgPercentage / 100);
-                    setSuggestion({
-                        text: `AI Suggestion: Pre-filling ${Math.round(avgPercentage)}% based on this vendor's payment history.`,
-                        value: parseFloat(suggestedPaidAmount.toFixed(2))
-                    });
-                    setIsPartial(true);
-                    setAmountPaid(parseFloat(suggestedPaidAmount.toFixed(2)));
-                } else {
-                     setSuggestion(null);
-                }
-            } else {
-                setSuggestion(null);
+    // Auto-fill amount when an invoice is linked
+    useEffect(() => {
+        if (linkedInvoiceId && transactionType === 'PAYABLE') {
+            const selectedInvoice = allReceivables.find(r => r.id === linkedInvoiceId);
+            if (selectedInvoice) {
+                setTotalAmount(selectedInvoice.remainingAmount);
             }
-        } else {
-            setSuggestion(null);
         }
-    }, [vendorId, allReceivables, totalAmount, transactionType]);
+    }, [linkedInvoiceId, transactionType, allReceivables]);
 
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -134,12 +125,69 @@ export default function NewReceivablePage() {
             toast({ title: 'You must be logged in.', variant: 'destructive' });
             return;
         }
-        if (!vendorId || !totalAmount || !dueDate || !incomeType) {
-            toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
+
+        // Logic for PAYABLE (Paying a Bill)
+        if (transactionType === 'PAYABLE') {
+            if (!linkedInvoiceId) {
+                toast({ title: 'Please link to an open invoice.', variant: 'destructive'});
+                return;
+            }
+             const selectedInvoice = allReceivables.find(r => r.id === linkedInvoiceId);
+            if (!selectedInvoice) {
+                toast({ title: 'Selected invoice not found.', variant: 'destructive'});
+                return;
+            }
+            if (!totalAmount || Number(totalAmount) <= 0) {
+                 toast({ title: 'Invalid payment amount.', variant: 'destructive'});
+                return;
+            }
+            
+            const paymentAmount = Number(totalAmount);
+            if (paymentAmount > selectedInvoice.remainingAmount) {
+                toast({ title: 'Payment exceeds remaining balance.', variant: 'destructive'});
+                return;
+            }
+
+            const batch = writeBatch(firestore);
+            const receivableRef = doc(firestore, 'receivables', linkedInvoiceId);
+            const paymentRef = doc(collection(firestore, 'payments'));
+            
+            const newReceivedAmount = selectedInvoice.receivedAmount + paymentAmount;
+            const newRemainingAmount = selectedInvoice.amount - newReceivedAmount;
+            const newStatus = newRemainingAmount <= 0 ? 'Received' : 'Partially Received';
+
+            // Update receivable
+            batch.update(receivableRef, {
+                receivedAmount: newReceivedAmount,
+                remainingAmount: newRemainingAmount,
+                status: newStatus
+            });
+            
+            // Create payment record
+            batch.set(paymentRef, {
+                receivableId: linkedInvoiceId,
+                ownerUid: user.uid,
+                amount: paymentAmount,
+                paymentDate: (dueDate || new Date()).toISOString(),
+                notes: `Payment for Invoice ${selectedInvoice.invoiceId}`,
+                createdAt: serverTimestamp()
+            });
+
+            try {
+                await batch.commit();
+                toast({ title: 'Payment Recorded!', description: `Payment of $${paymentAmount} applied to invoice ${selectedInvoice.invoiceId}.`});
+                router.push('/dashboard/receivables');
+            } catch (serverError) {
+                 toast({ title: 'Error recording payment.', variant: 'destructive'});
+                 console.error(serverError);
+            }
             return;
         }
-        if (transactionType === 'RECEIVABLE' && !invoiceId) {
-             toast({ title: 'Invoice ID is required.', variant: 'destructive' });
+
+
+        // Logic for RECEIVABLE (New Invoice)
+        if (!vendorId || !totalAmount || !dueDate || !incomeType || !invoiceId) {
+            toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
             return;
         }
         
@@ -150,16 +198,16 @@ export default function NewReceivablePage() {
         const newTransaction: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
-            invoiceId: transactionType === 'RECEIVABLE' ? invoiceId : '',
+            invoiceId,
             amount: finalAmount,
             receivedAmount: finalPaid,
             remainingAmount: finalRemaining,
             dueDate: dueDate.toISOString(),
             incomeType: incomeType as Receivable['incomeType'],
             notes,
-            status: transactionType === 'PAYABLE' ? 'Pending' : (finalRemaining <= 0 ? 'Received' : (finalPaid > 0 ? 'Partially Received' : 'Pending')),
+            status: finalRemaining <= 0 ? 'Received' : (finalPaid > 0 ? 'Partially Received' : 'Pending'),
             createdAt: serverTimestamp(),
-            type: transactionType,
+            type: 'RECEIVABLE',
         };
 
         const receivablesRef = collection(firestore, 'receivables');
@@ -238,11 +286,39 @@ export default function NewReceivablePage() {
                                 <VendorSelector
                                     vendors={vendors}
                                     selectedVendorId={vendorId}
-                                    onSelectVendor={setVendorId}
+                                    onSelectVendor={(id) => {
+                                        setVendorId(id);
+                                        setLinkedInvoiceId(''); // Reset linked invoice if vendor changes
+                                    }}
                                     loading={isLoading}
                                 />
                             </div>
                             
+                            {isPayable && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="linkedInvoice">Link to Open Invoice</Label>
+                                    <Select 
+                                        onValueChange={setLinkedInvoiceId} 
+                                        value={linkedInvoiceId}
+                                        disabled={!vendorId || openInvoicesForVendor.length === 0}
+                                    >
+                                        <SelectTrigger id="linkedInvoice" className="font-normal">
+                                            <SelectValue placeholder={vendorId ? (openInvoicesForVendor.length > 0 ? "Select an invoice to pay..." : "No open invoices for this vendor") : "Select a vendor first"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {openInvoicesForVendor.map(invoice => (
+                                                <SelectItem key={invoice.id} value={invoice.id}>
+                                                    <div className="flex justify-between w-full">
+                                                        <span>{invoice.invoiceId} - Due {format(new Date(invoice.dueDate), 'PP')}</span>
+                                                        <span className="font-mono text-muted-foreground">${invoice.remainingAmount.toLocaleString()}</span>
+                                                    </div>
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+
                             {transactionType === 'RECEIVABLE' && (
                                 <div className="space-y-2">
                                     <Label htmlFor="invoiceId">Invoice Number</Label>
@@ -252,11 +328,11 @@ export default function NewReceivablePage() {
 
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <Label htmlFor="amount">Total Amount</Label>
-                                    <Input id="amount" type="number" placeholder="e.g., 1000" value={totalAmount} onChange={e => setTotalAmount(parseFloat(e.target.value) || '')} />
+                                    <Label htmlFor="amount">{isPayable ? 'Payment Amount' : 'Total Amount'}</Label>
+                                    <Input id="amount" type="number" placeholder="e.g., 1000" value={totalAmount} onChange={e => setTotalAmount(parseFloat(e.target.value) || '')} disabled={isPayable && !!linkedInvoiceId} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="dueDate">Due Date</Label>
+                                    <Label htmlFor="dueDate">{isPayable ? 'Payment Date' : 'Due Date'}</Label>
                                     <Popover>
                                         <PopoverTrigger asChild>
                                         <Button
@@ -294,12 +370,6 @@ export default function NewReceivablePage() {
                             {isPartial && !isPayable && (
                                 <Card className="bg-muted/50 p-4">
                                     <div className="space-y-4">
-                                        {suggestion && (
-                                            <Badge variant="outline" className="border-primary/50 text-primary whitespace-normal">
-                                                <Bot className="h-4 w-4 mr-2 flex-shrink-0" />
-                                                {suggestion.text}
-                                            </Badge>
-                                        )}
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
                                                 <Label htmlFor="amount-paid">Amount Received</Label>
@@ -315,7 +385,6 @@ export default function NewReceivablePage() {
                                             <Bot className="h-4 w-4" />
                                             <AlertTitle className="font-semibold text-primary flex items-center gap-2">
                                                 Automate The Follow-Up
-                                                <Badge variant="outline" className="border-primary/50 text-primary">AI Suggestion</Badge>
                                             </AlertTitle>
                                             <AlertDescription>
                                                 There's a remaining balance. Would you like to create a reminder for it?
@@ -333,7 +402,7 @@ export default function NewReceivablePage() {
                             
                             <div className="space-y-2">
                                 <Label htmlFor="incomeType">Category</Label>
-                                <Select onValueChange={setIncomeType} value={incomeType}>
+                                <Select onValueChange={setIncomeType} value={incomeType} disabled={isPayable}>
                                     <SelectTrigger id="incomeType">
                                         <SelectValue placeholder="Select a category" />
                                     </SelectTrigger>
@@ -349,8 +418,8 @@ export default function NewReceivablePage() {
                         </CardContent>
                     </Card>
                     <div className="mt-8">
-                        <Button type="submit" disabled={isLoading} variant={isPayable ? 'destructive' : 'default'} className="w-full md:w-auto md:float-right">
-                            {isLoading ? 'Saving...' : (isPayable ? 'Record Bill' : 'Save Invoice')}
+                        <Button type="submit" disabled={isLoading} className="w-full md:w-auto md:float-right">
+                            {isLoading ? 'Saving...' : 'Save Transaction'}
                         </Button>
                     </div>
                 </form>
@@ -358,3 +427,6 @@ export default function NewReceivablePage() {
         </div>
     );
 }
+
+
+    
