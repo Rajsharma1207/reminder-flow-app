@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
@@ -218,40 +217,24 @@ function DetailPageSkeleton() {
     )
 }
 
-export default function ReceivableDetailPage() {
-  const params = useParams();
-  const receivableId = params.receivableId as string;
+function ReceivableDetail({ receivable }: { receivable: Receivable }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
 
-  // Fetch the main receivable document.
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
+  // Fetch dependent data now that we have a valid receivable.
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable.vendorId);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivable.id}/payments`);
   
-  // Conditionally fetch dependent data only when the main receivable data is available.
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`);
-
-  // Create a unified loading state that waits for all data to be fetched.
-  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
-
-  // IMPORTANT: Use useEffect to trigger notFound() only after loading is complete.
-  // This prevents the race condition where notFound() is called on initial render.
-  useEffect(() => {
-    // If loading is finished and the main receivable still doesn't exist, then it's a true 404.
-    if (!receivableLoading && !receivable) {
-      notFound();
-    }
-  }, [receivable, receivableLoading]);
-
+  const isLoading = vendorLoading || paymentsLoading;
 
   const sortedPayments = useMemo(() => {
     if (!payments) return [];
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
 
-  // Render the skeleton if we are still loading or if the essential data is not yet available.
-  if (isLoading || !receivable || !vendor) {
+  // Render a skeleton if dependent data is still loading.
+  if (isLoading || !vendor) {
     return <DetailPageSkeleton />;
   }
 
@@ -260,14 +243,7 @@ export default function ReceivableDetailPage() {
 
 
   return (
-    <div className="flex w-full flex-col max-w-4xl mx-auto">
-      <header className="mb-8">
-        <Button variant="ghost" asChild>
-          <Link href="/dashboard/receivables">
-            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Receivables
-          </Link>
-        </Button>
-      </header>
+    <>
       <main className="flex flex-col gap-8">
         <Card>
           <CardHeader>
@@ -384,7 +360,50 @@ export default function ReceivableDetailPage() {
           </CardContent>
         </Card>
       </main>
-    </div>
+    </>
   );
 }
 
+export default function ReceivableDetailPage() {
+  const params = useParams();
+  const receivableId = params.receivableId as string;
+  const { firestore } = useFirebase();
+
+  // 1. Fetch only the main receivable document first.
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
+
+  // 2. Use useEffect to react to the loading state change.
+  useEffect(() => {
+    // If loading is finished and the receivable document still doesn't exist,
+    // then it's a genuine 404.
+    if (!receivableLoading && !receivable) {
+      notFound();
+    }
+  }, [receivable, receivableLoading]);
+
+  // 3. Render a skeleton while the main document is loading.
+  if (receivableLoading) {
+    return <DetailPageSkeleton />;
+  }
+
+  // 4. If the receivable doesn't exist after loading, notFound() will have been called.
+  // We can also return a skeleton here as a fallback before the redirect happens.
+  if (!receivable) {
+    return <DetailPageSkeleton />;
+  }
+
+  // 5. If the receivable exists, render the main layout and pass the data
+  // to a child component that will handle fetching dependent data.
+  return (
+    <div className="flex w-full flex-col max-w-4xl mx-auto">
+      <header className="mb-8">
+        <Button variant="ghost" asChild>
+          <Link href="/dashboard/receivables">
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Receivables
+          </Link>
+        </Button>
+      </header>
+      <ReceivableDetail receivable={receivable} />
+    </div>
+  );
+}
