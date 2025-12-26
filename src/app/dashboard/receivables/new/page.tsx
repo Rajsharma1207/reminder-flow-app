@@ -45,10 +45,8 @@ export default function NewReceivablePage() {
     const { user, loading: userLoading } = useUser();
     const { toast } = useToast();
     
-    const automationsQuery = useMemo(() => user ? collection(firestore, `automations`) : null, [user, firestore]);
     const receivablesQuery = useMemo(() => user ? collection(firestore, `receivables`) : null, [user, firestore]);
     
-    const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `automations`, user?.uid, automationsQuery);
     const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
 
     const [transactionType, setTransactionType] = useState<Receivable['type']>('RECEIVABLE');
@@ -56,7 +54,6 @@ export default function NewReceivablePage() {
     const [totalAmount, setTotalAmount] = useState<number | ''>('');
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date());
     const [incomeType, setIncomeType] = useState<string>('');
-    const [automationId, setAutomationId] = useState<string>('');
     const [notes, setNotes] = useState('');
     const [isPartial, setIsPartial] = useState(false);
     const [amountPaid, setAmountPaid] = useState<number | ''>('');
@@ -114,7 +111,7 @@ export default function NewReceivablePage() {
             toast({ title: 'You must be logged in.', variant: 'destructive' });
             return;
         }
-        if (!vendorId || !totalAmount || !dueDate || !incomeType || (transactionType === 'RECEIVABLE' && !automationId)) {
+        if (!vendorId || !totalAmount || !dueDate || !incomeType) {
             toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
             return;
         }
@@ -126,7 +123,7 @@ export default function NewReceivablePage() {
         const newTransaction: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
-            automationId: transactionType === 'RECEIVABLE' ? automationId : '',
+            automationId: '', // Automation is now handled separately
             amount: finalAmount,
             receivedAmount: finalPaid,
             remainingAmount: finalRemaining,
@@ -162,7 +159,7 @@ export default function NewReceivablePage() {
         }
     };
     
-    const isLoading = vendorsLoading || userLoading || automationsLoading || receivablesLoading;
+    const isLoading = vendorsLoading || userLoading || receivablesLoading;
     
     const isPayable = transactionType === 'PAYABLE';
     const currentCategoryList = isPayable ? expenseTypes : incomeTypes;
@@ -308,21 +305,6 @@ export default function NewReceivablePage() {
                                     </SelectContent>
                                 </Select>
                             </div>
-                            {!isPayable && (
-                                <div className="space-y-2">
-                                    <Label htmlFor="automation">Reminder Template</Label>
-                                    <Select onValueChange={setAutomationId} value={automationId} disabled={isLoading}>
-                                        <SelectTrigger id="automation">
-                                            <SelectValue placeholder="Select a reminder automation" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {automations.map(auto => (
-                                                <SelectItem key={auto.id} value={auto.id}>{auto.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
                             <div className="space-y-2">
                                 <Label htmlFor="notes">Notes (Optional)</Label>
                                 <Textarea id="notes" placeholder="Add any relevant details, like an invoice number..." value={notes} onChange={e => setNotes(e.target.value)} />
@@ -339,4 +321,3 @@ export default function NewReceivablePage() {
         </div>
     );
 }
-
