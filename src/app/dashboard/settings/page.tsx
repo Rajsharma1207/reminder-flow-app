@@ -176,6 +176,7 @@ export default function SettingsPage() {
   }, [vendors]);
 
   const enrichedLogs = useMemo(() => {
+    if (!activityLogs) return [];
     return activityLogs.map(log => ({
       ...log,
       vendor: vendorsMap[log.vendorId] || { id: log.vendorId, name: 'Unknown Vendor', avatarUrl: '' }
@@ -345,7 +346,7 @@ export default function SettingsPage() {
             Manage your account and application settings.
           </p>
         </div>
-        <div className="sm:hidden">
+        <div>
           <ThemeToggle />
         </div>
       </header>
@@ -357,14 +358,6 @@ export default function SettingsPage() {
                 <CardDescription>Customize your user experience.</CardDescription>
             </CardHeader>
             <CardContent className='space-y-6'>
-                <div className="hidden sm:flex items-center justify-between">
-                    <div>
-                        <Label htmlFor="dark-mode">Dark Mode</Label>
-                        <p className="text-sm text-muted-foreground">Toggle between light and dark themes.</p>
-                    </div>
-                    <ThemeToggle />
-                </div>
-                 <Separator className="my-6 hidden sm:block" />
                 <div className="space-y-2">
                     <Label htmlFor="language">Language</Label>
                     <Select 
@@ -616,5 +609,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-
-    
