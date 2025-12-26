@@ -191,79 +191,79 @@ export default function ReceivablesPage() {
                         ) : vendorLedger.length > 0 ? (
                             vendorLedger.map(({ vendor, transactions, netPosition, totalInflow, totalOutflow }) => (
                                 <Collapsible key={vendor.id} asChild>
-                                    <React.Fragment>
-                                        <CollapsibleTrigger asChild>
-                                            <TableRow className="cursor-pointer hover:bg-muted/50">
-                                                <TableCell>
-                                                    {transactions.length > 0 && <ChevronRight className="h-4 w-4 transition-transform [&[data-state=open]]:rotate-90" />}
-                                                </TableCell>
-                                                <TableCell className="font-medium">{vendor.name}</TableCell>
-                                                <TableCell className="font-mono text-green-600 dark:text-green-400">${totalInflow.toLocaleString()}</TableCell>
-                                                <TableCell className="font-mono text-red-600 dark:text-red-400">${totalOutflow.toLocaleString()}</TableCell>
-                                                <TableCell className={cn(
-                                                    "text-right font-mono font-semibold",
-                                                    netPosition > 0 && "text-green-600 dark:text-green-400",
-                                                    netPosition < 0 && "text-red-600 dark:text-red-400"
-                                                )}>
-                                                    {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
-                                                </TableCell>
-                                            </TableRow>
-                                        </CollapsibleTrigger>
-                                        <CollapsibleContent asChild>
-                                            <TableRow>
-                                                <TableCell colSpan={5} className="p-0">
-                                                    <div className="p-4 bg-muted/50">
-                                                        <h4 className="font-semibold mb-2 px-4">Transaction History for {vendor.name}</h4>
-                                                        <Table>
-                                                            <TableHeader>
-                                                                <TableRow>
-                                                                    <TableHead className="w-[50px]">Type</TableHead>
-                                                                    <TableHead>Due Date</TableHead>
-                                                                    <TableHead>Status</TableHead>
-                                                                    <TableHead className="w-[200px]">Progress</TableHead>
-                                                                    <TableHead className="text-right">Amount</TableHead>
-                                                                    <TableHead><span className="sr-only">Actions</span></TableHead>
-                                                                </TableRow>
-                                                            </TableHeader>
-                                                            <TableBody>
-                                                                {transactions.map(item => {
-                                                                    const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : (item.status === 'Paid' ? 100 : 0);
-                                                                    const isPayable = item.type === 'PAYABLE';
-                                                                    const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
-                                                                    const displayStatus = isOverdue ? 'Overdue' : item.status;
-                                                                    return (
-                                                                        <TableRow key={item.id} className="hover:bg-background" onClick={(e) => handleRowClick(e, item)}>
-                                                                            <TableCell>
-                                                                                {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
-                                                                            </TableCell>
-                                                                            <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
-                                                                            <TableCell>
-                                                                                <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
-                                                                                    {displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
-                                                                                    {displayStatus}
-                                                                                </Badge>
-                                                                            </TableCell>
-                                                                            <TableCell>
-                                                                                <div className="flex items-center gap-2">
-                                                                                    <Progress value={progress} className="h-2" />
-                                                                                    <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
-                                                                                </div>
-                                                                            </TableCell>
-                                                                            <TableCell className={cn("text-right font-mono", typeStyles[item.type])}>
-                                                                                {isPayable ? '-' : ''}${item.amount.toLocaleString()}
-                                                                            </TableCell>
-                                                                            <TableCell className="text-right">
-                                                                                <Button variant="ghost" size="icon" onClick={(e) => handleRowClick(e, item)}><Eye className="h-4 w-4" /></Button>
-                                                                            </TableCell>
-                                                                        </TableRow>
-                                                                    )
-                                                                })}
-                                                            </TableBody>
-                                                        </Table>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        </CollapsibleContent>
+                                  <React.Fragment>
+                                    <CollapsibleTrigger asChild>
+                                        <TableRow className="cursor-pointer hover:bg-muted/50">
+                                            <TableCell>
+                                                {transactions.length > 0 && <ChevronRight className="h-4 w-4 transition-transform [&[data-state=open]]:rotate-90" />}
+                                            </TableCell>
+                                            <TableCell className="font-medium">{vendor.name}</TableCell>
+                                            <TableCell className="font-mono text-green-600 dark:text-green-400">${totalInflow.toLocaleString()}</TableCell>
+                                            <TableCell className="font-mono text-red-600 dark:text-red-400">${totalOutflow.toLocaleString()}</TableCell>
+                                            <TableCell className={cn(
+                                                "text-right font-mono font-semibold",
+                                                netPosition > 0 && "text-green-600 dark:text-green-400",
+                                                netPosition < 0 && "text-red-600 dark:text-red-400"
+                                            )}>
+                                                {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
+                                            </TableCell>
+                                        </TableRow>
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent asChild>
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="p-0">
+                                                <div className="p-4 bg-muted/50">
+                                                    <h4 className="font-semibold mb-2 px-4">Transaction History for {vendor.name}</h4>
+                                                    <Table>
+                                                        <TableHeader>
+                                                            <TableRow>
+                                                                <TableHead className="w-[50px]">Type</TableHead>
+                                                                <TableHead>Due Date</TableHead>
+                                                                <TableHead>Status</TableHead>
+                                                                <TableHead className="w-[200px]">Progress</TableHead>
+                                                                <TableHead className="text-right">Amount</TableHead>
+                                                                <TableHead><span className="sr-only">Actions</span></TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {transactions.map(item => {
+                                                                const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : (item.status === 'Paid' ? 100 : 0);
+                                                                const isPayable = item.type === 'PAYABLE';
+                                                                const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
+                                                                const displayStatus = isOverdue ? 'Overdue' : item.status;
+                                                                return (
+                                                                    <TableRow key={item.id} className="hover:bg-background" onClick={(e) => handleRowClick(e, item)}>
+                                                                        <TableCell>
+                                                                            {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
+                                                                        </TableCell>
+                                                                        <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
+                                                                        <TableCell>
+                                                                            <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
+                                                                                {displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
+                                                                                {displayStatus}
+                                                                            </Badge>
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <div className="flex items-center gap-2">
+                                                                                <Progress value={progress} className="h-2" />
+                                                                                <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className={cn("text-right font-mono", typeStyles[item.type])}>
+                                                                            {isPayable ? '-' : ''}${item.amount.toLocaleString()}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right">
+                                                                            <Button variant="ghost" size="icon" onClick={(e) => handleRowClick(e, item)}><Eye className="h-4 w-4" /></Button>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                )
+                                                            })}
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    </CollapsibleContent>
                                     </React.Fragment>
                                 </Collapsible>
                             ))
@@ -286,3 +286,5 @@ export default function ReceivablesPage() {
     </div>
   );
 }
+
+    
