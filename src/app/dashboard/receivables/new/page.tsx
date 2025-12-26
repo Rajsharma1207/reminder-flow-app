@@ -279,7 +279,10 @@ export default function NewReceivablePage() {
 
                                         <Alert className="bg-background">
                                             <Bot className="h-4 w-4" />
-                                            <AlertTitle className="font-semibold text-primary">Automate The Follow-Up</AlertTitle>
+                                            <AlertTitle className="font-semibold text-primary flex items-center gap-2">
+                                                Automate The Follow-Up
+                                                <Badge variant="outline" className="border-primary/50 text-primary">AI Suggestion</Badge>
+                                            </AlertTitle>
                                             <AlertDescription>
                                                 There's a remaining balance. Would you like to create a reminder for it?
                                                 <div className="flex gap-2 mt-3">
@@ -337,4 +340,3 @@ export default function NewReceivablePage() {
     );
 }
 
-    
