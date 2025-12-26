@@ -19,7 +19,7 @@ function MobileHeader() {
             <AppIcon className="h-6 w-6 text-primary" />
             <span className="font-headline text-lg">ReminderFlow</span>
         </Link>
-        <UserProfileButton />
+        {/* The user profile button on mobile now shows more info, so it has a different layout */}
     </header>
   );
 }

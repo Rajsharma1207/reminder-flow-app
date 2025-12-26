@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Settings, Moon, Sun } from 'lucide-react';
+import { LogOut, Settings, Moon, Sun, MoreVertical } from 'lucide-react';
 import Link from 'next/link';
 import { useUser } from '@/firebase';
 import { signOutUser } from '@/firebase/auth/auth';
@@ -31,10 +31,7 @@ export function UserProfileButton() {
     return (
         <div className="flex items-center gap-3">
             <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="flex-1">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-3 w-32 mt-1" />
-            </div>
+            <Skeleton className="h-8 w-8" />
         </div>
     );
   }
@@ -50,58 +47,63 @@ export function UserProfileButton() {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="w-full justify-start text-left h-auto px-2 py-1.5"
-        >
-          <div className="flex items-center gap-3">
-            <Avatar>
-              <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
-              <AvatarFallback>{getInitials(user?.displayName, user?.email)}</AvatarFallback>
-            </Avatar>
-            <div className="flex-1 truncate">
-              <p className="text-sm font-medium truncate">{user?.displayName || 'User'}</p>
-              <p className="text-xs text-muted-foreground truncate">
-                {user?.email || 'No email provided'}
+    <div className="flex w-full items-center justify-between">
+      <div className="flex items-center gap-3">
+        <Avatar>
+          <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+          <AvatarFallback>{getInitials(user?.displayName, user?.email)}</AvatarFallback>
+        </Avatar>
+        <div className="flex-1 truncate sm:hidden">
+          <p className="text-sm font-medium truncate">{user?.displayName || 'User'}</p>
+          <p className="text-xs text-muted-foreground truncate">
+            {user?.email || 'No email provided'}
+          </p>
+        </div>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+          >
+            <MoreVertical className="h-4 w-4" />
+            <span className="sr-only">Toggle user menu</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-56" align="end" forceMount>
+          <DropdownMenuLabel className="font-normal">
+            <div className="flex flex-col space-y-1">
+              <p className="text-sm font-medium leading-none truncate">{user?.displayName || 'User'}</p>
+              <p className="text-xs leading-none text-muted-foreground truncate">
+                {user?.email}
               </p>
             </div>
-          </div>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56" align="end" forceMount>
-        <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none truncate">{user?.displayName || 'User'}</p>
-            <p className="text-xs leading-none text-muted-foreground truncate">
-              {user?.email}
-            </p>
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href="/dashboard/settings">
-            <Settings className="mr-2 h-4 w-4" />
-            <span>Settings</span>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        >
-          {theme === 'dark' ? (
-            <Sun className="mr-2 h-4 w-4" />
-          ) : (
-            <Moon className="mr-2 h-4 w-4" />
-          )}
-          <span>Toggle Theme</span>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleSignOut}>
-          <LogOut className="mr-2 h-4 w-4" />
-          <span>Log out</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/settings">
+              <Settings className="mr-2 h-4 w-4" />
+              <span>Settings</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? (
+              <Sun className="mr-2 h-4 w-4" />
+            ) : (
+              <Moon className="mr-2 h-4 w-4" />
+            )}
+            <span>Toggle Theme</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleSignOut}>
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>Log out</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
