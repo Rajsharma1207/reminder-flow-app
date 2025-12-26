@@ -76,6 +76,8 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
             newStatus = 'Received';
         } else if (isPast(parseISO(receivable.dueDate))) {
             newStatus = 'Overdue';
+        } else {
+            newStatus = receivable.status; // Keep pending if not overdue
         }
 
         const batch = writeBatch(firestore);
@@ -224,18 +226,19 @@ export default function ReceivableDetailPage() {
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
 
-  const { data: receivable, loading: receivableLoading, error: receivableError } = useDoc<Receivable>(firestore, `receivables`, receivableId);
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, `receivables`, receivableId);
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
 
-  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
+  const isLoading = receivableLoading || (receivable && (vendorLoading || paymentsLoading));
   
   useEffect(() => {
-    // If loading is finished and receivable is still null (or error occurred), then it's a 404.
-    if (!isLoading && !receivable) {
+    // If loading for the main receivable document is finished and it's not found,
+    // then it's a 404.
+    if (!receivableLoading && !receivable) {
         notFound();
     }
-  }, [isLoading, receivable]);
+  }, [receivableLoading, receivable]);
 
 
   const sortedPayments = useMemo(() => {
@@ -379,3 +382,5 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
+
+    
