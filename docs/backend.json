@@ -54,14 +54,30 @@
         "ownerUid": { "type": "string", "description": "The UID of the user who owns this receivable." },
         "vendorId": { "type": "string", "description": "The ID of the vendor/payer associated with this receivable." },
         "automationId": { "type": "string", "description": "The ID of the automation template to use for this receivable." },
-        "amount": { "type": "number", "description": "The expected monetary amount." },
+        "totalAmount": { "type": "number", "description": "The fixed, total monetary amount of the receivable, set at creation." },
+        "receivedAmount": { "type": "number", "description": "The auto-calculated sum of all payments made against this receivable." },
+        "remainingAmount": { "type": "number", "description": "The auto-calculated remaining balance (totalAmount - receivedAmount)." },
         "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
         "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
-        "status": { "type": "string", "enum": ["Pending", "Received", "Overdue"], "default": "Pending" },
+        "status": { "type": "string", "enum": ["Pending", "Partially Received", "Received", "Overdue"], "description": "The auto-calculated status of the receivable." },
         "notes": { "type": "string", "description": "Optional user notes for the receivable."},
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerUid", "vendorId", "automationId", "amount", "dueDate", "incomeType", "status"]
+      "required": ["ownerUid", "vendorId", "automationId", "totalAmount", "dueDate", "incomeType", "status"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Records a single payment made against a receivable.",
+      "type": "object",
+      "properties": {
+        "receivableId": { "type": "string", "description": "The ID of the parent receivable." },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this payment." },
+        "amount": { "type": "number", "description": "The amount paid in this transaction." },
+        "paymentDate": { "type": "string", "format": "date-time", "description": "When the payment was made." },
+        "notes": { "type": "string", "description": "Optional notes for this specific payment." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receivableId", "ownerUid", "amount", "paymentDate"]
     },
     "Automation": {
       "title": "Automation",
@@ -125,6 +141,10 @@
     "/receivables/{receivableId}": {
         "schema": { "$ref": "#/entities/Receivable" },
         "description": "Root collection for all receivables. Enables efficient querying by Cloud Functions for scheduled jobs. The 'ownerUid' property links the receivable to its owner."
+    },
+    "/receivables/{receivableId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Sub-collection storing all payments for a specific receivable. This creates a ledger."
     },
     "/automations/{automationId}": {
         "schema": { "$ref": "#/entities/Automation" },

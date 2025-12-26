@@ -2,7 +2,8 @@
 'use client';
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, CheckCircle, Clock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, CheckCircle, Clock, FileText, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,7 +31,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import { query, collection, where, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { query, collection, where, doc, deleteDoc } from 'firebase/firestore';
 import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -39,6 +40,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
@@ -48,10 +50,10 @@ export default function ReceivablesPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { toast } = useToast();
+  const router = useRouter();
 
   const receivablesQuery = useMemo(() => {
     if (!user) return null;
-    // Query only by ownerUid to avoid needing a composite index
     return query(
       collection(firestore, `receivables`),
       where('ownerUid', '==', user.uid)
@@ -68,31 +70,17 @@ export default function ReceivablesPage() {
     }, {} as {[key: string]: Vendor})
   }, [vendors]);
 
-  // Sort on the client-side
   const sortedReceivables = useMemo(() => {
-    return [...receivables].sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
+    const receivablesWithStatus = receivables.map(r => {
+        const isOverdue = isPast(parseISO(r.dueDate)) && r.status !== 'Received';
+        return {
+            ...r,
+            displayStatus: isOverdue ? 'Overdue' : r.status
+        }
+    })
+    return receivablesWithStatus.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
   }, [receivables]);
 
-
-  const handleUpdateStatus = (id: string, status: 'Pending' | 'Received') => {
-    if (!user) return;
-    const receivableRef = doc(firestore, 'receivables', id);
-    const dataToUpdate = { status };
-
-    updateDoc(receivableRef, dataToUpdate)
-      .then(() => {
-        toast({ title: 'Status Updated', description: `Receivable marked as ${status}.`})
-      })
-      .catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: receivableRef.path,
-          operation: 'update',
-          requestResourceData: dataToUpdate,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-        toast({ title: 'Error', description: 'Failed to update status.', variant: 'destructive'});
-    });
-  };
 
   const handleDelete = (id: string) => {
     if (!user) return;
@@ -110,6 +98,11 @@ export default function ReceivablesPage() {
       toast({ title: 'Error', description: 'Failed to delete receivable.', variant: 'destructive'});
     });
   };
+
+  const handleRowClick = (receivable: Receivable) => {
+    sessionStorage.setItem('currentReceivable', JSON.stringify(receivable));
+    router.push(`/dashboard/receivables/${receivable.id}`);
+  }
 
   const isLoading = receivablesLoading || vendorsLoading;
 
@@ -143,64 +136,58 @@ export default function ReceivablesPage() {
                     <TableHeader>
                         <TableRow>
                         <TableHead>Payer</TableHead>
-                        <TableHead>Amount</TableHead>
+                        <TableHead>Total Amount</TableHead>
+                        <TableHead>Remaining</TableHead>
                         <TableHead>Due Date</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead>Income Type</TableHead>
                         <TableHead>
                             <span className="sr-only">Actions</span>
                         </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedReceivables.map(item => {
-                            const vendor = vendorsMap[item.vendorId];
-                            const isOverdue = isPast(new Date(item.dueDate)) && item.status === 'Pending';
-                            const status = isOverdue ? 'Overdue' : item.status;
-                            return (
-                            <TableRow key={item.id}>
-                                <TableCell className="font-medium">{vendor?.name || 'Unknown'}</TableCell>
-                                <TableCell>${item.amount.toLocaleString()}</TableCell>
-                                <TableCell>{format(new Date(item.dueDate), 'PPP')}</TableCell>
+                        {sortedReceivables.map(item => (
+                            <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
+                                <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
+                                <TableCell>${item.totalAmount.toLocaleString()}</TableCell>
+                                <TableCell className="font-medium text-muted-foreground">${item.remainingAmount.toLocaleString()}</TableCell>
+                                <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                 <TableCell>
-                                    <Badge variant="outline" className={cn("font-semibold", statusStyles[status])}>
-                                        {status === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
-                                        {status}
+                                    <Badge variant="outline" className={cn("font-semibold", statusStyles[item.displayStatus])}>
+                                        {item.displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
+                                        {item.displayStatus}
                                     </Badge>
                                 </TableCell>
-                                <TableCell>{item.incomeType}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                        <Button aria-haspopup="true" size="icon" variant="ghost">
-                                            <MoreVertical className="h-4 w-4" />
-                                            <span className="sr-only">Toggle menu</span>
-                                        </Button>
+                                            <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()}>
+                                                <MoreVertical className="h-4 w-4" />
+                                                <span className="sr-only">Toggle menu</span>
+                                            </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => handleUpdateStatus(item.id, 'Received')}>
-                                            <CheckCircle className="mr-2 h-4 w-4" /> Mark as Received
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleUpdateStatus(item.id, 'Pending')}>
-                                            <Clock className="mr-2 h-4 w-4" /> Mark as Pending
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem disabled>
-                                            <Edit className="mr-2 h-4 w-4" /> Edit
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => handleDelete(item.id)}>
-                                            <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                        </DropdownMenuItem>
+                                            <DropdownMenuItem onClick={(e) => {e.stopPropagation(); handleRowClick(item)}}>
+                                                <Eye className="mr-2 h-4 w-4" /> View Details
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem disabled>
+                                                <Edit className="mr-2 h-4 w-4" /> Edit
+                                            </DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); handleDelete(item.id)}}>
+                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                            </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>
                             </TableRow>
-                        )})}
+                        ))}
                     </TableBody>
                 </Table>
             ) : (
              !isLoading && (
               <div className="text-center py-12 text-muted-foreground">
+                <FileText className="mx-auto h-12 w-12 mb-4" />
                 <h3 className="text-lg font-semibold text-foreground">No Receivables Found</h3>
                 <p>Get started by adding your first receivable.</p>
                 <Button asChild className="mt-4">
@@ -215,5 +202,3 @@ export default function ReceivablesPage() {
     </div>
   );
 }
-
-    

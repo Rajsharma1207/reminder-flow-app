@@ -34,29 +34,33 @@ service cloud.firestore {
 
     // Rules for the root /receivables collection
     match /receivables/{receivableId} {
-      // Allow reading a single document if the user is the owner.
       allow get, update, delete: if isResourceOwner();
-      // Allow listing documents only if the query is filtered by the user's UID.
-      allow list: if request.auth != null && request.auth.uid == request.query.where.ownerUid;
-      // Allow creating a document if the user is the owner.
+      allow list: if request.auth != null && request.query.where.ownerUid == request.auth.uid;
       allow create: if isCreatingOwner();
+
+      // Payments sub-collection rules
+      match /payments/{paymentId} {
+        // Anyone who owns the parent receivable can manage its payments.
+        allow read, list, create, update, delete: if exists(/databases/$(database)/documents/receivables/$(receivableId)) &&
+                                                get(/databases/$(database)/documents/receivables/$(receivableId)).data.ownerUid == request.auth.uid;
+      }
     }
 
     // Rules for the root /automations collection
     match /automations/{automationId} {
       allow read, update, delete: if isResourceOwner();
       allow create: if isCreatingOwner();
+      allow list: if request.auth != null && request.query.where.ownerUid == request.auth.uid;
     }
 
     // Rules for the root /messageLogs collection
     match /messageLogs/{logId} {
       // Users can only read their own logs.
-      allow read: if isResourceOwner();
+      allow get: if isResourceOwner();
+      allow list: if request.auth != null && request.query.where.ownerUid == request.auth.uid;
       // Only backend processes (like Cloud Functions) should create logs,
       // so client-side creation is disallowed.
       allow write: if false; 
     }
   }
 }
-
-    

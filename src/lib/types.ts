@@ -37,15 +37,27 @@ export type Vendor = {
   ownerUid?: string;
 };
 
+export type Payment = {
+    id: string;
+    receivableId: string;
+    ownerUid: string;
+    amount: number;
+    paymentDate: string; // ISO string
+    notes?: string;
+    createdAt: any; // serverTimestamp
+};
+
 export type Receivable = {
     id: string;
     ownerUid: string;
     vendorId: string;
     automationId: string;
-    amount: number;
+    totalAmount: number;
+    receivedAmount: number;
+    remainingAmount: number;
     dueDate: string; // ISO string
     incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other';
-    status: 'Pending' | 'Received' | 'Overdue';
+    status: 'Pending' | 'Partially Received' | 'Received' | 'Overdue';
     notes?: string;
     createdAt: any; // serverTimestamp
 };

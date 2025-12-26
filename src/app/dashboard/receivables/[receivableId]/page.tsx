@@ -1,0 +1,328 @@
+
+'use client';
+import { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter, notFound, useParams } from 'next/navigation';
+import { ChevronLeft, DollarSign, Receipt, TrendingUp, TrendingDown, Calendar as CalendarIcon, Wallet, FileText, CheckCircle, Clock } from 'lucide-react';
+import type { Receivable, Payment, Vendor } from '@/lib/types';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
+import { collection, query, where, addDoc, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
+import { parseISO, format, isPast } from 'date-fns';
+import { Progress } from '@/components/ui/progress';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { useToast } from '@/hooks/use-toast';
+
+
+const statusStyles: { [key: string]: string } = {
+    Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+};
+
+
+function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable, onPaymentAdded: () => void }) {
+    const { firestore } = useFirebase();
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [amount, setAmount] = useState<number | ''>('');
+    const [paymentDate, setPaymentDate] = useState<Date | undefined>(new Date());
+    const [notes, setNotes] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+
+    const maxAmount = receivable.remainingAmount;
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!user || !firestore || !paymentDate || !amount || amount <= 0) {
+            toast({ title: 'Invalid input', description: 'Please enter a valid positive amount and date.', variant: 'destructive'});
+            return;
+        }
+        if (amount > maxAmount) {
+            toast({ title: 'Invalid Amount', description: `Payment cannot exceed the remaining amount of $${maxAmount.toLocaleString()}.`, variant: 'destructive'});
+            return;
+        }
+        
+        setIsLoading(true);
+
+        // This would typically be a Cloud Function transaction for atomicity
+        const newReceivedAmount = receivable.receivedAmount + amount;
+        const newRemainingAmount = receivable.totalAmount - newReceivedAmount;
+
+        let newStatus: Receivable['status'] = 'Partially Received';
+        if (newRemainingAmount <= 0) {
+            newStatus = 'Received';
+        } else if (isPast(parseISO(receivable.dueDate))) {
+            newStatus = 'Overdue';
+        }
+
+        const batch = writeBatch(firestore);
+
+        // 1. Add new payment document
+        const paymentRef = doc(collection(firestore, 'receivables', receivable.id, 'payments'));
+        batch.set(paymentRef, {
+            receivableId: receivable.id,
+            ownerUid: user.uid,
+            amount: amount,
+            paymentDate: paymentDate.toISOString(),
+            notes,
+            createdAt: serverTimestamp()
+        });
+
+        // 2. Update the parent receivable
+        const receivableRef = doc(firestore, 'receivables', receivable.id);
+        batch.update(receivableRef, {
+            receivedAmount: newReceivedAmount,
+            remainingAmount: newRemainingAmount,
+            status: newStatus
+        });
+
+        try {
+            await batch.commit();
+            toast({ title: 'Payment Added', description: 'The receivable has been updated.'});
+            onPaymentAdded();
+        } catch (error) {
+            console.error('Failed to add payment:', error);
+            toast({ title: 'Error', description: 'Could not add payment. Please try again.', variant: 'destructive'});
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+            <div className="space-y-2">
+                <Label htmlFor="amount">Payment Amount</Label>
+                <Input
+                    id="amount"
+                    type="number"
+                    placeholder={`Max $${maxAmount.toLocaleString()}`}
+                    value={amount}
+                    onChange={e => setAmount(parseFloat(e.target.value) || '')}
+                    max={maxAmount}
+                    required
+                />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="paymentDate">Payment Date</Label>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                    <Button
+                        variant={"outline"}
+                        id="paymentDate"
+                        className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !paymentDate && "text-muted-foreground"
+                        )}
+                    >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {paymentDate ? format(paymentDate, "PPP") : <span>Pick a date</span>}
+                    </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                        <Calendar
+                            mode="single"
+                            selected={paymentDate}
+                            onSelect={setPaymentDate}
+                            initialFocus
+                        />
+                    </PopoverContent>
+                </Popover>
+            </div>
+            <div className="space-y-2">
+                 <Label htmlFor="notes">Notes (Optional)</Label>
+                 <Input id="notes" placeholder="e.g., Bank transfer ID" value={notes} onChange={e => setNotes(e.target.value)} />
+            </div>
+            <Button type="submit" disabled={isLoading}>{isLoading ? "Saving..." : "Save Payment"}</Button>
+        </form>
+    )
+}
+
+export default function ReceivableDetailPage() {
+  const params = useParams();
+  const receivableId = params.receivableId as string;
+  const router = useRouter();
+  const { firestore } = useFirebase();
+  const { user } = useUser();
+  const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
+
+  const { data: receivable, loading: receivableLoading, error: receivableError } = useDoc<Receivable>(firestore, `receivables`, receivableId);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, user?.uid);
+
+  useEffect(() => {
+    // If the hook returns an error (e.g. permission denied) or the doc is not found after loading
+    if ((!receivableLoading && !receivable) || receivableError) {
+        notFound();
+    }
+  }, [receivable, receivableLoading, receivableError]);
+
+
+  const sortedPayments = useMemo(() => {
+    return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
+  }, [payments]);
+
+  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
+
+  if (isLoading || !receivable) {
+    return (
+        <div className="flex w-full flex-col items-center justify-center pt-20">
+            <p>Loading receivable details...</p>
+        </div>
+    );
+  }
+
+  const progressValue = receivable.totalAmount > 0 ? (receivable.receivedAmount / receivable.totalAmount) * 100 : 0;
+  const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' ? 'Overdue' : receivable.status;
+
+
+  return (
+    <div className="flex w-full flex-col max-w-4xl mx-auto">
+      <header className="mb-8">
+        <Button variant="ghost" asChild>
+          <Link href="/dashboard/receivables">
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Receivables
+          </Link>
+        </Button>
+      </header>
+      <main className="flex flex-col gap-8">
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-start">
+                <div>
+                    <Badge variant="outline" className={cn("font-semibold mb-2", statusStyles[displayStatus])}>
+                        {displayStatus}
+                    </Badge>
+                    <CardTitle className="text-3xl font-headline tracking-tight">
+                        ${receivable.totalAmount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor?.name || '...'}</span>
+                    </CardTitle>
+                    <CardDescription className='mt-2'>
+                        Due on {format(parseISO(receivable.dueDate), 'PPP')} &bull; {receivable.incomeType}
+                    </CardDescription>
+                </div>
+                 <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
+                    <DialogTrigger asChild>
+                        <Button disabled={receivable.status === 'Received'}>
+                            <DollarSign className="mr-2 h-4 w-4" /> Add Payment
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Add Payment</DialogTitle>
+                        </DialogHeader>
+                        <AddPaymentForm receivable={receivable} onPaymentAdded={() => setIsAddPaymentOpen(false)} />
+                    </DialogContent>
+                </Dialog>
+            </div>
+          </CardHeader>
+          <CardContent className='pt-4'>
+            <div className='space-y-2'>
+                <Progress value={progressValue} className="h-2" />
+                <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Received: ${receivable.receivedAmount.toLocaleString()}</span>
+                    <span>Remaining: ${receivable.remainingAmount.toLocaleString()}</span>
+                </div>
+            </div>
+            {receivable.notes && (
+                <div className="mt-4 text-sm text-muted-foreground border-l-2 pl-4 italic">
+                    {receivable.notes}
+                </div>
+            )}
+          </CardContent>
+        </Card>
+        
+        <div className="grid md:grid-cols-3 gap-8">
+             <Card>
+                <CardHeader className='flex-row justify-between items-center pb-2'>
+                    <CardTitle className='text-sm font-medium'>Total Amount</CardTitle>
+                    <Wallet className='h-4 w-4 text-muted-foreground' />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-2xl font-bold">${receivable.totalAmount.toLocaleString()}</p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className='flex-row justify-between items-center pb-2'>
+                    <CardTitle className='text-sm font-medium'>Amount Received</CardTitle>
+                    <TrendingUp className='h-4 w-4 text-green-500' />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-2xl font-bold">${receivable.receivedAmount.toLocaleString()}</p>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader className='flex-row justify-between items-center pb-2'>
+                    <CardTitle className='text-sm font-medium'>Amount Remaining</CardTitle>
+                    <TrendingDown className='h-4 w-4 text-red-500' />
+                </CardHeader>
+                <CardContent>
+                    <p className="text-2xl font-bold">${receivable.remainingAmount.toLocaleString()}</p>
+                </CardContent>
+            </Card>
+        </div>
+
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Payment History</CardTitle>
+            <CardDescription>
+              A complete log of every payment made for this receivable.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Payment Date</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Notes</TableHead>
+                  <TableHead className="text-right">Recorded At</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedPayments.length > 0 ? sortedPayments.map(payment => (
+                  <TableRow key={payment.id}>
+                    <TableCell className='font-medium'>{format(parseISO(payment.paymentDate), 'PPP')}</TableCell>
+                    <TableCell className="font-mono text-green-600 dark:text-green-400">+${payment.amount.toLocaleString()}</TableCell>
+                    <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">
+                      {payment.createdAt ? format(payment.createdAt.toDate(), 'PPpp') : '...'}
+                    </TableCell>
+                  </TableRow>
+                )) : (
+                    <TableRow>
+                        <TableCell colSpan={4} className="h-24 text-center">
+                            No payments have been recorded for this receivable yet.
+                        </TableCell>
+                    </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}

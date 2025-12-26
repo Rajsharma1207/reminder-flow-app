@@ -42,7 +42,7 @@ export default function NewReceivablePage() {
 
     const [vendorId, setVendorId] = useState<string>('');
     const [amount, setAmount] = useState<number | ''>('');
-    const [dueDate, setDueDate] = useState<Date | undefined>();
+    const [dueDate, setDueDate] = useState<Date | undefined>(new Date());
     const [incomeType, setIncomeType] = useState<string>('');
     const [automationId, setAutomationId] = useState<string>('');
     const [notes, setNotes] = useState('');
@@ -58,11 +58,15 @@ export default function NewReceivablePage() {
             return;
         }
 
+        const totalAmount = Number(amount);
+
         const newReceivable = {
             ownerUid: user.uid,
             vendorId,
             automationId,
-            amount: Number(amount),
+            totalAmount: totalAmount,
+            receivedAmount: 0,
+            remainingAmount: totalAmount,
             dueDate: dueDate.toISOString(),
             incomeType,
             notes,
@@ -128,7 +132,7 @@ export default function NewReceivablePage() {
                             </div>
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2">
-                                    <Label htmlFor="amount">Amount</Label>
+                                    <Label htmlFor="amount">Total Amount</Label>
                                     <Input id="amount" type="number" placeholder="e.g., 1000" value={amount} onChange={e => setAmount(parseFloat(e.target.value) || '')} />
                                 </div>
                                 <div className="space-y-2">
