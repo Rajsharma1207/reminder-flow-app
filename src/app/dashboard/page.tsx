@@ -6,23 +6,22 @@ import {
   ArrowUpRight,
   Send,
   AlertTriangle,
-  Clock,
-  PlusCircle,
   Users,
-  Upload,
   Receipt,
-  AlertCircle,
   CheckCircle2,
   XCircle,
   Clock3,
   Mail,
   MessageCircle,
-  Bell
+  Bot,
+  TrendingUp,
+  HeartPulse,
+  Trophy,
 } from 'lucide-react';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import type { Automation, MessageLog, Vendor, Receivable } from '@/lib/types';
-import { isToday, format, isPast, add, isThisWeek, parseISO } from 'date-fns';
-import { useMemo } from 'react';
+import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
+import { isToday, format, isPast, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,14 +42,9 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { collection, query, where, orderBy } from 'firebase/firestore';
-
+import { collection, query, where } from 'firebase/firestore';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -74,20 +68,11 @@ const channelIcons: { [key: string]: React.ElementType } = {
     WhatsApp: MessageCircle,
 }
 
+type LeaderboardPeriod = 'day' | 'month' | 'year';
 
 function DashboardSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-4 md:gap-8">
-       <Card>
-        <CardHeader>
-            <Skeleton className="h-5 w-32" />
-        </CardHeader>
-        <CardContent className="flex gap-4">
-            <Skeleton className="h-10 w-36" />
-            <Skeleton className="h-10 w-48" />
-            <Skeleton className="h-10 w-40" />
-        </CardContent>
-       </Card>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
@@ -158,64 +143,110 @@ export default function DashboardPage() {
   const { user } = useUser();
   const router = useRouter();
 
-  const receivablesQuery = useMemo(() => {
-    if (!user) return null;
-    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
-  }, [user, firestore]);
+  const [leaderboardPeriod, setLeaderboardPeriod] = useState<LeaderboardPeriod>('month');
+  const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
+  const [isForecastLoading, setIsForecastLoading] = useState(true);
+
+  // Memoized queries
+  const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
+  const paymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
+  const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
+  const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
+
+  // Data fetching hooks
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
-  
-  const messageLogsQuery = useMemo(() => {
-    if (!user) return null;
-    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
-  }, [user, firestore]);
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, `messageLogs`, user?.uid, messageLogsQuery);
-  
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid, vendorsQuery);
 
-  const isLoading = receivablesLoading || logsLoading || vendorsLoading;
+  const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
 
-  const vendorsMap = useMemo(() => {
-    if (isLoading) return {};
-    return vendors.reduce((acc, vendor) => {
-      acc[vendor.id] = vendor;
-      return acc;
-    }, {} as Record<string, Vendor>);
-  }, [vendors, isLoading]);
+  const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
 
-  const upcomingReceivables = useMemo(() => {
-    if (isLoading) return [];
-    return receivables
-      .filter(r => r.status === 'Pending' && !isPast(new Date(r.dueDate)))
-      .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
-      .slice(0, 5)
-  }, [receivables, isLoading]);
+  useEffect(() => {
+    if (!isLoading && payments.length > 0) {
+      setIsForecastLoading(true);
+      const historicalData = payments.map(p => ({
+        date: p.paymentDate,
+        amount: p.amount,
+      }));
+      forecastRevenue({ historicalPayments: historicalData })
+        .then(setForecast)
+        .catch(console.error)
+        .finally(() => setIsForecastLoading(false));
+    } else if (!isLoading) {
+      setIsForecastLoading(false);
+    }
+  }, [isLoading, payments]);
 
   const stats = useMemo(() => {
-    if (isLoading) {
-      return { totalOverdue: 0, expectedThisWeek: 0, messagesSentToday: 0, failedMessages: 0 };
-    }
-    const totalOverdue = receivables.reduce((acc, r) => {
-        if (r.status === 'Overdue') {
-            return acc + (r.remainingAmount || 0);
-        }
-        return acc;
-    }, 0);
+    if (isLoading) return { dailyCashFlow: 0, accountHealth: 0 };
+    
+    const dailyCashFlow = payments
+      .filter(p => isToday(parseISO(p.paymentDate)))
+      .reduce((sum, p) => sum + p.amount, 0);
 
-    const expectedThisWeek = receivables.reduce((acc, r) => {
-        if (r.status === 'Pending' && isThisWeek(new Date(r.dueDate), { weekStartsOn: 1 })) {
-            return acc + (r.amount || 0);
-        }
-        return acc;
+    const paidReceivables = receivables.filter(r => r.status === 'Received');
+    if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100 };
+
+    const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
+        const dueDate = parseISO(receivable.dueDate);
+        const finalPayment = payments
+            .filter(p => p.receivableId === receivable.id)
+            .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
+
+        if (!finalPayment) return sum; // Should not happen if status is Received
+        
+        const paymentDate = parseISO(finalPayment.paymentDate);
+        const diffDays = (paymentDate.getTime() - dueDate.getTime()) / (1000 * 3600 * 24);
+        return sum + diffDays;
     }, 0);
     
-    const messagesSentToday = messageLogs.filter(
-        log => log.sentAt && isToday(parseISO(log.sentAt))
-    ).length;
+    const avgDaysToPay = totalDaysToPay / paidReceivables.length;
+    // Simple scoring: 100 for on-time/early, decreases for every day late. Capped at 0.
+    const accountHealth = Math.max(0, Math.min(100, 100 - avgDaysToPay * 2));
 
-    const failedMessages = messageLogs.filter(log => log.status === 'Failed').length;
+    return { dailyCashFlow, accountHealth };
+  }, [isLoading, payments, receivables]);
 
-    return { totalOverdue, expectedThisWeek, messagesSentToday, failedMessages };
-  }, [receivables, messageLogs, isLoading]);
+  const vendorLeaderboard = useMemo(() => {
+    if (isLoading) return [];
+
+    const now = new Date();
+    let startDate: Date;
+    let endDate: Date;
+
+    if (leaderboardPeriod === 'day') {
+        startDate = now;
+        endDate = now;
+    } else if (leaderboardPeriod === 'month') {
+        startDate = startOfMonth(now);
+        endDate = endOfMonth(now);
+    } else { // year
+        startDate = startOfYear(now);
+        endDate = endOfYear(now);
+    }
+
+    const salesByVendor = payments.reduce((acc, payment) => {
+      const paymentDate = parseISO(payment.paymentDate);
+      if (paymentDate >= startDate && paymentDate <= endDate) {
+        const receivable = receivables.find(r => r.id === payment.receivableId);
+        if (receivable) {
+          const vendorId = receivable.vendorId;
+          acc[vendorId] = (acc[vendorId] || 0) + payment.amount;
+        }
+      }
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(salesByVendor)
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 5)
+        .map(([vendorId, total]) => ({
+            vendor: vendorsMap[vendorId],
+            total,
+        }));
+  }, [isLoading, payments, receivables, vendorsMap, leaderboardPeriod]);
 
   const recentActivity = useMemo(() => {
     if (isLoading) return [];
@@ -231,55 +262,28 @@ export default function DashboardPage() {
           vendor: vendorsMap[log.vendorId]
       }))
   }, [messageLogs, vendorsMap, isLoading]);
-  
 
   const summaryCards = [
     {
-      label: 'Expected This Week',
-      value: `$${(stats.expectedThisWeek || 0).toLocaleString()}`,
-      icon: Receipt,
-      description: 'Pending payments due this week.',
+      label: 'Forecasted Sales (Today)',
+      value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString() ?? 'N/A'}`,
+      icon: Bot,
+      description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
+      badge: "AI Predicted"
     },
     {
-      label: 'Total Overdue',
-      value: `$${(stats.totalOverdue || 0).toLocaleString()}`,
-      icon: AlertTriangle,
-      description: 'Total amount of all overdue payments.',
+      label: 'Daily Cash Flow',
+      value: `$${stats.dailyCashFlow.toLocaleString()}`,
+      icon: TrendingUp,
+      description: 'Net inflow for today.',
     },
     {
-      label: 'Messages Sent Today',
-      value: (stats.messagesSentToday || 0).toString(),
-      icon: Send,
-      description: 'Total messages sent across all channels.',
-    },
-    {
-      label: 'Failed Messages',
-      value: (stats.failedMessages || 0).toString(),
-      icon: AlertCircle,
-      description: 'Messages that failed to send.',
+      label: 'Account Health',
+      value: `${Math.round(stats.accountHealth)}%`,
+      icon: HeartPulse,
+      description: 'Based on avg. vendor payment speed.',
     },
   ];
-
-  const quickActions = [
-      {
-          label: 'Add Receivable',
-          icon: Receipt,
-          href: '/dashboard/receivables/new',
-          variant: 'default' as const
-      },
-      {
-          label: 'Add New Vendor',
-          icon: Users,
-          href: '/dashboard/vendors',
-          variant: 'outline' as const
-      },
-      {
-        label: 'Create Template',
-        icon: PlusCircle,
-        href: '/dashboard/flows/new',
-        variant: 'outline' as const
-      },
-  ]
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -296,47 +300,64 @@ export default function DashboardPage() {
           <DashboardSkeleton />
         ) : (
           <>
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        {quickActions.map(action => (
-                            <Link key={action.label} href={action.href} passHref>
-                                <div className={cn(
-                                    'p-4 rounded-lg flex flex-col items-center justify-center text-center transition-colors h-full',
-                                    action.variant === 'default' ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-background hover:bg-muted border'
-                                )}>
-                                    <action.icon className="h-6 w-6 mb-2" />
-                                    <span className="text-sm font-medium">{action.label}</span>
-                                </div>
-                            </Link>
-                        ))}
-                    </div>
-                </CardContent>
-            </Card>
-
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {summaryCards.map(card => (
                 <Card
                   key={card.label}
                   className="shadow-sm hover:shadow-md transition-shadow"
                 >
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium">
                       {card.label}
                     </CardTitle>
                     <card.icon className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{card.value}</div>
-                    <p className="text-xs text-muted-foreground">
+                    <div className="text-2xl font-bold flex items-center gap-2">{card.value} {card.badge && <Badge variant="outline" className="text-xs border-primary/50 text-primary">{card.badge}</Badge>}</div>
+                    <p className="text-xs text-muted-foreground truncate h-4">
                       {card.description}
                     </p>
                   </CardContent>
                 </Card>
               ))}
+               <Card
+                  className="shadow-sm hover:shadow-md transition-shadow lg:col-span-2"
+                >
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">
+                      Top Vendors
+                    </CardTitle>
+                     <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={(v: LeaderboardPeriod) => v && setLeaderboardPeriod(v)}>
+                        <ToggleGroupItem value="day">D</ToggleGroupItem>
+                        <ToggleGroupItem value="month">M</ToggleGroupItem>
+                        <ToggleGroupItem value="year">Y</ToggleGroupItem>
+                    </ToggleGroup>
+                  </CardHeader>
+                  <CardContent>
+                    {vendorLeaderboard.length > 0 ? (
+                        <Table>
+                            <TableBody>
+                                {vendorLeaderboard.map(({vendor, total}) => vendor && (
+                                    <TableRow key={vendor.id} className='border-none'>
+                                        <TableCell className="p-1">
+                                            <div className="flex items-center gap-3">
+                                            <Avatar className="h-8 w-8">
+                                                <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
+                                                <AvatarFallback>{vendor.name.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            <span className="font-medium">{vendor.name}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="p-1 text-right font-mono">${total.toLocaleString()}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <div className="flex items-center justify-center h-full text-sm text-muted-foreground pt-4">No sales recorded for this period.</div>
+                    )}
+                  </CardContent>
+                </Card>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
                 <Card className="shadow-sm">
@@ -416,56 +437,16 @@ export default function DashboardPage() {
                     )}
                 </CardContent>
                 </Card>
-
                  <Card className="shadow-sm">
                     <CardHeader>
-                        <CardTitle>Upcoming Receivables</CardTitle>
-                        <CardDescription>Payments you are expecting to receive soon.</CardDescription>
+                        <CardTitle>Top Performing Automations</CardTitle>
+                        <CardDescription>Templates that are driving the most revenue.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {upcomingReceivables.length > 0 ? (
-                        <div className="space-y-4">
-                            {upcomingReceivables.map(item => {
-                                const vendor = vendorsMap[item.vendorId];
-                                const isOverdue = isPast(new Date(item.dueDate));
-                                return (
-                                <div key={item.id} className="flex items-start gap-4 p-3 rounded-lg hover:bg-muted/50">
-                                    <div className={cn("mt-1 p-2 rounded-full", isOverdue ? 'bg-red-100 dark:bg-red-900/50' : 'bg-primary/10')}>
-                                        <Bell className={cn("h-4 w-4", isOverdue ? 'text-red-600' : 'text-primary')} />
-                                    </div>
-                                    <div className="flex-1">
-                                        <p className="font-medium">${(item.amount || 0).toLocaleString()}</p>
-                                        <p className="text-xs text-muted-foreground truncate max-w-xs">
-                                        From: {vendor?.name || 'Unknown'}
-                                        </p>
-                                    </div>
-                                    <div className="text-right text-sm flex items-center gap-2">
-                                        {isOverdue && (
-                                            <TooltipProvider>
-                                                <Tooltip>
-                                                <TooltipTrigger>
-                                                    <AlertCircle className="h-4 w-4 text-red-500" />
-                                                </TooltipTrigger>
-                                                <TooltipContent>
-                                                    <p>This payment is overdue.</p>
-                                                </TooltipContent>
-                                                </Tooltip>
-                                            </TooltipProvider>
-                                        )}
-                                        <Badge variant={'outline'} className="font-normal">
-                                            {format(new Date(item.dueDate), 'MMM d')}
-                                        </Badge>
-                                    </div>
-                                </div>
-                                );
-                            })}
+                       <div className="text-center py-12 text-muted-foreground">
+                             <p>Coming Soon</p>
+                             <p className="text-sm">Automation performance analytics will appear here.</p>
                         </div>
-                        ) : (
-                        <div className="text-center py-12 text-muted-foreground">
-                             <p>No upcoming receivables.</p>
-                             <p className="text-sm">Add a receivable to track it here.</p>
-                        </div>
-                        )}
                     </CardContent>
                 </Card>
             </div>
@@ -475,3 +456,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
