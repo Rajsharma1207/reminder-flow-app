@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
-import { isToday, format, isPast, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfDay } from 'date-fns';
+import { isToday, format, isPast, parseISO, startOfDay, endOfDay, subDays, startOfMonth, startOfYear } from 'date-fns';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -149,24 +149,33 @@ export default function DashboardPage() {
 
   // Memoized queries
   const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-  const paymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
+  
+  const todayStart = startOfDay(new Date()).toISOString();
+  const todayEnd = endOfDay(new Date()).toISOString();
+
+  const dailyPaymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid), where('paymentDate', '>=', todayStart), where('paymentDate', '<=', todayEnd)) : null, [user, firestore, todayStart, todayEnd]);
+  const dailyPayablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid), where('type', '==', 'PAYABLE'), where('status', '==', 'Paid'), where('dueDate', '>=', todayStart), where('dueDate', '<=', todayEnd)) : null, [user, firestore, todayStart, todayEnd]);
+  
+  const allPaymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
 
   // Data fetching hooks
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
+  const { data: dailyPayments, loading: dailyPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, dailyPaymentsQuery, 'dailyPayments');
+  const { data: dailyPayables, loading: dailyPayablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, dailyPayablesQuery, 'dailyPayables');
+  const { data: allPayments, loading: allPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, allPaymentsQuery, 'allPayments');
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
 
-  const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
+  const isLoading = receivablesLoading || dailyPaymentsLoading || dailyPayablesLoading || allPaymentsLoading || logsLoading || vendorsLoading;
 
   const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
 
   useEffect(() => {
-    if (!isLoading && payments.length > 0) {
+    if (!isLoading && allPayments.length > 0) {
       setIsForecastLoading(true);
-      const historicalData = payments.map(p => ({
+      const historicalData = allPayments.map(p => ({
         date: p.paymentDate,
         amount: p.amount,
       }));
@@ -177,35 +186,13 @@ export default function DashboardPage() {
     } else if (!isLoading) {
       setIsForecastLoading(false);
     }
-  }, [isLoading, payments]);
+  }, [isLoading, allPayments]);
 
   const stats = useMemo(() => {
     if (isLoading) return { dailyCashFlow: 0, accountHealth: 0 };
     
-    const paymentInflows = payments
-        .filter(p => isToday(parseISO(p.paymentDate)))
-        .reduce((sum, p) => sum + p.amount, 0);
-
-    const receivableInflows = receivables
-        .filter(r => r.type === 'RECEIVABLE' && r.createdAt?.toDate && isToday(r.createdAt.toDate()) && r.receivedAmount > 0)
-        .reduce((sum, r) => {
-            const associatedPayments = payments.filter(p => p.receivableId === r.id && isToday(parseISO(p.paymentDate)));
-            // Only add received amount if it's not already counted in today's payments
-            return associatedPayments.length === 0 ? sum + r.receivedAmount : sum;
-        }, 0);
-
-    const inflows = paymentInflows + receivableInflows;
-
-    const dueOutflows = receivables
-        .filter(r => r.type === 'PAYABLE' && r.dueDate && isToday(parseISO(r.dueDate)) && r.status === 'Paid')
-        .reduce((sum, r) => sum + r.amount, 0);
-
-    const paidTodayOutflows = receivables
-        .filter(r => r.type === 'PAYABLE' && r.createdAt?.toDate && isToday(r.createdAt.toDate()) && r.status === 'Paid')
-        .reduce((sum, r) => sum + r.amount, 0);
-
-    const outflows = dueOutflows + paidTodayOutflows;
-
+    const inflows = dailyPayments.reduce((sum, p) => sum + p.amount, 0);
+    const outflows = dailyPayables.reduce((sum, p) => sum + p.amount, 0);
     const dailyCashFlow = inflows - outflows;
 
     const paidReceivables = receivables.filter(r => r.status === 'Received');
@@ -213,7 +200,7 @@ export default function DashboardPage() {
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
         const dueDate = parseISO(receivable.dueDate);
-        const finalPayment = payments
+        const finalPayment = allPayments
             .filter(p => p.receivableId === receivable.id)
             .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
 
@@ -228,7 +215,7 @@ export default function DashboardPage() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgDaysToPay * 2));
 
     return { dailyCashFlow, accountHealth };
-  }, [isLoading, payments, receivables]);
+  }, [isLoading, dailyPayments, dailyPayables, receivables, allPayments]);
 
   const vendorLeaderboard = useMemo(() => {
     if (isLoading) return [];
@@ -237,17 +224,17 @@ export default function DashboardPage() {
     let startDate: Date;
 
     if (leaderboardPeriod === 'day') {
-        startDate = startOfDay(now);
+        startDate = subDays(now, 1);
     } else if (leaderboardPeriod === 'month') {
-        startDate = startOfMonth(now);
+        startDate = subDays(now, 30);
     } else { // year
-        startDate = startOfYear(now);
+        startDate = subDays(now, 365);
     }
     
     const endDate = new Date();
 
 
-    const salesByVendor = payments.reduce((acc, payment) => {
+    const salesByVendor = allPayments.reduce((acc, payment) => {
       const paymentDate = parseISO(payment.paymentDate);
       if (paymentDate >= startDate && paymentDate <= endDate) {
         const receivable = receivables.find(r => r.id === payment.receivableId);
@@ -266,7 +253,7 @@ export default function DashboardPage() {
             vendor: vendorsMap[vendorId],
             total,
         }));
-  }, [isLoading, payments, receivables, vendorsMap, leaderboardPeriod]);
+  }, [isLoading, allPayments, receivables, vendorsMap, leaderboardPeriod]);
 
   const recentActivity = useMemo(() => {
     if (isLoading) return [];
@@ -286,7 +273,7 @@ export default function DashboardPage() {
   const summaryCards = [
     {
       label: 'Forecasted Sales (Today)',
-      value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString() ?? 'N/A'}`,
+      value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString() ?? '0'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
       badge: "AI Predicted",

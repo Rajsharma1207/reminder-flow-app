@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -23,13 +24,15 @@ import { FirestorePermissionError } from '@/firebase/errors';
  * @param path - The path to the collection.
  * @param uid - The user's UID to ensure data is fetched only for the logged-in user. If not provided, the hook will not fetch data.
  * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
+ * @param hookId - A unique ID for this hook instance to manage listeners.
  * @returns An object containing the collection data, loading state, and any errors.
  */
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
   path: string,
   uid?: string | null,
-  q?: Query<DocumentData> | null
+  q?: Query<DocumentData> | null,
+  hookId?: string // Unique identifier for the hook instance
 ) {
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,7 +66,7 @@ export function useCollection<T = DocumentData>(
         console.error(`Error fetching collection at ${path}:`, err);
         
         const permissionError = new FirestorePermissionError({
-          path: memoizedQuery.path ?? path,
+          path: (memoizedQuery as any)._path?.toString() ?? path,
           operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -74,7 +77,7 @@ export function useCollection<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [memoizedQuery, path]);
+  }, [memoizedQuery, path]); // dependency array includes memoized query
 
   return { data, loading, error };
 }
