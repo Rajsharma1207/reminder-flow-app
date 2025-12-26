@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,7 +43,13 @@ const statusStyles: { [key: string]: string } = {
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
 };
+
+const typeStyles: { [key: string]: string } = {
+    RECEIVABLE: 'text-green-600 dark:text-green-400',
+    PAYABLE: 'text-red-600 dark:text-red-400',
+}
 
 
 export default function ReceivablesPage() {
@@ -75,7 +81,7 @@ export default function ReceivablesPage() {
     return receivables
       .filter(r => r && r.dueDate) // Filter out null/undefined items
       .map(r => {
-        const isOverdue = isPast(parseISO(r.dueDate)) && r.status !== 'Received';
+        const isOverdue = isPast(parseISO(r.dueDate)) && r.status !== 'Received' && r.status !== 'Paid';
         return {
             ...r,
             displayStatus: isOverdue ? 'Overdue' : r.status
@@ -90,7 +96,7 @@ export default function ReceivablesPage() {
     const receivableRef = doc(firestore, 'receivables', id);
     deleteDoc(receivableRef)
     .then(() => {
-        toast({ title: 'Receivable Deleted', description: 'The receivable has been removed.'})
+        toast({ title: 'Transaction Deleted', description: 'The transaction has been removed.'})
       })
     .catch(async (serverError) => {
       const permissionError = new FirestorePermissionError({
@@ -98,7 +104,7 @@ export default function ReceivablesPage() {
         operation: 'delete',
       });
       errorEmitter.emit('permission-error', permissionError);
-      toast({ title: 'Error', description: 'Failed to delete receivable.', variant: 'destructive'});
+      toast({ title: 'Error', description: 'Failed to delete transaction.', variant: 'destructive'});
     });
   };
 
@@ -128,14 +134,15 @@ export default function ReceivablesPage() {
             <CardHeader>
                 <CardTitle>Your Transactions</CardTitle>
                 <CardDescription>
-                A list of all pending receivables, sorted by due date.
+                A list of all your receivables and payables, sorted by due date.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                        <TableHead>Payer</TableHead>
+                        <TableHead className="w-[50px]">Type</TableHead>
+                        <TableHead>Payer/Payee</TableHead>
                         <TableHead>Due Date</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="w-[250px]">Progress</TableHead>
@@ -148,15 +155,19 @@ export default function ReceivablesPage() {
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={6} className="h-24 text-center">
+                                <TableCell colSpan={7} className="h-24 text-center">
                                     Loading transactions...
                                 </TableCell>
                            </TableRow>
                         ) : sortedReceivables.length > 0 ? (
                             sortedReceivables.map(item => {
                             const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+                            const isPayable = item.type === 'PAYABLE';
                             return (
                                 <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
+                                    <TableCell>
+                                      {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
+                                    </TableCell>
                                     <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
                                     <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                     <TableCell>
@@ -171,7 +182,9 @@ export default function ReceivablesPage() {
                                         <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
                                     </div>
                                     </TableCell>
-                                    <TableCell className="text-right font-mono">${item.amount.toLocaleString()}</TableCell>
+                                    <TableCell className={cn("text-right font-mono", typeStyles[item.type])}>
+                                        {isPayable ? '-' : ''}${item.amount.toLocaleString()}
+                                    </TableCell>
                                     <TableCell className="text-right">
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
@@ -198,17 +211,12 @@ export default function ReceivablesPage() {
                             )})
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={6} className="py-20 text-center text-muted-foreground">
-                                    <h3 className="text-lg font-semibold text-foreground">No Pending Transactions</h3>
+                                <TableCell colSpan={7} className="py-20 text-center text-muted-foreground">
+                                    <h3 className="text-lg font-semibold text-foreground">No Transactions Yet</h3>
                                     <p className="mb-4">Get started by recording your first transaction.</p>
-                                    <div className="flex justify-center gap-4">
-                                        <Button asChild>
-                                            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Money Received</Link>
-                                        </Button>
-                                        <Button variant="secondary" asChild>
-                                            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Bill to Pay</Link>
-                                        </Button>
-                                    </div>
+                                    <Button asChild>
+                                        <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
+                                    </Button>
                                 </TableCell>
                             </TableRow>
                         )}
@@ -220,3 +228,5 @@ export default function ReceivablesPage() {
     </div>
   );
 }
+
+    

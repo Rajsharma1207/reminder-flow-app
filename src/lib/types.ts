@@ -56,10 +56,11 @@ export type Receivable = {
     receivedAmount: number;
     remainingAmount: number;
     dueDate: string; // ISO string
-    incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other';
-    status: 'Pending' | 'Partially Received' | 'Received' | 'Overdue';
+    incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other' | 'Expense';
+    status: 'Pending' | 'Partially Received' | 'Received' | 'Overdue' | 'Paid';
     notes?: string;
     createdAt: any; // serverTimestamp
+    type: 'RECEIVABLE' | 'PAYABLE';
 };
 
 export type Schedule = {
@@ -118,3 +119,5 @@ export type SummaryCard = {
   icon: React.ElementType;
   change?: string;
 };
+
+    

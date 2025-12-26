@@ -59,11 +59,12 @@
         "remainingAmount": { "type": "number", "description": "The auto-calculated remaining balance (amount - receivedAmount)." },
         "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
         "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
-        "status": { "type": "string", "enum": ["Pending", "Partially Received", "Received", "Overdue"], "description": "The auto-calculated status of the receivable." },
+        "status": { "type": "string", "enum": ["Pending", "Partially Received", "Received", "Overdue", "Paid"], "description": "The auto-calculated status of the receivable." },
         "notes": { "type": "string", "description": "Optional user notes for the receivable."},
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["RECEIVABLE", "PAYABLE"], "description": "The type of transaction." }
       },
-      "required": ["ownerUid", "vendorId", "automationId", "amount", "dueDate", "incomeType", "status"]
+      "required": ["ownerUid", "vendorId", "automationId", "amount", "dueDate", "incomeType", "status", "type"]
     },
     "Payment": {
       "title": "Payment",
@@ -124,7 +125,7 @@
     }
   },
   "auth": {
-    "providers": ["google.com", "password", "phone"]
+    "providers": ["password"]
   },
   "firestore": {
     "/users/{userId}": {
@@ -157,3 +158,5 @@
     }
   }
 }
+
+    
