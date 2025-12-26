@@ -48,7 +48,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
     const { firestore } = useFirebase();
     const { user } = useUser();
     const { toast } = useToast();
-    const [amount, setAmount] = useState<number | ''>(receivable.remainingAmount);
+    const [amount, setAmount] = useState<number | ''>(receivable.remainingAmount > 0 ? receivable.remainingAmount : '');
     const [paymentDate, setPaymentDate] = useState<Date | undefined>(new Date());
     const [notes, setNotes] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -61,7 +61,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
             toast({ title: 'Invalid input', description: 'Please enter a valid positive amount and date.', variant: 'destructive'});
             return;
         }
-        if (amount > maxAmount) {
+        if (amount > maxAmount && maxAmount > 0) {
             toast({ title: 'Invalid Amount', description: `Payment cannot exceed the remaining amount of $${maxAmount.toLocaleString()}.`, variant: 'destructive'});
             return;
         }
@@ -120,10 +120,9 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
                 <Input
                     id="amount"
                     type="number"
-                    placeholder={`Max $${maxAmount.toLocaleString()}`}
+                    placeholder={maxAmount > 0 ? `Max $${maxAmount.toLocaleString()}` : `e.g., 50`}
                     value={amount}
                     onChange={e => setAmount(parseFloat(e.target.value) || '')}
-                    max={maxAmount}
                     required
                 />
             </div>
@@ -263,7 +262,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
                 </div>
                  <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
                     <DialogTrigger asChild>
-                        <Button disabled={receivable.status === 'Received'}>
+                        <Button>
                             <DollarSign className="mr-2 h-4 w-4" /> Add Payment
                         </Button>
                     </DialogTrigger>
@@ -409,5 +408,3 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
-
-    
