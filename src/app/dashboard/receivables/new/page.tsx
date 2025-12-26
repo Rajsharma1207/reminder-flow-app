@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Info, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { ChevronLeft, Info, Calendar as CalendarIcon, ArrowUpRight, ArrowDownLeft, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,8 @@ import { Badge } from '@/components/ui/badge';
 import { VendorSelector } from '@/components/vendors/VendorSelector';
 import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 
 const incomeTypes = ["Client Payment", "Commission", "Rent", "Loan Recovery", "Other"];
 const expenseTypes = ["Software", "Marketing", "Travel", "Office Supplies", "Other"];
@@ -89,7 +91,7 @@ export default function NewReceivablePage() {
                 if (avgPercentage > 10 && avgPercentage < 90) {
                     const suggestedPaidAmount = (Number(totalAmount) || 0) * (avgPercentage / 100);
                     setSuggestion({
-                        text: `Pre-filling ${Math.round(avgPercentage)}% based on payment history`,
+                        text: `AI Suggestion: Pre-filling ${Math.round(avgPercentage)}% based on this vendor's payment history.`,
                         value: parseFloat(suggestedPaidAmount.toFixed(2))
                     });
                     setIsPartial(true);
@@ -247,31 +249,50 @@ export default function NewReceivablePage() {
                                 </div>
                             </div>
                             
-                            {!isPayable && (
-                                <>
-                                    <div className="flex items-center space-x-2">
-                                        <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} />
-                                        <Label htmlFor="is-partial" className="font-normal">This is a partial payment</Label>
-                                    </div>
-                                    {isPartial && (
-                                        <Card className="bg-muted/50 p-4">
-                                            <div className="space-y-4">
-                                                {suggestion && <Badge variant="secondary" className="border-primary/50"><Info className="h-3 w-3 mr-2" />{suggestion.text}</Badge>}
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="space-y-2">
-                                                        <Label htmlFor="amount-paid">Amount Paid</Label>
-                                                        <Input id="amount-paid" type="number" placeholder="e.g. 500" value={amountPaid} onChange={e => setAmountPaid(parseFloat(e.target.value) || '')} />
-                                                    </div>
-                                                    <div className="space-y-2">
-                                                        <Label htmlFor="remaining-balance">Remaining Balance</Label>
-                                                        <Input id="remaining-balance" type="number" value={remainingBalance} readOnly disabled className="bg-background font-mono" />
-                                                    </div>
-                                                </div>
+                            
+                            <div className="flex items-center space-x-2">
+                                <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} />
+                                <Label htmlFor="is-partial" className="font-normal">
+                                    {isPayable ? 'This is a partial payment' : 'This is a partial receipt'}
+                                </Label>
+                            </div>
+
+                            {isPartial && (
+                                <Card className="bg-muted/50 p-4">
+                                    <div className="space-y-4">
+                                        {suggestion && (
+                                            <Badge variant="outline" className="border-primary/50 text-primary whitespace-normal">
+                                                <Bot className="h-4 w-4 mr-2 flex-shrink-0" />
+                                                {suggestion.text}
+                                            </Badge>
+                                        )}
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="space-y-2">
+                                                <Label htmlFor="amount-paid">Amount {isPayable ? 'Paid' : 'Received'}</Label>
+                                                <Input id="amount-paid" type="number" placeholder="e.g. 500" value={amountPaid} onChange={e => setAmountPaid(parseFloat(e.target.value) || '')} />
                                             </div>
-                                        </Card>
-                                    )}
-                                </>
+                                            <div className="space-y-2">
+                                                <Label htmlFor="remaining-balance">Remaining Balance</Label>
+                                                <Input id="remaining-balance" type="number" value={remainingBalance} readOnly disabled className="bg-background font-mono" />
+                                            </div>
+                                        </div>
+
+                                        <Alert className="bg-background">
+                                            <Bot className="h-4 w-4" />
+                                            <AlertTitle className="font-semibold text-primary">Smart Suggestion</AlertTitle>
+                                            <AlertDescription>
+                                                It looks like you are handling a partial transaction. Would you like to automate the follow-up?
+                                                <div className="flex gap-2 mt-3">
+                                                    <Button size="sm" variant="outline" disabled>Auto-Schedule Balance Reminder</Button>
+                                                    <Button size="sm" variant="outline" disabled>Create Installment Plan</Button>
+                                                </div>
+                                            </AlertDescription>
+                                        </Alert>
+
+                                    </div>
+                                </Card>
                             )}
+                            
                             <div className="space-y-2">
                                 <Label htmlFor="incomeType">Category</Label>
                                 <Select onValueChange={setIncomeType} value={incomeType}>
