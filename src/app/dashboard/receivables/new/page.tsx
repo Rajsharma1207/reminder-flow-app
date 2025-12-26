@@ -104,9 +104,14 @@ export default function NewReceivablePage() {
     }, [totalAmount, amountPaid, isPartial]);
 
     const openInvoicesForVendor = useMemo(() => {
-        if (!vendorId) return [];
-        return allReceivables.filter(r => r.vendorId === vendorId && r.remainingAmount > 0 && r.type === 'RECEIVABLE');
+        if (!vendorId || !allReceivables) return [];
+        return allReceivables.filter(r => 
+            r.vendorId === vendorId && 
+            r.type === 'RECEIVABLE' && // We pay against receivables
+            r.remainingAmount > 0
+        );
     }, [vendorId, allReceivables]);
+
 
     // Auto-fill amount when an invoice is linked
     useEffect(() => {
@@ -118,86 +123,19 @@ export default function NewReceivablePage() {
         }
     }, [linkedInvoiceId, transactionType, allReceivables]);
 
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!user || !firestore) {
-            toast({ title: 'You must be logged in.', variant: 'destructive' });
-            return;
-        }
-
-        // Logic for PAYABLE (Paying a Bill)
-        if (transactionType === 'PAYABLE') {
-            if (!linkedInvoiceId) {
-                toast({ title: 'Please link to an open invoice.', variant: 'destructive'});
-                return;
-            }
-             const selectedInvoice = allReceivables.find(r => r.id === linkedInvoiceId);
-            if (!selectedInvoice) {
-                toast({ title: 'Selected invoice not found.', variant: 'destructive'});
-                return;
-            }
-            if (!totalAmount || Number(totalAmount) <= 0) {
-                 toast({ title: 'Invalid payment amount.', variant: 'destructive'});
-                return;
-            }
-            
-            const paymentAmount = Number(totalAmount);
-            if (paymentAmount > selectedInvoice.remainingAmount + 0.01) { // Allow for small floating point discrepancies
-                toast({ title: 'Payment exceeds remaining balance.', description: `You are trying to pay $${paymentAmount} but only $${selectedInvoice.remainingAmount} is remaining.`, variant: 'destructive'});
-                return;
-            }
-
-            const batch = writeBatch(firestore);
-            const receivableRef = doc(firestore, 'receivables', linkedInvoiceId);
-            const paymentRef = doc(collection(firestore, 'payments'));
-            
-            const newReceivedAmount = selectedInvoice.receivedAmount + paymentAmount;
-            const newRemainingAmount = selectedInvoice.amount - newReceivedAmount;
-            const newStatus = newRemainingAmount <= 0 ? 'Received' : 'Partially Received';
-
-            // Update receivable
-            batch.update(receivableRef, {
-                receivedAmount: newReceivedAmount,
-                remainingAmount: newRemainingAmount,
-                status: newStatus
-            });
-            
-            // Create payment record
-            batch.set(paymentRef, {
-                receivableId: linkedInvoiceId,
-                ownerUid: user.uid,
-                amount: paymentAmount,
-                paymentDate: (dueDate || new Date()).toISOString(),
-                notes: `Payment for Invoice ${selectedInvoice.invoiceId}`,
-                createdAt: serverTimestamp()
-            });
-
-            try {
-                await batch.commit();
-                toast({ title: 'Payment Recorded!', description: `Payment of $${paymentAmount.toLocaleString()} applied to invoice ${selectedInvoice.invoiceId}.`});
-                router.push('/dashboard/receivables');
-            } catch (serverError) {
-                 toast({ title: 'Error recording payment.', variant: 'destructive'});
-                 console.error(serverError);
-            }
-            return;
-        }
-
-
-        // Logic for RECEIVABLE (New Invoice)
-        if (!vendorId || !totalAmount || !dueDate || !incomeType || !invoiceId) {
+    const handleRecordNewInvoice = async () => {
+        if (!user || !firestore || !vendorId || !totalAmount || !dueDate || !incomeType || !invoiceId) {
             toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
-            return;
+            return false;
         }
-        
+
         const finalAmount = Number(totalAmount);
         const finalPaid = isPartial ? Number(amountPaid) : 0;
         const finalRemaining = finalAmount - finalPaid;
 
         if (finalPaid > finalAmount) {
             toast({ title: 'Invalid Initial Payment', description: 'The amount received cannot be greater than the total amount.', variant: 'destructive' });
-            return;
+            return false;
         }
 
         const batch = writeBatch(firestore);
@@ -220,45 +158,110 @@ export default function NewReceivablePage() {
 
         batch.set(receivableRef, newTransactionData);
 
-        // If an initial payment was made, create a payment document for it as well
         if (finalPaid > 0) {
             const paymentRef = doc(collection(firestore, 'payments'));
-            const newPaymentData = {
+            batch.set(paymentRef, {
                 receivableId: receivableRef.id,
                 ownerUid: user.uid,
                 amount: finalPaid,
-                paymentDate: new Date().toISOString(), // Assume initial payment is made today
+                paymentDate: new Date().toISOString(),
                 notes: 'Initial payment recorded at time of invoice creation.',
                 createdAt: serverTimestamp()
-            };
-            batch.set(paymentRef, newPaymentData);
+            });
         }
         
         try {
             await batch.commit();
-            toast({
-                title: 'Transaction Recorded!',
-                description: 'Your new invoice has been successfully recorded.',
-            });
-            router.push('/dashboard/receivables');
+            toast({ title: 'Invoice Recorded!', description: 'Your new invoice has been successfully recorded.' });
+            return true;
         } catch (serverError) {
-            const permissionError = new FirestorePermissionError({
-                path: 'batch-write', // Special path for batch writes
-                operation: 'create',
-            });
+            const permissionError = new FirestorePermissionError({ path: 'batch-write', operation: 'create' });
             errorEmitter.emit('permission-error', permissionError);
-            toast({
-                title: 'Error',
-                description: 'Failed to add transaction. Please check permissions.',
-                variant: 'destructive',
-            });
+            toast({ title: 'Error', description: 'Failed to add invoice. Please check permissions.', variant: 'destructive' });
+            return false;
+        }
+    };
+
+    const handleRecordBillPayment = async () => {
+        if (!user || !firestore) {
+             toast({ title: 'You must be logged in.', variant: 'destructive' });
+             return false;
+        }
+        if (!linkedInvoiceId) {
+            toast({ title: 'Please link this payment to an open invoice.', variant: 'destructive'});
+            return false;
+        }
+        const selectedInvoice = allReceivables.find(r => r.id === linkedInvoiceId);
+        if (!selectedInvoice) {
+            toast({ title: 'Selected invoice not found.', variant: 'destructive'});
+            return false;
+        }
+        if (!totalAmount || Number(totalAmount) <= 0) {
+             toast({ title: 'Invalid payment amount.', variant: 'destructive'});
+            return false;
+        }
+        
+        const paymentAmount = Number(totalAmount);
+        if (paymentAmount > selectedInvoice.remainingAmount + 0.01) { // Allow for small floating point discrepancies
+            toast({ title: 'Payment exceeds remaining balance.', description: `You are trying to pay $${paymentAmount} but only $${selectedInvoice.remainingAmount} is remaining.`, variant: 'destructive'});
+            return false;
+        }
+
+        const batch = writeBatch(firestore);
+        const receivableRef = doc(firestore, 'receivables', linkedInvoiceId);
+        const paymentRef = doc(collection(firestore, 'payments'));
+        
+        const newReceivedAmount = selectedInvoice.receivedAmount + paymentAmount;
+        const newRemainingAmount = selectedInvoice.amount - newReceivedAmount;
+        const newStatus = newRemainingAmount <= 0 ? 'Received' : 'Partially Received';
+
+        batch.update(receivableRef, {
+            receivedAmount: newReceivedAmount,
+            remainingAmount: newRemainingAmount,
+            status: newStatus
+        });
+        
+        batch.set(paymentRef, {
+            receivableId: linkedInvoiceId,
+            ownerUid: user.uid,
+            amount: paymentAmount,
+            paymentDate: (dueDate || new Date()).toISOString(),
+            notes: notes || `Payment for Invoice ${selectedInvoice.invoiceId}`,
+            createdAt: serverTimestamp()
+        });
+
+        try {
+            await batch.commit();
+            toast({ title: 'Payment Recorded!', description: `Payment of $${paymentAmount.toLocaleString()} applied to invoice ${selectedInvoice.invoiceId}.`});
+            return true;
+        } catch (serverError) {
+             const permissionError = new FirestorePermissionError({ path: 'batch-write', operation: 'update' });
+             errorEmitter.emit('permission-error', permissionError);
+             toast({ title: 'Error recording payment.', variant: 'destructive'});
+             console.error(serverError);
+             return false;
+        }
+    }
+
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        
+        let success = false;
+        if (transactionType === 'RECEIVABLE') {
+            success = await handleRecordNewInvoice();
+        } else { // PAYABLE
+            success = await handleRecordBillPayment();
+        }
+        
+        if (success) {
+            router.push('/dashboard/receivables');
         }
     };
     
     const isLoading = vendorsLoading || userLoading || receivablesLoading;
     
     const isPayable = transactionType === 'PAYABLE';
-    const currentCategoryList = isPayable ? expenseTypes : incomeTypes;
 
     return (
         <div className="flex flex-col w-full max-w-2xl mx-auto pb-24">
@@ -266,7 +269,7 @@ export default function NewReceivablePage() {
                 <Button variant="ghost" asChild>
                     <Link href="/dashboard/receivables"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Accounting Hub</Link>
                 </Button>
-                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">{isPayable ? 'Record a Payment' : 'Create a New Invoice'}</h1>
+                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">{isPayable ? 'Record a Bill Payment' : 'Create New Invoice'}</h1>
                 <p className="text-muted-foreground">{isPayable ? 'Apply a payment to an existing vendor invoice.' : 'Log a new income you are expecting to receive.'}</p>
             </header>
 
@@ -288,6 +291,8 @@ export default function NewReceivablePage() {
                                     onValueChange={(value) => {
                                         if (value) setTransactionType(value as Receivable['type']);
                                         setIncomeType(''); // Reset category on type change
+                                        setLinkedInvoiceId(''); // Reset linked invoice
+                                        setTotalAmount(''); // Reset amount
                                     }} 
                                     className="grid grid-cols-2"
                                 >
@@ -428,7 +433,7 @@ export default function NewReceivablePage() {
                                         <SelectValue placeholder="Select a category" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {currentCategoryList.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                        {incomeTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
