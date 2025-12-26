@@ -187,7 +187,7 @@ export default function DashboardPage() {
     const dailyInflows = allPayments
       .filter(p => isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
-
+      
     const dailyOutflows = receivables
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && isToday(parseISO(r.dueDate)))
       .reduce((sum, r) => sum + r.amount, 0);
