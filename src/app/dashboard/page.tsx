@@ -269,19 +269,22 @@ export default function DashboardPage() {
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString() ?? 'N/A'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
-      badge: "AI Predicted"
+      badge: "AI Predicted",
+      href: '/dashboard/activity'
     },
     {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
       description: 'Net inflow for today.',
+      href: '/dashboard/activity'
     },
     {
       label: 'Account Health',
       value: `${Math.round(stats.accountHealth)}%`,
       icon: HeartPulse,
       description: 'Based on avg. vendor payment speed.',
+      href: '/dashboard/activity'
     },
   ];
 
@@ -302,23 +305,24 @@ export default function DashboardPage() {
           <>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {summaryCards.map(card => (
-                <Card
-                  key={card.label}
-                  className="shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">
-                      {card.label}
-                    </CardTitle>
-                    <card.icon className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold flex items-center gap-2">{card.value} {card.badge && <Badge variant="outline" className="text-xs border-primary/50 text-primary">{card.badge}</Badge>}</div>
-                    <div className="text-xs text-muted-foreground truncate h-4">
-                      {card.description}
-                    </div>
-                  </CardContent>
-                </Card>
+                <Link key={card.label} href={card.href} className="block">
+                  <Card
+                    className="shadow-sm hover:shadow-md transition-shadow h-full"
+                  >
+                    <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">
+                        {card.label}
+                      </CardTitle>
+                      <card.icon className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold flex items-center gap-2">{card.value} {card.badge && <Badge variant="outline" className="text-xs border-primary/50 text-primary">{card.badge}</Badge>}</div>
+                      <div className="text-xs text-muted-foreground truncate h-4">
+                        {card.description}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
               ))}
                <Card
                   className="shadow-sm hover:shadow-md transition-shadow lg:col-span-2"
@@ -334,6 +338,7 @@ export default function DashboardPage() {
                     </ToggleGroup>
                   </CardHeader>
                   <CardContent>
+                  <Link href="/dashboard/vendors" className="block">
                     {vendorLeaderboard.length > 0 ? (
                         <Table>
                             <TableBody>
@@ -356,6 +361,7 @@ export default function DashboardPage() {
                     ) : (
                         <div className="flex items-center justify-center h-full text-sm text-muted-foreground pt-4">No sales recorded for this period.</div>
                     )}
+                    </Link>
                   </CardContent>
                 </Card>
             </div>
