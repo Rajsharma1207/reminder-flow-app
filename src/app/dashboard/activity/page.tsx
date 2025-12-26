@@ -1,9 +1,9 @@
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirebase, useCollection } from '@/firebase';
 import type { Receivable, Payment, Vendor, MessageLog } from '@/lib/types';
 import { collection, query, where, orderBy } from 'firebase/firestore';
-import { format, parseISO, isPast } from 'date-fns';
+import { format, parseISO, isPast, isToday, startOfDay, endOfDay } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Search, DollarSign, MessageSquare, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSearchParams } from 'next/navigation';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -19,6 +20,7 @@ const statusStyles: { [key: string]: string } = {
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
     Payment: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
 };
 
 const typeIcons: { [key: string]: React.ElementType } = {
@@ -58,19 +60,27 @@ function ActivitySkeleton() {
 export default function ActivityPage() {
     const { firestore } = useFirebase();
     const { user } = useUser();
-    
+    const searchParams = useSearchParams();
+
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');
+    const [dateFilter, setDateFilter] = useState('');
+
+    useEffect(() => {
+        const filter = searchParams.get('filter');
+        if (filter === 'today') {
+            setDateFilter('today');
+        }
+    }, [searchParams]);
 
     const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
     const paymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
     const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
     
     const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
-    // Note: This fetches ALL payments. For performance in a larger app, this would need pagination or be queried per receivable.
     const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
     const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-    const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+    const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid);
 
     const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
 
@@ -85,9 +95,9 @@ export default function ActivityPage() {
             type: 'Receivable',
             date: r.createdAt?.toDate?.() ? r.createdAt.toDate().toISOString() : r.dueDate,
             vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
-            description: `Receivable of $${r.amount.toLocaleString()} created.`,
+            description: r.type === 'PAYABLE' ? `Payable of $${r.amount.toLocaleString()} created.` : `Receivable of $${r.amount.toLocaleString()} created.`,
             amount: r.amount,
-            status: isPast(parseISO(r.dueDate)) && r.status !== 'Received' ? 'Overdue' : r.status,
+            status: isPast(parseISO(r.dueDate)) && r.status !== 'Received' && r.status !== 'Paid' ? 'Overdue' : r.status,
             original: r,
         }));
         
@@ -120,13 +130,17 @@ export default function ActivityPage() {
     const filteredActivity = useMemo(() => {
         return combinedActivity.filter(item => {
             const matchesType = typeFilter === 'all' || item.type.toLowerCase() === typeFilter;
+            
             const matchesSearch = searchTerm === '' || 
                 item.vendorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 item.status.toLowerCase().includes(searchTerm.toLowerCase());
-            return matchesType && matchesSearch;
+
+            const matchesDate = !dateFilter || (dateFilter === 'today' && isToday(parseISO(item.date)));
+
+            return matchesType && matchesSearch && matchesDate;
         });
-    }, [combinedActivity, searchTerm, typeFilter]);
+    }, [combinedActivity, searchTerm, typeFilter, dateFilter]);
 
     return (
         <div className="flex w-full flex-col">
@@ -157,7 +171,7 @@ export default function ActivityPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">All Types</SelectItem>
-                                    <SelectItem value="receivable">Receivables</SelectItem>
+                                    <SelectItem value="receivable">Receivables/Payables</SelectItem>
                                     <SelectItem value="payment">Payments</SelectItem>
                                     <SelectItem value="message">Messages</SelectItem>
                                 </SelectContent>

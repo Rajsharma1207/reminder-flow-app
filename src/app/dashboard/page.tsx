@@ -288,10 +288,10 @@ export default function DashboardPage() {
     },
     {
       label: 'Daily Cash Flow',
-      value: `${stats.dailyCashFlow < 0 ? '-' : ''}$${Math.abs(stats.dailyCashFlow).toLocaleString()}`,
+      value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
       description: 'Net inflow for today.',
-      href: '/dashboard/activity'
+      href: '/dashboard/activity?filter=today'
     },
     {
       label: 'Account Health',

@@ -40,7 +40,7 @@ export function useCollection<T = DocumentData>(
 
   // Memoize the query to prevent re-renders unless the path or query itself changes.
   const memoizedQuery = useMemo(() => {
-    if (!uid) return null;
+    if (!uid || !path) return null;
     // If a custom query is passed, use it.
     if (q) return q;
     // Otherwise, create a default query for the given path.
@@ -63,7 +63,7 @@ export function useCollection<T = DocumentData>(
         setLoading(false);
       },
       (err: FirestoreError) => {
-        console.error(`Error fetching collection at ${path}:`, err);
+        console.error(`Error fetching collection at ${path} (Hook ID: ${hookId}):`, err);
         
         const permissionError = new FirestorePermissionError({
           path: (memoizedQuery as any)._path?.toString() ?? path,
@@ -77,7 +77,7 @@ export function useCollection<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [memoizedQuery, path]); // dependency array includes memoized query
+  }, [memoizedQuery, path, hookId]); // dependency array includes memoized query
 
   return { data, loading, error };
 }

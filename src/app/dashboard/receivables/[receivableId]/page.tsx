@@ -41,6 +41,7 @@ const statusStyles: { [key: string]: string } = {
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
 };
 
 
@@ -83,7 +84,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
         const batch = writeBatch(firestore);
 
         // 1. Add new payment document
-        const paymentRef = doc(collection(firestore, 'receivables', receivable.id, 'payments'));
+        const paymentRef = doc(collection(firestore, 'payments'));
         batch.set(paymentRef, {
             receivableId: receivable.id,
             ownerUid: user.uid,
@@ -240,7 +241,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
   }
 
   const progressValue = receivable.amount > 0 ? (receivable.receivedAmount / receivable.amount) * 100 : 0;
-  const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' ? 'Overdue' : receivable.status;
+  const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' && receivable.status !== 'Paid' ? 'Overdue' : receivable.status;
 
 
   return (
@@ -265,7 +266,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
                 </div>
                  <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
                     <DialogTrigger asChild>
-                        <Button>
+                        <Button disabled={receivable.status === 'Received' || receivable.status === 'Paid'}>
                             <DollarSign className="mr-2 h-4 w-4" /> Add Payment
                         </Button>
                     </DialogTrigger>
@@ -372,6 +373,7 @@ export default function ReceivableDetailPage() {
   const params = useParams();
   const receivableId = params.receivableId as string;
   const { firestore } = useFirebase();
+  const { user } = useUser();
 
   // 1. Fetch only the main receivable document first.
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
@@ -379,11 +381,11 @@ export default function ReceivableDetailPage() {
   // 2. Use useEffect to react to the loading state change.
   useEffect(() => {
     // If loading is finished and the receivable document still doesn't exist,
-    // then it's a genuine 404.
-    if (!receivableLoading && !receivable) {
+    // or if the user doesn't own it, then it's a 404.
+    if (!receivableLoading && (!receivable || receivable.ownerUid !== user?.uid)) {
       notFound();
     }
-  }, [receivable, receivableLoading]);
+  }, [receivable, receivableLoading, user]);
 
   // 3. Render a skeleton while the main document is loading.
   if (receivableLoading) {
@@ -411,5 +413,3 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
-
-    
