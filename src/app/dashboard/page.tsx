@@ -185,16 +185,19 @@ export default function DashboardPage() {
     .slice(0, 5), [receivables]);
 
   const stats = useMemo(() => {
+    if (receivablesLoading || logsLoading) {
+      return { totalOverdue: 0, expectedThisWeek: 0, messagesSentToday: 0, failedMessages: 0 };
+    }
     const totalOverdue = receivables.reduce((acc, r) => {
-        if (r.status === 'Pending' && isPast(new Date(r.dueDate))) {
-            return acc + r.amount;
+        if (r.status === 'Overdue') {
+            return acc + (r.remainingAmount || 0);
         }
         return acc;
     }, 0);
 
     const expectedThisWeek = receivables.reduce((acc, r) => {
         if (r.status === 'Pending' && isThisWeek(new Date(r.dueDate), { weekStartsOn: 1 })) {
-            return acc + r.amount;
+            return acc + (r.amount || 0);
         }
         return acc;
     }, 0);
@@ -206,7 +209,7 @@ export default function DashboardPage() {
     const failedMessages = messageLogs.filter(log => log.status === 'Failed').length;
 
     return { totalOverdue, expectedThisWeek, messagesSentToday, failedMessages };
-  }, [receivables, messageLogs]);
+  }, [receivables, messageLogs, receivablesLoading, logsLoading]);
 
   const recentActivity = useMemo(() => messageLogs
     .slice(0, 5)
@@ -460,3 +463,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+      
