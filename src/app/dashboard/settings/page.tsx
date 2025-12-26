@@ -8,8 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser, useUserProfile } from '@/firebase';
-import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X } from 'lucide-react';
+import { useFirebase, useUser, useUserProfile, useCollection } from '@/firebase';
+import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X, Sun, Moon } from 'lucide-react';
 import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -20,6 +20,7 @@ import type { MessageLog, Vendor } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { addDays, format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -162,6 +163,7 @@ export default function SettingsPage() {
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`);
 
   const vendorsMap = useMemo(() => {
+    if (!vendors) return [];
     return vendors.reduce((acc, vendor) => {
         acc[vendor.id] = vendor;
         return acc;
@@ -301,11 +303,13 @@ export default function SettingsPage() {
   if (isLoading) {
       return (
         <div className="w-full max-w-4xl mx-auto pb-24">
-            <header className="mb-8">
+            <header className="mb-8 flex items-center justify-between">
+              <div className="flex-1">
                 <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
                 <p className="text-muted-foreground">
                 Manage your account and application settings.
                 </p>
+              </div>
             </header>
             <SettingsSkeleton />
         </div>
@@ -315,13 +319,14 @@ export default function SettingsPage() {
 
   return (
     <div className="w-full max-w-4xl mx-auto pb-24">
-      <header className="mb-8 flex justify-between items-center">
-        <div>
+      <header className="mb-8 flex items-center justify-between">
+        <div className="flex-1">
           <h1 className="text-3xl font-bold font-headline tracking-tight">Account Settings</h1>
           <p className="text-muted-foreground">
             Manage your account and application settings.
           </p>
         </div>
+        <ThemeToggle />
       </header>
 
       <div className="grid gap-8">
