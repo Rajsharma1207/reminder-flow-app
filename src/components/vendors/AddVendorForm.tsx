@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -32,7 +33,7 @@ const formSchema = z.object({
 type AddVendorFormValues = z.infer<typeof formSchema>;
 
 interface AddVendorFormProps {
-  onVendorAdded: () => void;
+  onVendorAdded: (vendorId: string) => void;
 }
 
 export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
@@ -59,7 +60,6 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
         return;
     }
 
-    // Prevent duplicate phone numbers
     if (vendors.some(vendor => vendor.phone === values.phone)) {
         form.setError('phone', {
             type: 'manual',
@@ -69,13 +69,15 @@ export function AddVendorForm({ onVendorAdded }: AddVendorFormProps) {
     }
 
     try {
-        await addVendor(values);
+        const newVendorId = await addVendor(values);
         toast({
           title: 'Vendor Created',
           description: `${values.name} has been added to your vendors.`,
         });
         form.reset();
-        onVendorAdded();
+        if (newVendorId) {
+          onVendorAdded(newVendorId);
+        }
     } catch(error) {
         console.error("Failed to add vendor:", error);
          toast({

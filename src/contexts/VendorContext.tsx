@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
@@ -12,7 +13,7 @@ type NewVendorData = Omit<Vendor, 'id' | 'avatarUrl' | 'lastContacted' | 'consen
 
 interface VendorContextType {
   vendors: Vendor[];
-  addVendor: (vendorData: NewVendorData) => Promise<void>;
+  addVendor: (vendorData: NewVendorData) => Promise<string | null>;
   deleteVendor: (vendorId: string) => Promise<void>;
   loading: boolean;
 }
@@ -25,7 +26,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
 
-  const addVendor = async (vendorData: NewVendorData) => {
+  const addVendor = async (vendorData: NewVendorData): Promise<string | null> => {
     if (!user) {
         throw new Error('User must be logged in to add a vendor.');
     }
@@ -47,7 +48,8 @@ export function VendorProvider({ children }: { children: ReactNode }) {
     };
     
     try {
-        await addDoc(vendorsRef, newVendorData);
+        const docRef = await addDoc(vendorsRef, newVendorData);
+        return docRef.id;
     } catch(serverError) {
         const permissionError = new FirestorePermissionError({
             path: vendorsRef.path,

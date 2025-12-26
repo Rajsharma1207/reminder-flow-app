@@ -2,8 +2,8 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ChevronLeft, Info } from 'lucide-react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { ChevronLeft, Info, Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,6 @@ import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
 import type { Automation, Receivable } from '@/lib/types';
 import { useFirebase, useUser, useCollection } from '@/firebase';
-import { cn } from '@/lib/utils';
 import {
   Select,
   SelectContent,
@@ -22,7 +21,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -30,12 +28,14 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { VendorSelector } from '@/components/vendors/VendorSelector';
 
 const incomeTypes = ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"];
 
 export default function NewReceivablePage() {
     const { vendors, loading: vendorsLoading } = useVendor();
     const router = useRouter();
+    const searchParams = useSearchParams();
     const { firestore } = useFirebase();
     const { user, loading: userLoading } = useUser();
     const { toast } = useToast();
@@ -55,6 +55,16 @@ export default function NewReceivablePage() {
     const [isPartial, setIsPartial] = useState(false);
     const [amountPaid, setAmountPaid] = useState<number | ''>('');
     const [suggestion, setSuggestion] = useState<{ text: string, value: number } | null>(null);
+
+    // Effect to handle the vendor ID from the redirect
+    useEffect(() => {
+        const newVendorId = searchParams.get('newVendorId');
+        if (newVendorId) {
+            setVendorId(newVendorId);
+            // Optionally, remove the query param from URL without reloading
+            router.replace('/dashboard/receivables/new', { scroll: false });
+        }
+    }, [searchParams, router]);
 
     const remainingBalance = useMemo(() => {
         if (isPartial) {
@@ -170,16 +180,12 @@ export default function NewReceivablePage() {
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
                                 <Label htmlFor="vendor">Payer (Vendor)</Label>
-                                <Select onValueChange={setVendorId} value={vendorId} disabled={isLoading}>
-                                    <SelectTrigger id="vendor">
-                                        <SelectValue placeholder="Select who will pay..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {vendors.map(vendor => (
-                                            <SelectItem key={vendor.id} value={vendor.id}>{vendor.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <VendorSelector
+                                    vendors={vendors}
+                                    selectedVendorId={vendorId}
+                                    onSelectVendor={setVendorId}
+                                    loading={isLoading}
+                                />
                             </div>
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
