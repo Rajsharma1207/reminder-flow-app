@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,10 +19,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { GoogleIcon } from '@/components/icons/GoogleIcon';
 import { useToast } from '@/hooks/use-toast';
-import { signUpWithEmail, signInWithGoogle } from '@/firebase/auth/auth';
+import { signUpWithEmail } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 
 
@@ -41,7 +40,6 @@ export function SignupForm() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -60,7 +58,7 @@ export function SignupForm() {
     } catch (error: any) {
       toast({
         title: 'Sign Up Failed',
-        description: error.message || 'An unexpected error occurred.',
+        description: error.message || 'An unexpected error occurred. Ensure Email/Password sign-in is enabled in your Firebase project.',
         variant: 'destructive',
       });
     } finally {
@@ -68,23 +66,7 @@ export function SignupForm() {
     }
   }
 
-  async function onGoogleSubmit() {
-    setIsGoogleLoading(true);
-    try {
-      await signInWithGoogle();
-      router.push('/dashboard');
-    } catch (error: any) {
-      toast({
-        title: 'Google Sign Up Failed',
-        description: error.message || 'An unexpected error occurred.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsGoogleLoading(false);
-    }
-  }
-
-  const anyLoading = isLoading || isGoogleLoading;
+  const anyLoading = isLoading;
 
   return (
     <Card className="w-full shadow-2xl shadow-primary/10">
@@ -140,15 +122,6 @@ export function SignupForm() {
             </Button>
           </form>
         </Form>
-        <div className="my-6 flex items-center">
-            <Separator className="flex-1" />
-            <span className="mx-4 text-xs text-muted-foreground">OR</span>
-            <Separator className="flex-1" />
-        </div>
-        <Button variant="outline" className="w-full" size="lg" onClick={onGoogleSubmit} disabled={anyLoading}>
-            {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GoogleIcon className="mr-2 h-5 w-5" />}
-            Sign up with Google
-        </Button>
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Already have an account?{' '}
           <Link href="/" className="font-semibold text-primary hover:underline">

@@ -1,19 +1,14 @@
+
 'use client';
 
 import {
   getAuth,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInWithRedirect,
-  getRedirectResult,
-  GoogleAuthProvider,
   signOut,
   onAuthStateChanged,
   updateProfile,
-  signInWithPhoneNumber,
   type User,
-  type ConfirmationResult,
-  type RecaptchaVerifier,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -89,57 +84,6 @@ export const signUpWithEmail = async (
 
 export const signInWithEmail = (email: string, password: string) => {
   return signInWithEmailAndPassword(auth, email, password);
-};
-
-/* ---------------- GOOGLE AUTH (REDIRECT) ---------------- */
-export const signInWithGoogle = () => {
-  const provider = new GoogleAuthProvider();
-  return signInWithRedirect(auth, provider);
-};
-
-/* ✅ CALL THIS ON APP LOAD */
-export const handleGoogleRedirectResult = async () => {
-  const result = await getRedirectResult(auth);
-
-  if (result?.user) {
-    const user = result.user;
-
-    await createUserProfile({
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      providerId: user.providerData[0]?.providerId,
-    });
-
-    return user;
-  }
-};
-
-/* ---------------- PHONE AUTH ---------------- */
-export const sendPhoneOtp = (
-  phoneNumber: string,
-  appVerifier: RecaptchaVerifier
-): Promise<ConfirmationResult> => {
-  return signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-};
-
-export const verifyPhoneOtp = async (
-  confirmationResult: ConfirmationResult,
-  code: string
-) => {
-  const result = await confirmationResult.confirm(code);
-  const user = result.user;
-
-  await createUserProfile({
-    uid: user.uid,
-    email: user.email,
-    displayName: user.phoneNumber,
-    photoURL: user.photoURL,
-    providerId: user.providerData[0]?.providerId,
-  });
-
-  return result;
 };
 
 /* ---------------- COMMON ---------------- */
