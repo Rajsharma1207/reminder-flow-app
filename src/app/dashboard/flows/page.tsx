@@ -127,7 +127,7 @@ export default function AutomationsPage() {
                                         {flow.status}
                                     </Badge>
                                 </TableCell>
-                                <TableCell>{flow.channels.join(', ')}</TableCell>
+                                <TableCell>{flow.channels?.join(', ') ?? ''}</TableCell>
                                 <TableCell className="text-muted-foreground truncate max-w-sm">{flow.message}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
