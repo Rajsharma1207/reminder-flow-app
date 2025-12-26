@@ -62,9 +62,10 @@
         "status": { "type": "string", "enum": ["Pending", "Partially Received", "Received", "Overdue", "Paid"], "description": "The auto-calculated status of the receivable." },
         "notes": { "type": "string", "description": "Optional user notes for the receivable."},
         "createdAt": { "type": "string", "format": "date-time" },
-        "type": { "type": "string", "enum": ["RECEIVABLE", "PAYABLE"], "description": "The type of transaction." }
+        "type": { "type": "string", "enum": ["RECEIVABLE", "PAYABLE"], "description": "The type of transaction." },
+        "invoiceId": { "type": "string", "description": "A unique, editable invoice number for the transaction." }
       },
-      "required": ["ownerUid", "vendorId", "automationId", "amount", "dueDate", "incomeType", "status", "type"]
+      "required": ["ownerUid", "vendorId", "amount", "dueDate", "incomeType", "status", "type"]
     },
     "Payment": {
       "title": "Payment",
@@ -158,5 +159,3 @@
     }
   }
 }
-
-    

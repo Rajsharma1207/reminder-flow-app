@@ -1,9 +1,9 @@
 
 'use client';
-import { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
@@ -51,6 +52,14 @@ const typeStyles: { [key: string]: string } = {
     PAYABLE: 'text-red-600 dark:text-red-400',
 }
 
+
+type VendorLedgerEntry = {
+    vendor: Vendor;
+    transactions: Receivable[];
+    netPosition: number;
+    totalInflow: number;
+    totalOutflow: number;
+};
 
 export default function ReceivablesPage() {
   const { firestore } = useFirebase();
@@ -76,19 +85,42 @@ export default function ReceivablesPage() {
     }, {} as {[key: string]: Vendor})
   }, [vendors]);
 
-  const sortedReceivables = useMemo(() => {
-    if (!receivables) return [];
-    return receivables
-      .filter(r => r && r.dueDate) // Filter out null/undefined items
-      .map(r => {
-        const isOverdue = isPast(parseISO(r.dueDate)) && r.status !== 'Received' && r.status !== 'Paid';
-        return {
-            ...r,
-            displayStatus: isOverdue ? 'Overdue' : r.status
+  const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
+    if (!receivables || !vendors.length) return [];
+    
+    const ledgerMap: Record<string, VendorLedgerEntry> = {};
+
+    // Initialize ledger with all vendors
+    vendors.forEach(vendor => {
+        ledgerMap[vendor.id] = {
+            vendor,
+            transactions: [],
+            netPosition: 0,
+            totalInflow: 0,
+            totalOutflow: 0
+        };
+    });
+
+    receivables.forEach(item => {
+        if (!ledgerMap[item.vendorId]) return;
+
+        const ledgerEntry = ledgerMap[item.vendorId];
+        ledgerEntry.transactions.push(item);
+        
+        if (item.type === 'RECEIVABLE') {
+            ledgerEntry.totalInflow += item.amount;
+        } else {
+            ledgerEntry.totalOutflow += item.amount;
         }
-    })
-    .sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
-  }, [receivables]);
+    });
+
+    return Object.values(ledgerMap).map(entry => ({
+        ...entry,
+        netPosition: entry.totalInflow - entry.totalOutflow,
+        transactions: entry.transactions.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime())
+    })).sort((a,b) => b.netPosition - a.netPosition);
+
+  }, [receivables, vendors]);
 
 
   const handleDelete = (id: string) => {
@@ -108,7 +140,8 @@ export default function ReceivablesPage() {
     });
   };
 
-  const handleRowClick = (receivable: Receivable) => {
+  const handleRowClick = (e: React.MouseEvent, receivable: Receivable) => {
+    e.stopPropagation();
     router.push(`/dashboard/receivables/${receivable.id}`);
   }
 
@@ -119,10 +152,10 @@ export default function ReceivablesPage() {
        <header className="mb-8 flex items-center justify-between">
         <div>
             <h1 className="text-3xl font-bold font-headline tracking-tight">
-              Daily Accounting Hub
+              Vendor Ledger
             </h1>
             <p className="text-muted-foreground">
-              Track and manage all your income and bills.
+              A vendor-wise breakdown of all your inflows and outflows.
             </p>
         </div>
         <Button asChild>
@@ -132,86 +165,111 @@ export default function ReceivablesPage() {
       <main>
         <Card>
             <CardHeader>
-                <CardTitle>Your Transactions</CardTitle>
+                <CardTitle>Vendor Statements</CardTitle>
                 <CardDescription>
-                A list of all your receivables and payables, sorted by due date.
+                Click on a vendor to see their detailed transaction history.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <Table>
                     <TableHeader>
                         <TableRow>
-                        <TableHead className="w-[50px]">Type</TableHead>
-                        <TableHead>Payer/Payee</TableHead>
-                        <TableHead>Due Date</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="w-[250px]">Progress</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
-                        <TableHead>
-                            <span className="sr-only">Actions</span>
-                        </TableHead>
+                            <TableHead className="w-[50px]"></TableHead>
+                            <TableHead>Vendor</TableHead>
+                            <TableHead>Total Inflow</TableHead>
+                            <TableHead>Total Outflow</TableHead>
+                            <TableHead className="text-right">Net Position</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={7} className="h-24 text-center">
-                                    Loading transactions...
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                    Loading vendor statements...
                                 </TableCell>
                            </TableRow>
-                        ) : sortedReceivables.length > 0 ? (
-                            sortedReceivables.map(item => {
-                            const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
-                            const isPayable = item.type === 'PAYABLE';
-                            return (
-                                <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
-                                    <TableCell>
-                                      {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
-                                    </TableCell>
-                                    <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
-                                    <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
-                                    <TableCell>
-                                        <Badge variant="outline" className={cn("font-semibold", statusStyles[item.displayStatus])}>
-                                            {item.displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
-                                            {item.displayStatus}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                    <div className="flex items-center gap-2">
-                                        <Progress value={progress} className="h-2" />
-                                        <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
-                                    </div>
-                                    </TableCell>
-                                    <TableCell className={cn("text-right font-mono", typeStyles[item.type])}>
-                                        {isPayable ? '-' : ''}${item.amount.toLocaleString()}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()}>
-                                                    <MoreVertical className="h-4 w-4" />
-                                                    <span className="sr-only">Toggle menu</span>
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={(e) => {e.stopPropagation(); handleRowClick(item)}}>
-                                                    <Eye className="mr-2 h-4 w-4" /> View Details
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem disabled>
-                                                    <Edit className="mr-2 h-4 w-4" /> Edit
-                                                </DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); handleDelete(item.id)}}>
-                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TableCell>
-                                </TableRow>
-                            )})
+                        ) : vendorLedger.length > 0 ? (
+                            vendorLedger.map(({ vendor, transactions, netPosition, totalInflow, totalOutflow }) => (
+                            <Collapsible asChild key={vendor.id} >
+                                <>
+                                <CollapsibleTrigger asChild>
+                                    <TableRow className="cursor-pointer hover:bg-muted/50">
+                                        <TableCell>
+                                            {transactions.length > 0 && <ChevronRight className="h-4 w-4 transition-transform [&[data-state=open]]:rotate-90" />}
+                                        </TableCell>
+                                        <TableCell className="font-medium">{vendor.name}</TableCell>
+                                        <TableCell className="font-mono text-green-600 dark:text-green-400">${totalInflow.toLocaleString()}</TableCell>
+                                        <TableCell className="font-mono text-red-600 dark:text-red-400">${totalOutflow.toLocaleString()}</TableCell>
+                                        <TableCell className={cn(
+                                            "text-right font-mono font-semibold",
+                                            netPosition > 0 && "text-green-600 dark:text-green-400",
+                                            netPosition < 0 && "text-red-600 dark:text-red-400"
+                                        )}>
+                                            {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
+                                        </TableCell>
+                                    </TableRow>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent asChild>
+                                    <tr className="bg-muted/20">
+                                        <td colSpan={5} className="p-0">
+                                            <div className="p-4">
+                                                <h4 className="font-semibold mb-2 px-4">Transaction History for {vendor.name}</h4>
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead className="w-[50px]">Type</TableHead>
+                                                            <TableHead>Due Date</TableHead>
+                                                            <TableHead>Status</TableHead>
+                                                            <TableHead className="w-[200px]">Progress</TableHead>
+                                                            <TableHead className="text-right">Amount</TableHead>
+                                                            <TableHead><span className="sr-only">Actions</span></TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {transactions.map(item => {
+                                                            const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : (item.status === 'Paid' ? 100 : 0);
+                                                            const isPayable = item.type === 'PAYABLE';
+                                                            const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
+                                                            const displayStatus = isOverdue ? 'Overdue' : item.status;
+                                                            return (
+                                                                <TableRow key={item.id} className="hover:bg-background" onClick={(e) => handleRowClick(e, item)}>
+                                                                    <TableCell>
+                                                                        {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
+                                                                    </TableCell>
+                                                                    <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
+                                                                    <TableCell>
+                                                                        <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
+                                                                            {displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
+                                                                            {displayStatus}
+                                                                        </Badge>
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <div className="flex items-center gap-2">
+                                                                            <Progress value={progress} className="h-2" />
+                                                                            <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className={cn("text-right font-mono", typeStyles[item.type])}>
+                                                                        {isPayable ? '-' : ''}${item.amount.toLocaleString()}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right">
+                                                                        <Button variant="ghost" size="icon" onClick={(e) => handleRowClick(e, item)}><Eye className="h-4 w-4" /></Button>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )
+                                                        })}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </CollapsibleContent>
+                                </>
+                            </Collapsible>
+                            ))
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={7} className="py-20 text-center text-muted-foreground">
+                                <TableCell colSpan={5} className="py-20 text-center text-muted-foreground">
                                     <h3 className="text-lg font-semibold text-foreground">No Transactions Yet</h3>
                                     <p className="mb-4">Get started by recording your first transaction.</p>
                                     <Button asChild>
@@ -228,5 +286,3 @@ export default function ReceivablesPage() {
     </div>
   );
 }
-
-    

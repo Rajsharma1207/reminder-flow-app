@@ -51,7 +51,7 @@ export type Receivable = {
     id: string;
     ownerUid: string;
     vendorId: string;
-    automationId: string;
+    invoiceId: string;
     amount: number;
     receivedAmount: number;
     remainingAmount: number;

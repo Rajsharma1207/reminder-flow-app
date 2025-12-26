@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import type { Automation, Receivable } from '@/lib/types';
+import type { Receivable } from '@/lib/types';
 import { useFirebase, useUser, useCollection } from '@/firebase';
 import {
   Select,
@@ -123,7 +123,7 @@ export default function NewReceivablePage() {
         const newTransaction: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
-            automationId: '', // Automation is now handled separately
+            invoiceId: '', // Added for future use
             amount: finalAmount,
             receivedAmount: finalPaid,
             remainingAmount: finalRemaining,
