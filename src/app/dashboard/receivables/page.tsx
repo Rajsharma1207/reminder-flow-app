@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, CheckCircle, Clock, FileText, Eye } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,7 +36,7 @@ import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-
+import { Progress } from '@/components/ui/progress';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -113,48 +113,46 @@ export default function ReceivablesPage() {
        <header className="mb-8 flex items-center justify-between">
         <div>
             <h1 className="text-3xl font-bold font-headline tracking-tight">
-            Receivables
+              Daily Accounting Hub
             </h1>
             <p className="text-muted-foreground">
-            Track and manage all your expected income.
+              Track and manage all your income and bills.
             </p>
         </div>
         <Button asChild>
-            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Receivable</Link>
+            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
         </Button>
       </header>
       <main>
         <Card>
             <CardHeader>
-                <CardTitle>Your Receivables</CardTitle>
+                <CardTitle>Your Transactions</CardTitle>
                 <CardDescription>
-                A list of all receivables, sorted by due date.
+                A list of all pending receivables, sorted by due date.
                 </CardDescription>
             </CardHeader>
             <CardContent>
-            {isLoading && <p>Loading receivables...</p>}
+            {isLoading && <p>Loading transactions...</p>}
             {!isLoading && sortedReceivables.length > 0 ? (
                 <Table>
                     <TableHeader>
                         <TableRow>
                         <TableHead>Payer</TableHead>
-                        <TableHead>Total Amount</TableHead>
-                        <TableHead>Received</TableHead>
-                        <TableHead>Remaining</TableHead>
                         <TableHead>Due Date</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead className="w-[250px]">Progress</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
                         <TableHead>
                             <span className="sr-only">Actions</span>
                         </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedReceivables.map(item => (
+                        {sortedReceivables.map(item => {
+                          const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+                          return (
                             <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
                                 <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
-                                <TableCell>${typeof item.amount === 'number' ? item.amount.toLocaleString() : '0.00'}</TableCell>
-                                <TableCell>${typeof item.receivedAmount === 'number' ? item.receivedAmount.toLocaleString() : '0.00'}</TableCell>
-                                <TableCell className="font-medium text-muted-foreground">${typeof item.remainingAmount === 'number' ? item.remainingAmount.toLocaleString() : '0.00'}</TableCell>
                                 <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                 <TableCell>
                                     <Badge variant="outline" className={cn("font-semibold", statusStyles[item.displayStatus])}>
@@ -162,6 +160,13 @@ export default function ReceivablesPage() {
                                         {item.displayStatus}
                                     </Badge>
                                 </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    <Progress value={progress} className="h-2" />
+                                    <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-right font-mono">${item.amount.toLocaleString()}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
@@ -185,18 +190,22 @@ export default function ReceivablesPage() {
                                     </DropdownMenu>
                                 </TableCell>
                             </TableRow>
-                        ))}
+                        )})}
                     </TableBody>
                 </Table>
             ) : (
              !isLoading && (
-              <div className="text-center py-12 text-muted-foreground">
-                <FileText className="mx-auto h-12 w-12 mb-4" />
-                <h3 className="text-lg font-semibold text-foreground">No Receivables Found</h3>
-                <p>Get started by adding your first receivable.</p>
-                <Button asChild className="mt-4">
-                  <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Receivable</Link>
-                </Button>
+              <div className="text-center py-20 text-muted-foreground">
+                <h3 className="text-lg font-semibold text-foreground">No Pending Transactions</h3>
+                <p className="mb-4">Get started by recording your first transaction.</p>
+                <div className="flex justify-center gap-4">
+                  <Button asChild>
+                    <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Money Received</Link>
+                  </Button>
+                  <Button variant="secondary" asChild>
+                    <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Bill to Pay</Link>
+                  </Button>
+                </div>
               </div>
               )
             )}

@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, notFound, useParams } from 'next/navigation';
-import { ChevronLeft, DollarSign, Receipt, TrendingUp, TrendingDown, Calendar as CalendarIcon, Wallet, FileText, CheckCircle, Clock } from 'lucide-react';
+import { ChevronLeft, DollarSign, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 import type { Receivable, Payment, Vendor } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,17 +24,17 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
-import { collection, query, where, addDoc, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
+import { collection, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
 import { parseISO, format, isPast } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -48,7 +48,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
     const { firestore } = useFirebase();
     const { user } = useUser();
     const { toast } = useToast();
-    const [amount, setAmount] = useState<number | ''>('');
+    const [amount, setAmount] = useState<number | ''>(receivable.remainingAmount);
     const [paymentDate, setPaymentDate] = useState<Date | undefined>(new Date());
     const [notes, setNotes] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -225,7 +225,8 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
 
   // Fetch dependent data now that we have a valid receivable.
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable.vendorId);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivable.id}/payments`);
+  const paymentsQuery = useMemo(() => query(collection(firestore, `receivables/${receivable.id}/payments`)), [receivable.id, firestore]);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivable.id}/payments`, user?.uid, paymentsQuery);
   
   const isLoading = vendorLoading || paymentsLoading;
 
@@ -400,7 +401,7 @@ export default function ReceivableDetailPage() {
       <header className="mb-8">
         <Button variant="ghost" asChild>
           <Link href="/dashboard/receivables">
-            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Receivables
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Accounting Hub
           </Link>
         </Button>
       </header>

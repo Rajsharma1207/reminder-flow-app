@@ -1,17 +1,17 @@
 
 'use client';
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import type { Automation } from '@/lib/types';
+import type { Automation, Receivable } from '@/lib/types';
 import { useFirebase, useUser, useCollection } from '@/firebase';
 import { cn } from '@/lib/utils';
 import {
@@ -28,6 +28,8 @@ import { format } from 'date-fns';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 
 const incomeTypes = ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"];
 
@@ -39,13 +41,52 @@ export default function NewReceivablePage() {
     const { toast } = useToast();
     
     const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `automations`, user?.uid);
+    const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid);
 
     const [vendorId, setVendorId] = useState<string>('');
-    const [amount, setAmount] = useState<number | ''>('');
+    const [totalAmount, setTotalAmount] = useState<number | ''>('');
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date());
     const [incomeType, setIncomeType] = useState<string>('');
     const [automationId, setAutomationId] = useState<string>('');
     const [notes, setNotes] = useState('');
+    const [isPartial, setIsPartial] = useState(false);
+    const [amountPaid, setAmountPaid] = useState<number | ''>('');
+    const [suggestion, setSuggestion] = useState<{ text: string, value: number } | null>(null);
+
+    const remainingBalance = useMemo(() => {
+        if (isPartial) {
+            return (Number(totalAmount) || 0) - (Number(amountPaid) || 0);
+        }
+        return 0;
+    }, [totalAmount, amountPaid, isPartial]);
+
+    useEffect(() => {
+        if (vendorId && allReceivables.length > 0) {
+            const vendorHistory = allReceivables
+                .filter(r => r.vendorId === vendorId && r.receivedAmount > 0 && r.receivedAmount < r.amount)
+                .slice(-3);
+
+            if (vendorHistory.length > 1) {
+                const partialPercentages = vendorHistory.map(r => (r.receivedAmount / r.amount) * 100);
+                const avgPercentage = partialPercentages.reduce((a, b) => a + b) / partialPercentages.length;
+                
+                if (avgPercentage > 10 && avgPercentage < 90) {
+                    const suggestedPaidAmount = (Number(totalAmount) || 0) * (avgPercentage / 100);
+                    setSuggestion({
+                        text: `Pre-filling ${Math.round(avgPercentage)}% based on payment history`,
+                        value: parseFloat(suggestedPaidAmount.toFixed(2))
+                    });
+                    setIsPartial(true);
+                    setAmountPaid(parseFloat(suggestedPaidAmount.toFixed(2)));
+                }
+            } else {
+                setSuggestion(null);
+            }
+        } else {
+            setSuggestion(null);
+        }
+    }, [vendorId, allReceivables, totalAmount]);
+
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -53,24 +94,26 @@ export default function NewReceivablePage() {
             toast({ title: 'You must be logged in.', variant: 'destructive' });
             return;
         }
-        if (!vendorId || !amount || !dueDate || !incomeType || !automationId) {
+        if (!vendorId || !totalAmount || !dueDate || !incomeType || !automationId) {
             toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
             return;
         }
+        
+        const finalAmount = Number(totalAmount);
+        const finalPaid = isPartial ? Number(amountPaid) : finalAmount;
+        const finalRemaining = finalAmount - finalPaid;
 
-        const totalAmount = Number(amount);
-
-        const newReceivable = {
+        const newReceivable: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
             automationId,
-            amount: totalAmount,
-            receivedAmount: 0,
-            remainingAmount: totalAmount,
+            amount: finalAmount,
+            receivedAmount: finalPaid,
+            remainingAmount: finalRemaining,
             dueDate: dueDate.toISOString(),
             incomeType,
             notes,
-            status: 'Pending',
+            status: finalRemaining <= 0 ? 'Received' : 'Partially Received',
             createdAt: serverTimestamp(),
         };
 
@@ -79,7 +122,7 @@ export default function NewReceivablePage() {
         try {
             await addDoc(receivablesRef, newReceivable);
             toast({
-                title: 'Receivable Added!',
+                title: 'Transaction Recorded!',
                 description: 'Your new receivable has been successfully recorded.',
             });
             router.push('/dashboard/receivables');
@@ -92,29 +135,32 @@ export default function NewReceivablePage() {
             errorEmitter.emit('permission-error', permissionError);
             toast({
                 title: 'Error',
-                description: 'Failed to add receivable. Please check permissions.',
+                description: 'Failed to add transaction. Please check permissions.',
                 variant: 'destructive',
             });
         }
     };
     
-    const isLoading = vendorsLoading || userLoading || automationsLoading;
+    const isLoading = vendorsLoading || userLoading || automationsLoading || receivablesLoading;
 
     return (
         <div className="flex flex-col w-full max-w-2xl mx-auto pb-24">
             <header className="mb-8">
                 <Button variant="ghost" asChild>
-                    <Link href="/dashboard/receivables"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Receivables</Link>
+                    <Link href="/dashboard/receivables"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Accounting Hub</Link>
                 </Button>
-                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">Add New Receivable</h1>
-                <p className="text-muted-foreground">Record a future income or payment you are expecting.</p>
+                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">Record a Transaction</h1>
+                <p className="text-muted-foreground">Log a new income you are expecting to receive.</p>
             </header>
 
             <main>
                 <form onSubmit={handleSubmit}>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Receivable Details</CardTitle>
+                            <CardTitle>Transaction Details</CardTitle>
+                             <CardDescription>
+                                Select a payer and enter the details of the expected income.
+                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
@@ -133,7 +179,7 @@ export default function NewReceivablePage() {
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="amount">Total Amount</Label>
-                                    <Input id="amount" type="number" placeholder="e.g., 1000" value={amount} onChange={e => setAmount(parseFloat(e.target.value) || '')} />
+                                    <Input id="amount" type="number" placeholder="e.g., 1000" value={totalAmount} onChange={e => setTotalAmount(parseFloat(e.target.value) || '')} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="dueDate">Due Date</Label>
@@ -162,6 +208,30 @@ export default function NewReceivablePage() {
                                     </Popover>
                                 </div>
                             </div>
+
+                             <div className="flex items-center space-x-2">
+                                <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} />
+                                <Label htmlFor="is-partial" className="font-normal">This is a partial payment</Label>
+                            </div>
+                            
+                            {isPartial && (
+                                <Card className="bg-muted/50 p-4">
+                                     <div className="space-y-4">
+                                        {suggestion && <Badge variant="secondary" className="border-primary/50"><Info className="h-3 w-3 mr-2" />{suggestion.text}</Badge>}
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="space-y-2">
+                                                <Label htmlFor="amount-paid">Amount Paid</Label>
+                                                <Input id="amount-paid" type="number" placeholder="e.g. 500" value={amountPaid} onChange={e => setAmountPaid(parseFloat(e.target.value) || '')} />
+                                            </div>
+                                             <div className="space-y-2">
+                                                <Label htmlFor="remaining-balance">Remaining Balance</Label>
+                                                <Input id="remaining-balance" type="number" value={remainingBalance} readOnly disabled className="bg-background font-mono" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </Card>
+                            )}
+
                             <div className="space-y-2">
                                 <Label htmlFor="incomeType">Income Type</Label>
                                 <Select onValueChange={setIncomeType} value={incomeType}>
@@ -194,7 +264,7 @@ export default function NewReceivablePage() {
                     </Card>
                     <div className="mt-8">
                         <Button type="submit" disabled={isLoading} className="w-full md:w-auto md:float-right">
-                            {isLoading ? 'Saving...' : 'Save Receivable'}
+                            {isLoading ? 'Saving...' : 'Save Transaction'}
                         </Button>
                     </div>
                 </form>
