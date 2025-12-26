@@ -166,7 +166,7 @@ export default function DashboardPage() {
   
   const messageLogsQuery = useMemo(() => {
     if (!user) return null;
-    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid), orderBy('sentAt', 'desc'));
+    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
   }, [user, firestore]);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, `messageLogs`, user?.uid, messageLogsQuery);
   
@@ -220,6 +220,12 @@ export default function DashboardPage() {
   const recentActivity = useMemo(() => {
     if (isLoading) return [];
     return messageLogs
+      .sort((a, b) => {
+          if (a.sentAt && b.sentAt) {
+            return parseISO(b.sentAt).getTime() - parseISO(a.sentAt).getTime();
+          }
+          return 0;
+      })
       .slice(0, 5)
       .map(log => ({
           ...log,
@@ -231,25 +237,25 @@ export default function DashboardPage() {
   const summaryCards = [
     {
       label: 'Expected This Week',
-      value: `$${stats.expectedThisWeek.toLocaleString()}`,
+      value: `$${(stats.expectedThisWeek || 0).toLocaleString()}`,
       icon: Receipt,
       description: 'Pending payments due this week.',
     },
     {
       label: 'Total Overdue',
-      value: `$${stats.totalOverdue.toLocaleString()}`,
+      value: `$${(stats.totalOverdue || 0).toLocaleString()}`,
       icon: AlertTriangle,
       description: 'Total amount of all overdue payments.',
     },
     {
       label: 'Messages Sent Today',
-      value: stats.messagesSentToday.toString(),
+      value: (stats.messagesSentToday || 0).toString(),
       icon: Send,
       description: 'Total messages sent across all channels.',
     },
     {
       label: 'Failed Messages',
-      value: stats.failedMessages.toString(),
+      value: (stats.failedMessages || 0).toString(),
       icon: AlertCircle,
       description: 'Messages that failed to send.',
     },
