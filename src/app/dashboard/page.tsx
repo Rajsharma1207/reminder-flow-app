@@ -150,25 +150,20 @@ export default function DashboardPage() {
   // Memoized queries
   const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   
-  const todayStart = startOfDay(new Date()).toISOString();
-  const todayEnd = endOfDay(new Date()).toISOString();
+  const todayStart = startOfDay(new Date());
+  const todayEnd = endOfDay(new Date());
 
-  const dailyPaymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid), where('paymentDate', '>=', todayStart), where('paymentDate', '<=', todayEnd)) : null, [user, firestore, todayStart, todayEnd]);
-  const dailyPayablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid), where('type', '==', 'PAYABLE'), where('status', '==', 'Paid'), where('dueDate', '>=', todayStart), where('dueDate', '<=', todayEnd)) : null, [user, firestore, todayStart, todayEnd]);
-  
   const allPaymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
 
   // Data fetching hooks
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
-  const { data: dailyPayments, loading: dailyPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, dailyPaymentsQuery, 'dailyPayments');
-  const { data: dailyPayables, loading: dailyPayablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, dailyPayablesQuery, 'dailyPayables');
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, 'receivables');
   const { data: allPayments, loading: allPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, allPaymentsQuery, 'allPayments');
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
 
-  const isLoading = receivablesLoading || dailyPaymentsLoading || dailyPayablesLoading || allPaymentsLoading || logsLoading || vendorsLoading;
+  const isLoading = receivablesLoading || allPaymentsLoading || logsLoading || vendorsLoading;
 
   const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
 
@@ -185,15 +180,25 @@ export default function DashboardPage() {
         .finally(() => setIsForecastLoading(false));
     } else if (!isLoading) {
       setIsForecastLoading(false);
+      setForecast(null);
     }
   }, [isLoading, allPayments]);
 
   const stats = useMemo(() => {
     if (isLoading) return { dailyCashFlow: 0, accountHealth: 0 };
     
-    const inflows = dailyPayments.reduce((sum, p) => sum + p.amount, 0);
-    const outflows = dailyPayables.reduce((sum, p) => sum + p.amount, 0);
-    const dailyCashFlow = inflows - outflows;
+    // --- Daily Cash Flow Calculation ---
+    const dailyInflows = allPayments
+      .filter(p => isToday(parseISO(p.paymentDate)))
+      .reduce((sum, p) => sum + p.amount, 0);
+
+    const dailyOutflows = receivables
+      .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && isToday(parseISO(r.dueDate)))
+      .reduce((sum, r) => sum + r.amount, 0);
+
+    const dailyCashFlow = dailyInflows - dailyOutflows;
+    // --- End Daily Cash Flow ---
+
 
     const paidReceivables = receivables.filter(r => r.status === 'Received');
     if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100 };
@@ -215,7 +220,7 @@ export default function DashboardPage() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgDaysToPay * 2));
 
     return { dailyCashFlow, accountHealth };
-  }, [isLoading, dailyPayments, dailyPayables, receivables, allPayments]);
+  }, [isLoading, allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
     if (isLoading) return [];
@@ -469,3 +474,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
