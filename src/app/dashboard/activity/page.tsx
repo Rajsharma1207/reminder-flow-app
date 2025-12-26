@@ -3,7 +3,7 @@ import { useState, useMemo } from 'react';
 import { useUser, useFirebase, useCollection } from '@/firebase';
 import type { Receivable, Payment, Vendor, MessageLog } from '@/lib/types';
 import { collection, query, where, orderBy } from 'firebase/firestore';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, isPast } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
