@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import type { Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, deleteDoc } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -13,6 +13,7 @@ type NewVendorData = Omit<Vendor, 'id' | 'avatarUrl' | 'lastContacted' | 'consen
 interface VendorContextType {
   vendors: Vendor[];
   addVendor: (vendorData: NewVendorData) => Promise<void>;
+  deleteVendor: (vendorId: string) => Promise<void>;
   loading: boolean;
 }
 
@@ -57,11 +58,28 @@ export function VendorProvider({ children }: { children: ReactNode }) {
         throw serverError;
     }
   };
+  
+  const deleteVendor = async (vendorId: string) => {
+    if (!user) {
+        throw new Error('User must be logged in to delete a vendor.');
+    }
+    const vendorRef = doc(firestore, 'users', user.uid, 'vendors', vendorId);
+    try {
+        await deleteDoc(vendorRef);
+    } catch(serverError) {
+        const permissionError = new FirestorePermissionError({
+            path: vendorRef.path,
+            operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        throw serverError;
+    }
+  };
 
   const loading = userLoading || vendorsLoading;
 
   return (
-    <VendorContext.Provider value={{ vendors, addVendor, loading }}>
+    <VendorContext.Provider value={{ vendors, addVendor, deleteVendor, loading }}>
       {children}
     </VendorContext.Provider>
   );

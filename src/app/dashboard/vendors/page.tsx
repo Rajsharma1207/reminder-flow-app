@@ -2,7 +2,7 @@
 'use client';
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users, Workflow } from 'lucide-react';
+import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, Trash2, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users, Workflow } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -23,6 +23,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
   } from "@/components/ui/dropdown-menu"
 import type { Vendor, Automation } from '@/lib/types';
@@ -33,6 +34,17 @@ import {
     TooltipProvider,
     TooltipTrigger,
   } from "@/components/ui/tooltip"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+  } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AddVendorForm } from '@/components/vendors/AddVendorForm';
 import { useVendor } from '@/contexts/VendorContext';
@@ -51,7 +63,7 @@ const channelIcons = {
     'Email': Mail,
 }
 
-function VendorCard({ vendor, automationCount }: { vendor: Vendor, automationCount: number }) {
+function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, automationCount: number, onDelete: (vendorId: string, vendorName: string) => void }) {
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 
   const handleLinkClick = () => {
@@ -88,6 +100,13 @@ function VendorCard({ vendor, automationCount }: { vendor: Vendor, automationCou
                     <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
                     <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
                     <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                     <DropdownMenuItem 
+                        className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                        onClick={() => onDelete(vendor.id, vendor.name)}
+                     >
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                    </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -171,13 +190,14 @@ function VendorCard({ vendor, automationCount }: { vendor: Vendor, automationCou
 
 
 export default function VendorsPage() {
-  const { vendors, addVendor, loading: vendorsLoading } = useVendor();
+  const { vendors, addVendor, deleteVendor, loading: vendorsLoading } = useVendor();
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `users/${user?.uid}/automations`, user?.uid);
   const { toast } = useToast();
   
   const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
+  const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImportClick = () => {
@@ -242,6 +262,31 @@ export default function VendorsPage() {
     event.target.value = '';
   };
 
+  const handleDeleteRequest = (vendorId: string, vendorName: string) => {
+    setVendorToDelete({ id: vendorId, name: vendorName });
+  };
+
+  const executeDelete = async () => {
+    if (!vendorToDelete) return;
+
+    try {
+        await deleteVendor(vendorToDelete.id);
+        toast({
+            title: "Vendor Deleted",
+            description: `"${vendorToDelete.name}" has been permanently removed.`,
+        });
+    } catch (error) {
+        console.error("Failed to delete vendor:", error);
+        toast({
+            title: 'Deletion Failed',
+            description: 'Could not delete the vendor. Please try again.',
+            variant: 'destructive',
+        });
+    } finally {
+        setVendorToDelete(null);
+    }
+  }
+
   const getAutomationCountForVendor = (vendorId: string) => {
     return automations.filter(auto => auto.vendors?.includes(vendorId)).length;
   }
@@ -249,6 +294,7 @@ export default function VendorsPage() {
   const isLoading = vendorsLoading || automationsLoading;
 
   return (
+    <>
     <div className="flex min-h-screen w-full flex-col">
        <header className="mb-8 flex items-center justify-between">
         <div>
@@ -295,7 +341,12 @@ export default function VendorsPage() {
         {!isLoading && vendors.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {vendors.map(vendor => (
-              <VendorCard vendor={vendor} key={vendor.id} automationCount={getAutomationCountForVendor(vendor.id)} />
+              <VendorCard 
+                vendor={vendor} 
+                key={vendor.id} 
+                automationCount={getAutomationCountForVendor(vendor.id)}
+                onDelete={handleDeleteRequest}
+              />
             ))}
           </div>
         ) : (
@@ -325,5 +376,24 @@ export default function VendorsPage() {
         )}
       </main>
     </div>
+    
+    <AlertDialog open={!!vendorToDelete} onOpenChange={(open) => !open && setVendorToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete the vendor <span className="font-semibold text-foreground">{vendorToDelete?.name}</span> and all associated data from our servers.
+            </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={executeDelete} className="bg-destructive hover:bg-destructive/90">
+                Delete Vendor
+            </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+
+    </>
   );
 }
