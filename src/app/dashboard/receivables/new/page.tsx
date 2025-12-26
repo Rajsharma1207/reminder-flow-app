@@ -127,7 +127,7 @@ export default function NewReceivablePage() {
         const newTransactionData: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
-            invoiceId: transactionType === 'RECEIVABLE' ? invoiceId : `BILL-${Date.now()}`,
+            invoiceId: invoiceId || `BILL-${Date.now()}`,
             amount: finalAmount,
             receivedAmount: finalPaid,
             remainingAmount: finalRemaining,
@@ -227,6 +227,14 @@ export default function NewReceivablePage() {
                                     <Input id="invoiceId" value={invoiceId} onChange={e => setInvoiceId(e.target.value)} />
                                 </div>
                             )}
+
+                            {transactionType === 'PAYABLE' && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="invoiceId">Invoice # (from bill)</Label>
+                                    <Input id="invoiceId" value={invoiceId} onChange={e => setInvoiceId(e.target.value)} placeholder="e.g. 83-10292" />
+                                </div>
+                            )}
+
 
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
@@ -335,5 +343,3 @@ export default function NewReceivablePage() {
         </div>
     );
 }
-
-    
