@@ -396,7 +396,7 @@ export default function ReceivableDetailPage() {
   // 5. If the receivable exists, render the main layout and pass the data
   // to a child component that will handle fetching dependent data.
   return (
-    <div className="flex w-full flex-col max-w-4xl mx-auto">
+    <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
         <Button variant="ghost" asChild>
           <Link href="/dashboard/receivables">
@@ -408,5 +408,3 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
-
-    

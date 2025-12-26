@@ -139,6 +139,7 @@ export default function ReceivablesPage() {
                         <TableRow>
                         <TableHead>Payer</TableHead>
                         <TableHead>Total Amount</TableHead>
+                        <TableHead>Received</TableHead>
                         <TableHead>Remaining</TableHead>
                         <TableHead>Due Date</TableHead>
                         <TableHead>Status</TableHead>
@@ -152,6 +153,7 @@ export default function ReceivablesPage() {
                             <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
                                 <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
                                 <TableCell>${typeof item.amount === 'number' ? item.amount.toLocaleString() : '0.00'}</TableCell>
+                                <TableCell>${typeof item.receivedAmount === 'number' ? item.receivedAmount.toLocaleString() : '0.00'}</TableCell>
                                 <TableCell className="font-medium text-muted-foreground">${typeof item.remainingAmount === 'number' ? item.remainingAmount.toLocaleString() : '0.00'}</TableCell>
                                 <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                 <TableCell>
