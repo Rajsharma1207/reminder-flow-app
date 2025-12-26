@@ -132,8 +132,6 @@ export default function ReceivablesPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-            {isLoading && <p>Loading transactions...</p>}
-            {!isLoading && sortedReceivables.length > 0 ? (
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -148,67 +146,74 @@ export default function ReceivablesPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedReceivables.map(item => {
-                          const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
-                          return (
-                            <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
-                                <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
-                                <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
-                                <TableCell>
-                                    <Badge variant="outline" className={cn("font-semibold", statusStyles[item.displayStatus])}>
-                                        {item.displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
-                                        {item.displayStatus}
-                                    </Badge>
+                        {isLoading ? (
+                            <TableRow>
+                                <TableCell colSpan={6} className="h-24 text-center">
+                                    Loading transactions...
                                 </TableCell>
-                                <TableCell>
-                                  <div className="flex items-center gap-2">
-                                    <Progress value={progress} className="h-2" />
-                                    <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
-                                  </div>
-                                </TableCell>
-                                <TableCell className="text-right font-mono">${item.amount.toLocaleString()}</TableCell>
-                                <TableCell className="text-right">
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()}>
-                                                <MoreVertical className="h-4 w-4" />
-                                                <span className="sr-only">Toggle menu</span>
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                            <DropdownMenuItem onClick={(e) => {e.stopPropagation(); handleRowClick(item)}}>
-                                                <Eye className="mr-2 h-4 w-4" /> View Details
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem disabled>
-                                                <Edit className="mr-2 h-4 w-4" /> Edit
-                                            </DropdownMenuItem>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); handleDelete(item.id)}}>
-                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
+                           </TableRow>
+                        ) : sortedReceivables.length > 0 ? (
+                            sortedReceivables.map(item => {
+                            const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+                            return (
+                                <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
+                                    <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
+                                    <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
+                                    <TableCell>
+                                        <Badge variant="outline" className={cn("font-semibold", statusStyles[item.displayStatus])}>
+                                            {item.displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
+                                            {item.displayStatus}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                    <div className="flex items-center gap-2">
+                                        <Progress value={progress} className="h-2" />
+                                        <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
+                                    </div>
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono">${item.amount.toLocaleString()}</TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()}>
+                                                    <MoreVertical className="h-4 w-4" />
+                                                    <span className="sr-only">Toggle menu</span>
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={(e) => {e.stopPropagation(); handleRowClick(item)}}>
+                                                    <Eye className="mr-2 h-4 w-4" /> View Details
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem disabled>
+                                                    <Edit className="mr-2 h-4 w-4" /> Edit
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); handleDelete(item.id)}}>
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
+                                </TableRow>
+                            )})
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={6} className="py-20 text-center text-muted-foreground">
+                                    <h3 className="text-lg font-semibold text-foreground">No Pending Transactions</h3>
+                                    <p className="mb-4">Get started by recording your first transaction.</p>
+                                    <div className="flex justify-center gap-4">
+                                        <Button asChild>
+                                            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Money Received</Link>
+                                        </Button>
+                                        <Button variant="secondary" asChild>
+                                            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Bill to Pay</Link>
+                                        </Button>
+                                    </div>
                                 </TableCell>
                             </TableRow>
-                        )})}
+                        )}
                     </TableBody>
                 </Table>
-            ) : (
-             !isLoading && (
-              <div className="text-center py-20 text-muted-foreground">
-                <h3 className="text-lg font-semibold text-foreground">No Pending Transactions</h3>
-                <p className="mb-4">Get started by recording your first transaction.</p>
-                <div className="flex justify-center gap-4">
-                  <Button asChild>
-                    <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Money Received</Link>
-                  </Button>
-                  <Button variant="secondary" asChild>
-                    <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Record Bill to Pay</Link>
-                  </Button>
-                </div>
-              </div>
-              )
-            )}
             </CardContent>
         </Card>
       </main>
