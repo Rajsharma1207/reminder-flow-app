@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirebase, useCollection } from '@/firebase';
@@ -21,6 +22,11 @@ const statusStyles: { [key: string]: string } = {
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
     Payment: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
     Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    Scheduled: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    Delivered: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Read: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
+    Failed: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
 const typeIcons: { [key: string]: React.ElementType } = {
@@ -76,11 +82,12 @@ export default function ActivityPage() {
     const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
     const paymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
     const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
+    const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
     
     const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
     const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
     const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-    const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid);
+    const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
 
     const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
 
@@ -90,16 +97,19 @@ export default function ActivityPage() {
     const combinedActivity = useMemo<ActivityItem[]>(() => {
         if (isLoading) return [];
 
-        const receivableItems: ActivityItem[] = receivables.map(r => ({
-            id: r.id,
-            type: 'Receivable',
-            date: r.createdAt?.toDate?.() ? r.createdAt.toDate().toISOString() : r.dueDate,
-            vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
-            description: r.type === 'PAYABLE' ? `Payable of $${r.amount.toLocaleString()} created.` : `Receivable of $${r.amount.toLocaleString()} created.`,
-            amount: r.amount,
-            status: isPast(parseISO(r.dueDate)) && r.status !== 'Received' && r.status !== 'Paid' ? 'Overdue' : r.status,
-            original: r,
-        }));
+        const receivableItems: ActivityItem[] = receivables.map(r => {
+            const isOverdue = isPast(parseISO(r.dueDate)) && (r.remainingAmount > 0);
+            return {
+                id: r.id,
+                type: 'Receivable',
+                date: r.createdAt?.toDate?.() ? r.createdAt.toDate().toISOString() : r.dueDate,
+                vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
+                description: r.type === 'PAYABLE' ? `Payable of $${r.amount.toLocaleString()} created.` : `Receivable of $${r.amount.toLocaleString()} created.`,
+                amount: r.amount,
+                status: isOverdue ? 'Overdue' : r.status,
+                original: r,
+            }
+        });
         
         const paymentItems: ActivityItem[] = allPayments.map(p => ({
             id: p.id,
@@ -136,7 +146,9 @@ export default function ActivityPage() {
                 item.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 item.status.toLowerCase().includes(searchTerm.toLowerCase());
 
-            const matchesDate = !dateFilter || (dateFilter === 'today' && isToday(parseISO(item.date)));
+            const itemDate = parseISO(item.date);
+            const matchesDate = !dateFilter || 
+                (dateFilter === 'today' && isToday(itemDate));
 
             return matchesType && matchesSearch && matchesDate;
         });

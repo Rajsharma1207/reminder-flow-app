@@ -24,7 +24,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
-import { collection, serverTimestamp, writeBatch, doc, query, addDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, writeBatch, doc, query, where, addDoc } from 'firebase/firestore';
 import { parseISO, format, isPast } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
@@ -71,7 +71,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
         
         setIsLoading(true);
 
-        const newReceivedAmount = receivable.receivedAmount + amount;
+        const newReceivedAmount = (receivable.receivedAmount || 0) + amount;
         const newRemainingAmount = receivable.amount - newReceivedAmount;
 
         let newStatus: Receivable['status'];
@@ -234,8 +234,9 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
 
   // Fetch dependent data now that we have a valid receivable.
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable.vendorId);
-  
+  const vendorQuery = useMemo(() => user ? doc(firestore, `users/${user.uid}/vendors`, receivable.vendorId) : null, [user, firestore, receivable.vendorId]);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorQuery?.path);
+
   // Query for payments in the root collection
   const paymentsQuery = useMemo(() => 
     query(
@@ -258,7 +259,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
     return <DetailPageSkeleton />;
   }
 
-  const progressValue = receivable.amount > 0 ? (receivable.receivedAmount / receivable.amount) * 100 : 0;
+  const progressValue = receivable.amount > 0 ? ((receivable.receivedAmount || 0) / receivable.amount) * 100 : 0;
   const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' && receivable.status !== 'Paid' ? 'Overdue' : receivable.status;
 
 
@@ -371,7 +372,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
                     <TableCell className="font-mono text-green-600 dark:text-green-400">+${payment.amount.toLocaleString()}</TableCell>
                     <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {payment.createdAt ? format(payment.createdAt.toDate(), 'PPpp') : '...'}
+                      {payment.createdAt?.toDate ? format(payment.createdAt.toDate(), 'PPpp') : '...'}
                     </TableCell>
                   </TableRow>
                 )) : (
@@ -396,31 +397,19 @@ export default function ReceivableDetailPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
 
-  // 1. Fetch only the main receivable document first.
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
+  const receivableDocRef = useMemo(() => doc(firestore, 'receivables', receivableId), [firestore, receivableId]);
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, receivableDocRef.path);
 
-  // 2. Use useEffect to react to the loading state change.
   useEffect(() => {
-    // If loading is finished and the receivable document still doesn't exist,
-    // or if the user doesn't own it, then it's a 404.
     if (!receivableLoading && (!receivable || receivable.ownerUid !== user?.uid)) {
       notFound();
     }
   }, [receivable, receivableLoading, user]);
 
-  // 3. Render a skeleton while the main document is loading.
-  if (receivableLoading) {
+  if (receivableLoading || !receivable) {
     return <DetailPageSkeleton />;
   }
-
-  // 4. If the receivable doesn't exist after loading, notFound() will have been called.
-  // We can also return a skeleton here as a fallback before the redirect happens.
-  if (!receivable) {
-    return <DetailPageSkeleton />;
-  }
-
-  // 5. If the receivable exists, render the main layout and pass the data
-  // to a child component that will handle fetching dependent data.
+  
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
