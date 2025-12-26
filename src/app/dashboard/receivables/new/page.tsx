@@ -29,6 +29,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { VendorSelector } from '@/components/vendors/VendorSelector';
+import { cn } from '@/lib/utils';
 
 const incomeTypes = ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"];
 
