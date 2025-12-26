@@ -172,20 +172,26 @@ export default function DashboardPage() {
   
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
 
+  const isLoading = receivablesLoading || logsLoading || vendorsLoading;
+
   const vendorsMap = useMemo(() => {
+    if (isLoading) return {};
     return vendors.reduce((acc, vendor) => {
       acc[vendor.id] = vendor;
       return acc;
     }, {} as Record<string, Vendor>);
-  }, [vendors]);
+  }, [vendors, isLoading]);
 
-  const upcomingReceivables = useMemo(() => receivables
-    .filter(r => r.status === 'Pending' && !isPast(new Date(r.dueDate)))
-    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
-    .slice(0, 5), [receivables]);
+  const upcomingReceivables = useMemo(() => {
+    if (isLoading) return [];
+    return receivables
+      .filter(r => r.status === 'Pending' && !isPast(new Date(r.dueDate)))
+      .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+      .slice(0, 5)
+  }, [receivables, isLoading]);
 
   const stats = useMemo(() => {
-    if (receivablesLoading || logsLoading) {
+    if (isLoading) {
       return { totalOverdue: 0, expectedThisWeek: 0, messagesSentToday: 0, failedMessages: 0 };
     }
     const totalOverdue = receivables.reduce((acc, r) => {
@@ -209,14 +215,17 @@ export default function DashboardPage() {
     const failedMessages = messageLogs.filter(log => log.status === 'Failed').length;
 
     return { totalOverdue, expectedThisWeek, messagesSentToday, failedMessages };
-  }, [receivables, messageLogs, receivablesLoading, logsLoading]);
+  }, [receivables, messageLogs, isLoading]);
 
-  const recentActivity = useMemo(() => messageLogs
-    .slice(0, 5)
-    .map(log => ({
-        ...log,
-        vendor: vendorsMap[log.vendorId]
-    })), [messageLogs, vendorsMap]);
+  const recentActivity = useMemo(() => {
+    if (isLoading) return [];
+    return messageLogs
+      .slice(0, 5)
+      .map(log => ({
+          ...log,
+          vendor: vendorsMap[log.vendorId]
+      }))
+  }, [messageLogs, vendorsMap, isLoading]);
   
 
   const summaryCards = [
@@ -266,8 +275,6 @@ export default function DashboardPage() {
         variant: 'outline' as const
       },
   ]
-
-  const isLoading = receivablesLoading || logsLoading || vendorsLoading;
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -367,7 +374,7 @@ export default function DashboardPage() {
                                         alt={log.vendor?.name}
                                         />
                                         <AvatarFallback>
-                                        {log.vendor?.name.charAt(0)}
+                                        {log.vendor?.name?.charAt(0) || '?'}
                                         </AvatarFallback>
                                     </Avatar>
                                     <div className="font-medium">
@@ -387,7 +394,7 @@ export default function DashboardPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right text-muted-foreground">
-                                    {format(parseISO(log.sentAt), 'h:mm a')}
+                                    {log.sentAt ? format(parseISO(log.sentAt), 'h:mm a') : ''}
                                 </TableCell>
                                 </TableRow>
                             );
@@ -463,5 +470,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-      
