@@ -244,20 +244,22 @@ export default function NewReceivablePage() {
                                             </div>
                                         </div>
 
-                                        <Alert className="bg-background">
-                                            <Bot className="h-4 w-4" />
-                                            <AlertTitle className="font-semibold text-primary flex items-center gap-2">
-                                                Automate The Follow-Up
-                                            </AlertTitle>
-                                            <AlertDescription>
-                                                There's a remaining balance. Would you like to create a reminder for it?
-                                                <div className="flex gap-2 mt-3">
-                                                    <Button size="sm" asChild>
-                                                        <Link href="/dashboard/flows/new"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
-                                                    </Button>
-                                                </div>
-                                            </AlertDescription>
-                                        </Alert>
+                                        {remainingBalance > 0 && (
+                                            <Alert className="bg-background">
+                                                <Bot className="h-4 w-4" />
+                                                <AlertTitle className="font-semibold text-primary flex items-center gap-2">
+                                                    Automate The Follow-Up
+                                                </AlertTitle>
+                                                <AlertDescription>
+                                                    There's a remaining balance. Would you like to create a reminder for it?
+                                                    <div className="flex gap-2 mt-3">
+                                                        <Button size="sm" asChild>
+                                                            <Link href="/dashboard/flows/new"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
+                                                        </Button>
+                                                    </div>
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
 
                                     </div>
                                 </Card>
@@ -265,7 +267,7 @@ export default function NewReceivablePage() {
                             
                             <div className="space-y-2">
                                 <Label htmlFor="incomeType">Category</Label>
-                                <Select onValuechange={setIncomeType} value={incomeType}>
+                                <Select onValueChange={setIncomeType} value={incomeType}>
                                     <SelectTrigger id="incomeType">
                                         <SelectValue placeholder="Select a category" />
                                     </SelectTrigger>
