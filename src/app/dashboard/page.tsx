@@ -149,19 +149,15 @@ export default function DashboardPage() {
 
   // Memoized queries
   const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-  
-  const todayStart = startOfDay(new Date());
-  const todayEnd = endOfDay(new Date());
-
   const allPaymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
   const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
-
+  
   // Data fetching hooks
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, 'receivables');
-  const { data: allPayments, loading: allPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, allPaymentsQuery, 'allPayments');
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, 'dashboard-receivables');
+  const { data: allPayments, loading: allPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, allPaymentsQuery, 'dashboard-payments');
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery, 'dashboard-logs');
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery, 'dashboard-vendors');
 
   const isLoading = receivablesLoading || allPaymentsLoading || logsLoading || vendorsLoading;
 
@@ -223,7 +219,7 @@ export default function DashboardPage() {
   }, [isLoading, allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (isLoading) return [];
+    if (isLoading || !vendors.length || !receivables.length) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -238,11 +234,16 @@ export default function DashboardPage() {
     
     const endDate = new Date();
 
+    const receivablesById = receivables.reduce((acc, r) => {
+      acc[r.id] = r;
+      return acc;
+    }, {} as Record<string, Receivable>);
+
 
     const salesByVendor = allPayments.reduce((acc, payment) => {
       const paymentDate = parseISO(payment.paymentDate);
       if (paymentDate >= startDate && paymentDate <= endDate) {
-        const receivable = receivables.find(r => r.id === payment.receivableId);
+        const receivable = receivablesById[payment.receivableId];
         if (receivable) {
           const vendorId = receivable.vendorId;
           acc[vendorId] = (acc[vendorId] || 0) + payment.amount;
@@ -252,13 +253,14 @@ export default function DashboardPage() {
     }, {} as Record<string, number>);
 
     return Object.entries(salesByVendor)
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 5)
         .map(([vendorId, total]) => ({
             vendor: vendorsMap[vendorId],
             total,
-        }));
-  }, [isLoading, allPayments, receivables, vendorsMap, leaderboardPeriod]);
+        }))
+        .filter(item => item.vendor)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 5);
+  }, [isLoading, allPayments, receivables, vendors, vendorsMap, leaderboardPeriod]);
 
   const recentActivity = useMemo(() => {
     if (isLoading) return [];
@@ -474,5 +476,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
