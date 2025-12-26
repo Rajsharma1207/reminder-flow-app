@@ -100,7 +100,6 @@ export default function ReceivablesPage() {
   };
 
   const handleRowClick = (receivable: Receivable) => {
-    sessionStorage.setItem('currentReceivable', JSON.stringify(receivable));
     router.push(`/dashboard/receivables/${receivable.id}`);
   }
 
@@ -149,7 +148,7 @@ export default function ReceivablesPage() {
                         {sortedReceivables.map(item => (
                             <TableRow key={item.id} className="cursor-pointer" onClick={() => handleRowClick(item)}>
                                 <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
-                                <TableCell>${item.totalAmount.toLocaleString()}</TableCell>
+                                <TableCell>${item.amount.toLocaleString()}</TableCell>
                                 <TableCell className="font-medium text-muted-foreground">${item.remainingAmount.toLocaleString()}</TableCell>
                                 <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                 <TableCell>

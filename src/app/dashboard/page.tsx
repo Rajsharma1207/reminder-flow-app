@@ -166,7 +166,7 @@ export default function DashboardPage() {
   
   const messageLogsQuery = useMemo(() => {
     if (!user) return null;
-    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
+    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid), orderBy('sentAt', 'desc'));
   }, [user, firestore]);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, `messageLogs`, user?.uid, messageLogsQuery);
   
@@ -209,7 +209,6 @@ export default function DashboardPage() {
   }, [receivables, messageLogs]);
 
   const recentActivity = useMemo(() => messageLogs
-    .sort((a, b) => parseISO(b.sentAt || b.timestamp).getTime() - parseISO(a.sentAt || a.timestamp).getTime())
     .slice(0, 5)
     .map(log => ({
         ...log,
@@ -385,7 +384,7 @@ export default function DashboardPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right text-muted-foreground">
-                                    {format(parseISO(log.timestamp), 'h:mm a')}
+                                    {format(parseISO(log.sentAt), 'h:mm a')}
                                 </TableCell>
                                 </TableRow>
                             );

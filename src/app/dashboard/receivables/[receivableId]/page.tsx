@@ -33,6 +33,7 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -69,7 +70,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
 
         // This would typically be a Cloud Function transaction for atomicity
         const newReceivedAmount = receivable.receivedAmount + amount;
-        const newRemainingAmount = receivable.totalAmount - newReceivedAmount;
+        const newRemainingAmount = receivable.amount - newReceivedAmount;
 
         let newStatus: Receivable['status'] = 'Partially Received';
         if (newRemainingAmount <= 0) {
@@ -160,6 +161,62 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
     )
 }
 
+function DetailPageSkeleton() {
+    return (
+        <div className="flex w-full flex-col max-w-4xl mx-auto">
+            <header className="mb-8">
+                <Skeleton className="h-8 w-48" />
+            </header>
+            <main className="flex flex-col gap-8">
+                <Card>
+                    <CardHeader>
+                        <Skeleton className="h-6 w-24 mb-2" />
+                        <Skeleton className="h-8 w-3/4" />
+                        <Skeleton className="h-5 w-1/2 mt-2" />
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                        <Skeleton className="h-2 w-full" />
+                        <div className="flex justify-between mt-2">
+                            <Skeleton className="h-4 w-1/4" />
+                            <Skeleton className="h-4 w-1/4" />
+                        </div>
+                    </CardContent>
+                </Card>
+                <div className="grid md:grid-cols-3 gap-8">
+                    {[...Array(3)].map((_, i) => (
+                        <Card key={i}>
+                            <CardHeader className="pb-2">
+                                <Skeleton className="h-4 w-1/2" />
+                            </CardHeader>
+                            <CardContent>
+                                <Skeleton className="h-8 w-1/3" />
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+                 <Card>
+                    <CardHeader>
+                        <Skeleton className="h-6 w-32" />
+                        <Skeleton className="h-4 w-64" />
+                    </CardHeader>
+                    <CardContent>
+                         <div className="space-y-2">
+                            {[...Array(3)].map((_, i) => (
+                                <div key={i} className="flex items-center gap-4 p-2 rounded-md">
+                                    <Skeleton className="h-5 w-1/4" />
+                                    <Skeleton className="h-5 w-1/4" />
+                                    <Skeleton className="h-5 w-1/4" />
+                                    <Skeleton className="h-5 w-1/4" />
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+            </main>
+        </div>
+    )
+}
+
 export default function ReceivableDetailPage() {
   const params = useParams();
   const receivableId = params.receivableId as string;
@@ -170,7 +227,7 @@ export default function ReceivableDetailPage() {
 
   const { data: receivable, loading: receivableLoading, error: receivableError } = useDoc<Receivable>(firestore, `receivables`, receivableId);
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, user?.uid);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
 
   useEffect(() => {
     // If the hook returns an error (e.g. permission denied) or the doc is not found after loading
@@ -187,14 +244,10 @@ export default function ReceivableDetailPage() {
   const isLoading = receivableLoading || vendorLoading || paymentsLoading;
 
   if (isLoading || !receivable) {
-    return (
-        <div className="flex w-full flex-col items-center justify-center pt-20">
-            <p>Loading receivable details...</p>
-        </div>
-    );
+    return <DetailPageSkeleton />;
   }
 
-  const progressValue = receivable.totalAmount > 0 ? (receivable.receivedAmount / receivable.totalAmount) * 100 : 0;
+  const progressValue = receivable.amount > 0 ? (receivable.receivedAmount / receivable.amount) * 100 : 0;
   const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' ? 'Overdue' : receivable.status;
 
 
@@ -216,7 +269,7 @@ export default function ReceivableDetailPage() {
                         {displayStatus}
                     </Badge>
                     <CardTitle className="text-3xl font-headline tracking-tight">
-                        ${receivable.totalAmount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor?.name || '...'}</span>
+                        ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor?.name || '...'}</span>
                     </CardTitle>
                     <CardDescription className='mt-2'>
                         Due on {format(parseISO(receivable.dueDate), 'PPP')} &bull; {receivable.incomeType}
@@ -260,7 +313,7 @@ export default function ReceivableDetailPage() {
                     <Wallet className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
-                    <p className="text-2xl font-bold">${receivable.totalAmount.toLocaleString()}</p>
+                    <p className="text-2xl font-bold">${receivable.amount.toLocaleString()}</p>
                 </CardContent>
             </Card>
             <Card>

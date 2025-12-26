@@ -54,16 +54,16 @@
         "ownerUid": { "type": "string", "description": "The UID of the user who owns this receivable." },
         "vendorId": { "type": "string", "description": "The ID of the vendor/payer associated with this receivable." },
         "automationId": { "type": "string", "description": "The ID of the automation template to use for this receivable." },
-        "totalAmount": { "type": "number", "description": "The fixed, total monetary amount of the receivable, set at creation." },
+        "amount": { "type": "number", "description": "The fixed, total monetary amount of the receivable, set at creation." },
         "receivedAmount": { "type": "number", "description": "The auto-calculated sum of all payments made against this receivable." },
-        "remainingAmount": { "type": "number", "description": "The auto-calculated remaining balance (totalAmount - receivedAmount)." },
+        "remainingAmount": { "type": "number", "description": "The auto-calculated remaining balance (amount - receivedAmount)." },
         "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
         "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
         "status": { "type": "string", "enum": ["Pending", "Partially Received", "Received", "Overdue"], "description": "The auto-calculated status of the receivable." },
         "notes": { "type": "string", "description": "Optional user notes for the receivable."},
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerUid", "vendorId", "automationId", "totalAmount", "dueDate", "incomeType", "status"]
+      "required": ["ownerUid", "vendorId", "automationId", "amount", "dueDate", "incomeType", "status"]
     },
     "Payment": {
       "title": "Payment",
@@ -100,7 +100,8 @@
         },
         "channels": { "type": "array", "items": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] } },
         "message": { "type": "string", "description": "The message template, with variables like {{vendor_name}}, {{amount}}, {{due_date}}." },
-        "status": { "type": "string", "enum": ["Active", "Archived"], "default": "Active", "description": "The status of the template." }
+        "status": { "type": "string", "enum": ["Active", "Archived"], "default": "Active", "description": "The status of the template." },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "ownerUid", "triggerType", "channels", "message", "status"]
     },

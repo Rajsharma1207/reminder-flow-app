@@ -64,7 +64,7 @@ export default function NewReceivablePage() {
             ownerUid: user.uid,
             vendorId,
             automationId,
-            totalAmount: totalAmount,
+            amount: totalAmount,
             receivedAmount: 0,
             remainingAmount: totalAmount,
             dueDate: dueDate.toISOString(),

@@ -52,7 +52,7 @@ export type Receivable = {
     ownerUid: string;
     vendorId: string;
     automationId: string;
-    totalAmount: number;
+    amount: number;
     receivedAmount: number;
     remainingAmount: number;
     dueDate: string; // ISO string
@@ -81,6 +81,7 @@ export type Automation = {
   message: string;
   status: 'Active' | 'Archived';
   createdAt?: any;
+  vendors?: string[];
 };
 
 export type MessageTask = {
@@ -103,7 +104,7 @@ export type MessageLog = {
   vendorId: string;
   vendor?: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>; // Denormalized for easy display
   status: 'Delivered' | 'Read' | 'Failed' | 'Sent' | 'Scheduled';
-  message: string; // The final rendered message content
+  content: string; // The final rendered message content
   channel: 'SMS' | 'WhatsApp' | 'Email';
   timestamp: string; // ISO string
   sentAt?: string;
