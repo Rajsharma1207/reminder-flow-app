@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
-import { isToday, format, isPast, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
+import { isToday, format, isPast, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, startOfDay } from 'date-fns';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -157,7 +157,7 @@ export default function DashboardPage() {
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid, vendorsQuery);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user.uid}/vendors`, user?.uid, vendorsQuery);
 
   const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
 
@@ -182,13 +182,34 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     if (isLoading) return { dailyCashFlow: 0, accountHealth: 0 };
     
-    const inflows = payments
+    // Inflows from dedicated payments collection
+    const paymentInflows = payments
       .filter(p => isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
 
-    const outflows = receivables
+    // Inflows from receivables created today with an initial payment
+    const receivableInflows = receivables
+      .filter(r => r.type === 'RECEIVABLE' && r.createdAt && isToday(r.createdAt.toDate()) && r.receivedAmount > 0)
+      .reduce((sum, r) => sum + r.receivedAmount, 0);
+
+    const inflows = paymentInflows + receivableInflows;
+
+    // Outflows for payables due today
+    const dueOutflows = receivables
         .filter(r => r.type === 'PAYABLE' && r.dueDate && isToday(parseISO(r.dueDate)))
         .reduce((sum, r) => sum + r.amount, 0);
+
+    // Outflows for payables created and paid today
+    const paidTodayOutflows = receivables
+        .filter(r => r.type === 'PAYABLE' && r.createdAt && isToday(r.createdAt.toDate()) && r.status === 'Paid')
+        .reduce((sum,r) => sum + r.amount, 0);
+    
+    // Prevent double counting if a payable is created and due on the same day
+    const uniquePaidTodayOutflows = receivables
+        .filter(r => r.type === 'PAYABLE' && r.createdAt && isToday(r.createdAt.toDate()) && r.status === 'Paid' && !isToday(parseISO(r.dueDate)))
+        .reduce((sum,r) => sum + r.amount, 0);
+
+    const outflows = dueOutflows + uniquePaidTodayOutflows;
 
     const dailyCashFlow = inflows - outflows;
 
@@ -220,18 +241,17 @@ export default function DashboardPage() {
 
     const now = new Date();
     let startDate: Date;
-    let endDate: Date;
 
     if (leaderboardPeriod === 'day') {
-        startDate = now;
-        endDate = now;
+        startDate = startOfDay(now);
     } else if (leaderboardPeriod === 'month') {
         startDate = startOfMonth(now);
-        endDate = endOfMonth(now);
     } else { // year
         startDate = startOfYear(now);
-        endDate = endOfYear(now);
     }
+    
+    const endDate = new Date();
+
 
     const salesByVendor = payments.reduce((acc, payment) => {
       const paymentDate = parseISO(payment.paymentDate);
@@ -280,7 +300,7 @@ export default function DashboardPage() {
     },
     {
       label: 'Daily Cash Flow',
-      value: `$${stats.dailyCashFlow.toLocaleString()}`,
+      value: `${stats.dailyCashFlow < 0 ? '-' : ''}$${Math.abs(stats.dailyCashFlow).toLocaleString()}`,
       icon: TrendingUp,
       description: 'Net inflow for today.',
       href: '/dashboard/activity'
@@ -468,3 +488,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
