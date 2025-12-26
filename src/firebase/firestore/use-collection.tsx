@@ -63,7 +63,7 @@ export function useCollection<T = DocumentData>(
         console.error(`Error fetching collection at ${path}:`, err);
         
         const permissionError = new FirestorePermissionError({
-          path: path,
+          path: memoizedQuery.path ?? path,
           operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -78,5 +78,3 @@ export function useCollection<T = DocumentData>(
 
   return { data, loading, error };
 }
-
-    
