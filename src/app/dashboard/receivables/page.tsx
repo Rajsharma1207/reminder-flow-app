@@ -72,14 +72,16 @@ export default function ReceivablesPage() {
 
   const sortedReceivables = useMemo(() => {
     if (!receivables) return [];
-    const receivablesWithStatus = receivables.map(r => {
+    return receivables
+      .filter(r => r && r.dueDate) // Filter out null/undefined items
+      .map(r => {
         const isOverdue = isPast(parseISO(r.dueDate)) && r.status !== 'Received';
         return {
             ...r,
             displayStatus: isOverdue ? 'Overdue' : r.status
         }
     })
-    return receivablesWithStatus.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
+    .sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
   }, [receivables]);
 
 
