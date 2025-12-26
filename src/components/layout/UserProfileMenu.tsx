@@ -10,7 +10,6 @@ import {
   User as UserIcon,
   Moon,
   Sun,
-  Palette,
 } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { signOutUser } from '@/firebase/auth/auth';
@@ -23,19 +22,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuGroup,
 } from '@/components/ui/dropdown-menu';
 import {
   Sheet,
   SheetContent,
-  SheetHeader,
   SheetTrigger,
-  SheetDescription,
-  SheetTitle,
 } from '@/components/ui/sheet';
+import { MoreVertical } from 'lucide-react';
 
 const getInitials = (name?: string | null, email?: string | null) => {
   if (name) {
@@ -232,23 +226,18 @@ export function UserProfileMenu({
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="flex w-full items-center justify-start gap-3 px-2 py-2 h-auto"
-        >
-          {TriggerAvatar}
-          <div className="flex-1 truncate text-left">
-            <p className="text-sm font-medium truncate">
-              {user?.displayName || 'User'}
-            </p>
-          </div>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-64 p-0" align="end" forceMount>
-        <ProfileMenuContent />
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex items-center gap-2">
+       {TriggerAvatar}
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <MoreVertical className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-64 p-0" align="end" forceMount>
+                <ProfileMenuContent />
+            </DropdownMenuContent>
+        </DropdownMenu>
+    </div>
   );
 }

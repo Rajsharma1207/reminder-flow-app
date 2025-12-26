@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  getAuth,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithRedirect,
@@ -14,20 +15,19 @@ import {
   type ConfirmationResult,
   type RecaptchaVerifier,
 } from 'firebase/auth';
-
 import {
+  getFirestore,
   doc,
   getDoc,
   setDoc,
   serverTimestamp,
 } from 'firebase/firestore';
+import { firebaseApp } from '../config';
 
-import { useFirebase } from '@/firebase';
-
-const { auth, firestore } = useFirebase();
+const auth = getAuth(firebaseApp);
+const firestore = getFirestore(firebaseApp);
 
 /* ---------------- TYPES ---------------- */
-
 export type CreateUserProfileData = {
   uid: string;
   email: string | null;
@@ -37,41 +37,36 @@ export type CreateUserProfileData = {
 };
 
 /* ---------------- FIRESTORE PROFILE ---------------- */
-
 const createUserProfile = async (userData: CreateUserProfileData) => {
-  if (!firestore) return;
   const userRef = doc(firestore, `users/${userData.uid}`);
   const snap = await getDoc(userRef);
 
   if (!snap.exists()) {
-    const photoURL = userData.photoURL || `https://i.pravatar.cc/150?u=${userData.uid}`;
-    
+    const photoURL =
+      userData.photoURL || `https://i.pravatar.cc/150?u=${userData.uid}`;
+
     await setDoc(userRef, {
       uid: userData.uid,
       email: userData.email,
       displayName:
-        userData.displayName ||
-        userData.email?.split('@')[0] ||
-        'User',
+        userData.displayName || userData.email?.split('@')[0] || 'User',
       photoURL: photoURL,
       providerId: userData.providerId || 'password',
       createdAt: serverTimestamp(),
     });
 
     if (auth.currentUser && !auth.currentUser.photoURL) {
-      updateProfile(auth.currentUser, { photoURL });
+      await updateProfile(auth.currentUser, { photoURL });
     }
   }
 };
 
 /* ---------------- EMAIL AUTH ---------------- */
-
 export const signUpWithEmail = async (
   email: string,
   password: string,
   additionalData?: { displayName: string }
 ) => {
-  if (!auth) throw new Error('Auth service is not initialized.');
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   const user = cred.user;
 
@@ -92,22 +87,18 @@ export const signUpWithEmail = async (
   return cred;
 };
 
-export const signInWithEmail = async (email: string, password: string) => {
-  if (!auth) throw new Error('Auth service is not initialized.');
-  return await signInWithEmailAndPassword(auth, email, password);
+export const signInWithEmail = (email: string, password: string) => {
+  return signInWithEmailAndPassword(auth, email, password);
 };
 
 /* ---------------- GOOGLE AUTH (REDIRECT) ---------------- */
-
-export const signInWithGoogle = async () => {
-  if (!auth) throw new Error('Auth service is not initialized.');
+export const signInWithGoogle = () => {
   const provider = new GoogleAuthProvider();
-  await signInWithRedirect(auth, provider);
+  return signInWithRedirect(auth, provider);
 };
 
 /* ✅ CALL THIS ON APP LOAD */
 export const handleGoogleRedirectResult = async () => {
-  if (!auth) return;
   const result = await getRedirectResult(auth);
 
   if (result?.user) {
@@ -126,13 +117,11 @@ export const handleGoogleRedirectResult = async () => {
 };
 
 /* ---------------- PHONE AUTH ---------------- */
-
-export const sendPhoneOtp = async (
+export const sendPhoneOtp = (
   phoneNumber: string,
   appVerifier: RecaptchaVerifier
 ): Promise<ConfirmationResult> => {
-    if (!auth) throw new Error('Auth service is not initialized.');
-  return await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+  return signInWithPhoneNumber(auth, phoneNumber, appVerifier);
 };
 
 export const verifyPhoneOtp = async (
@@ -154,16 +143,10 @@ export const verifyPhoneOtp = async (
 };
 
 /* ---------------- COMMON ---------------- */
-
-export const signOutUser = async () => {
-  if (!auth) throw new Error('Auth service is not initialized.');
-  return await signOut(auth);
+export const signOutUser = () => {
+  return signOut(auth);
 };
 
 export const onAuthChange = (callback: (user: User | null) => void) => {
-  if (!auth) {
-    callback(null);
-    return () => {};
-  }
   return onAuthStateChanged(auth, callback);
 };
