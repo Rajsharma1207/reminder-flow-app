@@ -290,7 +290,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
 
   const isPayable = receivable.type === 'PAYABLE';
   const progressValue = receivable.amount > 0 ? ((receivable.receivedAmount || 0) / receivable.amount) * 100 : 0;
-  const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' && receivable.status !== 'Paid' ? 'Overdue' : receivable.status;
+  const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' && receivable.status !== 'Paid' && receivable.remainingAmount > 0 ? 'Overdue' : receivable.status;
 
 
   return (
