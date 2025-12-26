@@ -197,7 +197,7 @@ export default function NewReceivablePage() {
                 <Button variant="ghost" asChild>
                     <Link href="/dashboard/receivables"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Accounting Hub</Link>
                 </Button>
-                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">{isPayable ? 'Record a Bill / Payment' : 'Record a Receivable'}</h1>
+                <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">{isPayable ? 'Record a Bill / Payment' : 'Create a New Invoice'}</h1>
                 <p className="text-muted-foreground">{isPayable ? 'Log a new expense or bill you need to pay.' : 'Log a new income you are expecting to receive.'}</p>
             </header>
 
@@ -207,12 +207,12 @@ export default function NewReceivablePage() {
                         <CardHeader>
                             <CardTitle>Transaction Details</CardTitle>
                              <CardDescription>
-                                Select a type, a vendor, and enter the transaction details.
+                                Select what you are recording, choose a vendor, and enter the details.
                              </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
-                                <Label>Transaction Type</Label>
+                                <Label>What are you recording?</Label>
                                 <ToggleGroup 
                                     type="single" 
                                     value={transactionType} 
@@ -222,11 +222,13 @@ export default function NewReceivablePage() {
                                     }} 
                                     className="grid grid-cols-2"
                                 >
-                                    <ToggleGroupItem value="RECEIVABLE" className="gap-2">
-                                        <ArrowUpRight className="h-4 w-4" /> Receivable (Inflow)
+                                    <ToggleGroupItem value="RECEIVABLE" className="gap-2 h-12 flex-col">
+                                        <div className="flex items-center gap-2"><ArrowUpRight className="h-4 w-4" /> A New Invoice</div>
+                                        <span className="text-xs font-normal text-muted-foreground">(Inflow)</span>
                                     </ToggleGroupItem>
-                                    <ToggleGroupItem value="PAYABLE" className="gap-2">
-                                        <ArrowDownLeft className="h-4 w-4" /> Payable (Outflow)
+                                    <ToggleGroupItem value="PAYABLE" className="gap-2 h-12 flex-col">
+                                         <div className="flex items-center gap-2"><ArrowDownLeft className="h-4 w-4" /> A Bill to Pay</div>
+                                         <span className="text-xs font-normal text-muted-foreground">(Outflow)</span>
                                     </ToggleGroupItem>
                                 </ToggleGroup>
                             </div>
@@ -285,7 +287,7 @@ export default function NewReceivablePage() {
                             <div className="flex items-center space-x-2">
                                 <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} disabled={isPayable} />
                                 <Label htmlFor="is-partial" className="font-normal">
-                                    This is a partial receipt
+                                    Record an initial payment for this invoice
                                 </Label>
                             </div>
 
@@ -342,13 +344,13 @@ export default function NewReceivablePage() {
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="notes">Notes (Optional)</Label>
-                                <Textarea id="notes" placeholder="Add any relevant details, like an invoice number..." value={notes} onChange={e => setNotes(e.target.value)} />
+                                <Textarea id="notes" placeholder="Add any relevant details..." value={notes} onChange={e => setNotes(e.target.value)} />
                             </div>
                         </CardContent>
                     </Card>
                     <div className="mt-8">
                         <Button type="submit" disabled={isLoading} variant={isPayable ? 'destructive' : 'default'} className="w-full md:w-auto md:float-right">
-                            {isLoading ? 'Saving...' : (isPayable ? 'Record Payment' : 'Save Receivable')}
+                            {isLoading ? 'Saving...' : (isPayable ? 'Record Bill' : 'Save Invoice')}
                         </Button>
                     </div>
                 </form>
@@ -356,5 +358,3 @@ export default function NewReceivablePage() {
         </div>
     );
 }
-
-    

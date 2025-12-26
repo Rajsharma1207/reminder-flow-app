@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, notFound, useParams } from 'next/navigation';
-import { ChevronLeft, DollarSign, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
+import { ChevronLeft, DollarSign, Wallet, TrendingUp, TrendingDown, PlusCircle } from 'lucide-react';
 import type { Receivable, Payment, Vendor } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,10 +24,10 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
-import { collection, serverTimestamp, writeBatch, doc, query } from 'firebase/firestore';
+import { collection, serverTimestamp, writeBatch, doc, query, addDoc } from 'firebase/firestore';
 import { parseISO, format, isPast } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -35,6 +35,8 @@ import { Calendar as CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -85,22 +87,24 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
 
         // 1. Add new payment document
         const paymentRef = doc(collection(firestore, 'payments'));
-        batch.set(paymentRef, {
+        const newPaymentData = {
             receivableId: receivable.id,
             ownerUid: user.uid,
             amount: amount,
             paymentDate: paymentDate.toISOString(),
             notes,
             createdAt: serverTimestamp()
-        });
+        };
+        batch.set(paymentRef, newPaymentData);
 
         // 2. Update the parent receivable
         const receivableRef = doc(firestore, 'receivables', receivable.id);
-        batch.update(receivableRef, {
+        const updatedReceivableData = {
             receivedAmount: newReceivedAmount,
             remainingAmount: newRemainingAmount,
             status: newStatus
-        });
+        };
+        batch.update(receivableRef, updatedReceivableData);
 
         try {
             await batch.commit();
@@ -108,7 +112,13 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
             onPaymentAdded();
         } catch (error) {
             console.error('Failed to add payment:', error);
-            toast({ title: 'Error', description: 'Could not add payment. Please try again.', variant: 'destructive'});
+            const permissionError = new FirestorePermissionError({
+                path: receivableRef.path, // or paymentRef.path, depending on what fails
+                operation: 'update',
+                requestResourceData: updatedReceivableData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            toast({ title: 'Error', description: 'Could not add payment. Please check permissions and try again.', variant: 'destructive'});
         } finally {
             setIsLoading(false);
         }
@@ -225,8 +235,16 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
 
   // Fetch dependent data now that we have a valid receivable.
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable.vendorId);
-  const paymentsQuery = useMemo(() => query(collection(firestore, `receivables/${receivable.id}/payments`)), [receivable.id, firestore]);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivable.id}/payments`, user?.uid, paymentsQuery);
+  
+  // Query for payments in the root collection
+  const paymentsQuery = useMemo(() => 
+    query(
+      collection(firestore, `payments`),
+      where('receivableId', '==', receivable.id)
+    ), 
+    [receivable.id, firestore]
+  );
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, receivable.id);
   
   const isLoading = vendorLoading || paymentsLoading;
 
@@ -267,12 +285,15 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
                  <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
                     <DialogTrigger asChild>
                         <Button disabled={receivable.status === 'Received' || receivable.status === 'Paid'}>
-                            <DollarSign className="mr-2 h-4 w-4" /> Add Payment
+                            <PlusCircle className="mr-2 h-4 w-4" /> Add Payment
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Add Payment</DialogTitle>
+                            <DialogTitle>Add Payment for Invoice {receivable.invoiceId}</DialogTitle>
+                            <DialogDescription>
+                                Record a new payment received for this invoice. The remaining balance will be updated automatically.
+                            </DialogDescription>
                         </DialogHeader>
                         <AddPaymentForm receivable={receivable} onPaymentAdded={() => setIsAddPaymentOpen(false)} />
                     </DialogContent>

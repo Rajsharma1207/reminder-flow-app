@@ -145,9 +145,9 @@
         "schema": { "$ref": "#/entities/Receivable" },
         "description": "Root collection for all receivables. Enables efficient querying by Cloud Functions for scheduled jobs. The 'ownerUid' property links the receivable to its owner."
     },
-    "/receivables/{receivableId}/payments/{paymentId}": {
+    "/payments/{paymentId}": {
       "schema": { "$ref": "#/entities/Payment" },
-      "description": "Sub-collection storing all payments for a specific receivable. This creates a ledger."
+      "description": "Root collection for all payments. The 'ownerUid' property links the payment to its owner, and 'receivableId' links it to the specific receivable."
     },
     "/automations/{automationId}": {
         "schema": { "$ref": "#/entities/Automation" },
