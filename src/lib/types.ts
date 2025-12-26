@@ -1,4 +1,5 @@
 
+
 export type Organization = {
   id: string;
   name: string;
@@ -49,15 +50,22 @@ export type Receivable = {
     createdAt: any; // serverTimestamp
 };
 
+export type Schedule = {
+    startDate: Date;
+    time: string;
+    repeat: 'ONCE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'CUSTOM';
+    days: ('SUN' | 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT')[];
+    monthOption: 'specific_date' | 'last_day';
+    monthDay: number;
+};
+
 export type Automation = {
   id: string;
   name: string;
   ownerUid: string;
-  triggerType: 'due-date';
-  triggerConfig: {
-      reminderTiming: 'same-day' | '1-day-before' | '2-days-before' | 'custom';
-  };
-  channel: 'WhatsApp' | 'SMS' | 'Email';
+  triggerType: 'SCHEDULED';
+  schedule: Partial<Schedule>;
+  channels: ('WhatsApp' | 'SMS' | 'Email')[];
   message: string;
   status: 'Active' | 'Archived';
   createdAt?: any;

@@ -1,17 +1,15 @@
 
 'use client';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Bot, MessageSquare } from 'lucide-react';
+import { ChevronLeft, Bot, Calendar as CalendarIcon, Clock, Repeat } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
-import { flowBuilderChannels, flowBuilderTriggers } from '@/lib/placeholder-data';
-import { suggestOptimalReminderTime, type SuggestOptimalReminderTimeOutput } from '@/ai/flows/suggest-optimal-reminder-time';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser } from '@/firebase';
 import { createAutomation } from '@/firebase/firestore/automations';
@@ -22,7 +20,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { Automation } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import type { Automation, Schedule } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+
+const flowBuilderChannels = [
+    { id: 'Email', name: 'Email' },
+    { id: 'SMS', name: 'SMS' },
+    { id: 'WhatsApp', name: 'WhatsApp' },
+];
+
+const daysOfWeek = [
+    { id: 'SUN', name: 'S' },
+    { id: 'MON', name: 'M' },
+    { id: 'TUE', name: 'T' },
+    { id: 'WED', name: 'W' },
+    { id: 'THU', name: 'T' },
+    { id: 'FRI', name: 'F' },
+    { id: 'SAT', name: 'S' },
+];
 
 
 export default function NewAutomationPage() {
@@ -32,11 +52,54 @@ export default function NewAutomationPage() {
     const { toast } = useToast();
 
     const [name, setName] = useState('');
-    const [triggerType, setTriggerType] = useState<Automation['triggerType']>('due-date');
-    const [reminderTiming, setReminderTiming] = useState<Automation['triggerConfig']['reminderTiming']>('1-day-before');
-    const [channel, setChannel] = useState<Automation['channel']>('Email');
+    const [channels, setChannels] = useState<Automation['channels']>(['Email']);
     const [message, setMessage] = useState('Hi {{vendor_name}}, this is a friendly reminder that your payment of {{amount}} is due on {{due_date}}.');
     const [isLoading, setIsLoading] = useState(false);
+
+    // Scheduler State
+    const [schedule, setSchedule] = useState<Schedule>({
+        startDate: new Date(),
+        time: '10:00',
+        repeat: 'ONCE',
+        days: [],
+        monthOption: 'specific_date',
+        monthDay: 1
+    });
+
+    const handleScheduleChange = <K extends keyof Schedule>(key: K, value: Schedule[K]) => {
+        setSchedule(prev => ({ ...prev, [key]: value }));
+    };
+
+    const scheduleSummary = useMemo(() => {
+        if (!schedule.repeat || schedule.repeat === 'ONCE') {
+            return 'This is a one-time reminder.';
+        }
+        if (!schedule.time) {
+            return 'Please select a time for recurring reminders.';
+        }
+
+        let summary = `This reminder will run `;
+        switch (schedule.repeat) {
+            case 'DAILY':
+                summary += `daily at ${schedule.time}.`;
+                break;
+            case 'WEEKLY':
+                if (schedule.days.length === 0) return 'Please select at least one day for weekly repeats.';
+                const dayNames = schedule.days.sort((a,b) => daysOfWeek.findIndex(d => d.id === a) - daysOfWeek.findIndex(d => d.id === b)).join(', ');
+                summary += `every ${dayNames} at ${schedule.time}.`;
+                break;
+            case 'MONTHLY':
+                if (schedule.monthOption === 'specific_date') {
+                    summary += `on the ${schedule.monthDay} of every month at ${schedule.time}.`;
+                } else {
+                    summary += `on the last day of every month at ${schedule.time}.`;
+                }
+                break;
+            default:
+                summary = 'Configure the schedule to see a summary.';
+        }
+        return summary;
+    }, [schedule]);
 
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -45,18 +108,32 @@ export default function NewAutomationPage() {
             toast({ title: 'You must be logged in.', variant: 'destructive' });
             return;
         }
-        if (!name || !triggerType || !reminderTiming || !channel || !message) {
+        if (!name || channels.length === 0 || !message) {
             toast({ title: 'Please fill out all fields.', variant: 'destructive' });
             return;
         }
-        
+        if (schedule.repeat !== 'ONCE' && !schedule.time) {
+            toast({ title: 'Please select a time for recurring reminders.', variant: 'destructive' });
+            return;
+        }
+         if (schedule.repeat === 'WEEKLY' && schedule.days.length === 0) {
+            toast({ title: 'Please select days for weekly reminders.', variant: 'destructive' });
+            return;
+        }
+
         setIsLoading(true);
 
-        const automationData = {
+        const automationData: Omit<Automation, 'id'|'ownerUid'|'createdAt'|'status'> = {
             name,
-            triggerType,
-            triggerConfig: { reminderTiming },
-            channel,
+            triggerType: 'SCHEDULED',
+            schedule: {
+                startDate: schedule.startDate,
+                time: schedule.time,
+                repeat: schedule.repeat,
+                ...(schedule.repeat === 'WEEKLY' && { days: schedule.days }),
+                ...(schedule.repeat === 'MONTHLY' && { monthOption: schedule.monthOption, monthDay: schedule.monthDay }),
+            },
+            channels,
             message,
         };
 
@@ -78,6 +155,14 @@ export default function NewAutomationPage() {
             setIsLoading(false);
         }
     };
+    
+    const handleChannelChange = (channelId: string) => {
+        setChannels(prev => 
+            prev.includes(channelId as any) 
+                ? prev.filter(c => c !== channelId) 
+                : [...prev, channelId as any]
+        );
+    }
 
     return (
         <div className="flex flex-col w-full pb-24 max-w-2xl mx-auto">
@@ -90,66 +175,162 @@ export default function NewAutomationPage() {
             </header>
 
             <main>
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} className='space-y-8'>
                     <Card>
                         <CardHeader>
-                            <CardTitle>Automation Template</CardTitle>
-                            <CardDescription>
-                                This template defines when and how reminders are sent. You can attach it to receivables later.
-                            </CardDescription>
+                            <CardTitle>Template Details</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
                                 <Label htmlFor="automation-name">Template Name</Label>
                                 <Input
                                     id="automation-name"
-                                    placeholder="e.g., 'Friendly Reminder' or 'Final Notice'"
+                                    placeholder="e.g., 'Monthly Invoice Reminder' or 'Weekly Follow-up'"
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
                                 />
                             </div>
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <Label>Trigger</Label>
-                                     <Select value={triggerType} onValueChange={(v) => setTriggerType(v as any)}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select trigger" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {flowBuilderTriggers.map(trigger => (
-                                                <SelectItem key={trigger.id} value={trigger.id}>{trigger.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Reminder Timing</Label>
-                                    <Select value={reminderTiming} onValueChange={(v) => setReminderTiming(v as any)}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select reminder timing" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="same-day">Same Day as Due Date</SelectItem>
-                                            <SelectItem value="1-day-before">1 Day Before Due Date</SelectItem>
-                                            <SelectItem value="2-days-before">2 Days Before Due Date</SelectItem>
-                                            <SelectItem value="custom" disabled>Custom (coming soon)</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                             </div>
+                        </CardContent>
+                    </Card>
 
-                             <div className="space-y-2">
-                                <Label>Channel</Label>
-                                <Select value={channel} onValueChange={(v) => setChannel(v as any)}>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Scheduler</CardTitle>
+                             <CardDescription>Define when this automation should run. This can be linked to receivables later.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <Label htmlFor="start-date">Start Date</Label>
+                                     <Popover>
+                                        <PopoverTrigger asChild>
+                                        <Button
+                                            variant={"outline"}
+                                            id="start-date"
+                                            className={cn(
+                                            "w-full justify-start text-left font-normal",
+                                            !schedule.startDate && "text-muted-foreground"
+                                            )}
+                                        >
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {schedule.startDate ? format(schedule.startDate, "PPP") : <span>Pick a date</span>}
+                                        </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0">
+                                            <Calendar
+                                                mode="single"
+                                                selected={schedule.startDate}
+                                                onSelect={(date) => handleScheduleChange('startDate', date || new Date())}
+                                                initialFocus
+                                            />
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="time">Time</Label>
+                                    <Input 
+                                        id="time" 
+                                        type="time" 
+                                        value={schedule.time}
+                                        onChange={(e) => handleScheduleChange('time', e.target.value)}
+                                        disabled={schedule.repeat === 'ONCE'}
+                                    />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Repeat</Label>
+                                <Select value={schedule.repeat} onValueChange={(v) => handleScheduleChange('repeat', v as Schedule['repeat'])}>
                                     <SelectTrigger>
-                                        <SelectValue placeholder="Select a channel" />
+                                        <SelectValue placeholder="Select repeat frequency" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {flowBuilderChannels.map(c => (
-                                            <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
-                                        ))}
+                                        <SelectItem value="ONCE">One-time</SelectItem>
+                                        <SelectItem value="DAILY">Daily</SelectItem>
+                                        <SelectItem value="WEEKLY">Weekly</SelectItem>
+                                        <SelectItem value="MONTHLY">Monthly</SelectItem>
+                                        <SelectItem value="CUSTOM" disabled>Custom (coming soon)</SelectItem>
                                     </SelectContent>
                                 </Select>
+                            </div>
+                            
+                            {schedule.repeat === 'WEEKLY' && (
+                                <div className="space-y-2 pt-2">
+                                    <Label>On These Days</Label>
+                                    <ToggleGroup 
+                                        type="multiple" 
+                                        variant="outline" 
+                                        className="justify-start"
+                                        value={schedule.days}
+                                        onValueChange={(days) => handleScheduleChange('days', days)}
+                                    >
+                                        {daysOfWeek.map(day => (
+                                            <ToggleGroupItem key={day.id} value={day.id} aria-label={`Toggle ${day.id}`}>{day.name}</ToggleGroupItem>
+                                        ))}
+                                    </ToggleGroup>
+                                </div>
+                            )}
+
+                             {schedule.repeat === 'MONTHLY' && (
+                                <div className="space-y-2 pt-2">
+                                    <Label>On</Label>
+                                    <RadioGroup 
+                                        value={schedule.monthOption} 
+                                        onValueChange={(v) => handleScheduleChange('monthOption', v as Schedule['monthOption'])}
+                                        className="space-y-2"
+                                    >
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="specific_date" id="r1" />
+                                            <Label htmlFor="r1" className="font-normal flex items-center gap-2">
+                                                A specific date 
+                                                <Input 
+                                                    type="number" 
+                                                    min="1" 
+                                                    max="31" 
+                                                    className="w-20 h-8"
+                                                    value={schedule.monthDay}
+                                                    onChange={(e) => handleScheduleChange('monthDay', parseInt(e.target.value, 10))}
+                                                    disabled={schedule.monthOption !== 'specific_date'}
+                                                />
+                                            </Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="last_day" id="r2" />
+                                            <Label htmlFor="r2" className="font-normal">The last day of the month</Label>
+                                        </div>
+                                    </RadioGroup>
+                                </div>
+                            )}
+                            
+                            <div className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-lg min-h-[40px] flex items-center justify-center text-center">
+                                {scheduleSummary}
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Action</CardTitle>
+                        </CardHeader>
+                         <CardContent className="space-y-6">
+                            <div className="space-y-2">
+                                <Label>Channel(s)</Label>
+                                <div className='flex items-center gap-4 pt-2'>
+                                    {flowBuilderChannels.map(c => (
+                                        <div key={c.id} className="flex items-center space-x-2">
+                                            <Checkbox 
+                                                id={`channel-${c.id}`} 
+                                                checked={channels.includes(c.id as any)}
+                                                onCheckedChange={() => handleChannelChange(c.id)}
+                                            />
+                                            <label
+                                                htmlFor={`channel-${c.id}`}
+                                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                            >
+                                                {c.name}
+                                            </label>
+                                        </div>
+                                    ))}
+                                </div>
                              </div>
 
                              <div className="space-y-2">
@@ -170,9 +351,10 @@ export default function NewAutomationPage() {
                                     Use variables like {"{{vendor_name}}"}, {"{{amount}}"}, and {"{{due_date}}"} for personalization.
                                 </p>
                              </div>
-
                         </CardContent>
                     </Card>
+
+
                      <div className="mt-8 flex justify-end">
                         <Button type="submit" disabled={isLoading}>
                             {isLoading ? 'Saving...' : 'Save Template'}

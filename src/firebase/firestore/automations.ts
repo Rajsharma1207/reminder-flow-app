@@ -28,8 +28,16 @@ export async function createAutomation(
   automationData: AutomationData
 ) {
     const automationRef = collection(firestore, 'automations');
+    
+    // Convert Date objects to ISO strings for Firestore
+    const scheduleForDb = {
+        ...automationData.schedule,
+        startDate: automationData.schedule.startDate ? (automationData.schedule.startDate as Date).toISOString() : new Date().toISOString(),
+    };
+
     const dataToSave = {
         ...automationData,
+        schedule: scheduleForDb,
         ownerUid: userId,
         createdAt: serverTimestamp(),
         status: 'Active',

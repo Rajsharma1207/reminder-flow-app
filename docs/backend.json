@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -69,19 +70,23 @@
       "properties": {
         "name": { "type": "string", "description": "User-defined name for the template, e.g., 'Gentle Reminder'." },
         "ownerUid": { "type": "string", "description": "The UID of the user who owns this automation template." },
-        "triggerType": { "type": "string", "enum": ["due-date"], "description": "The event that this template is designed for." },
-        "triggerConfig": {
-          "type": "object",
-          "properties": {
-            "reminderTiming": { "type": "string", "enum": ["same-day", "1-day-before", "2-days-before", "custom"], "description": "When to send the reminder relative to the receivable's due date." }
-          },
-          "description": "Configuration specific to the trigger type."
+        "triggerType": { "type": "string", "enum": ["SCHEDULED"], "description": "The event that this template is designed for." },
+        "schedule": {
+            "type": "object",
+            "properties": {
+                "startDate": { "type": "string", "format": "date-time" },
+                "time": { "type": "string", "format": "time" },
+                "repeat": { "type": "string", "enum": ["ONCE", "DAILY", "WEEKLY", "MONTHLY", "CUSTOM"] },
+                "days": { "type": "array", "items": { "type": "string", "enum": ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] } },
+                "monthOption": { "type": "string", "enum": ["specific_date", "last_day"] },
+                "monthDay": { "type": "number" }
+            }
         },
-        "channel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
+        "channels": { "type": "array", "items": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] } },
         "message": { "type": "string", "description": "The message template, with variables like {{vendor_name}}, {{amount}}, {{due_date}}." },
         "status": { "type": "string", "enum": ["Active", "Archived"], "default": "Active", "description": "The status of the template." }
       },
-      "required": ["name", "ownerUid", "triggerType", "channel", "message", "status"]
+      "required": ["name", "ownerUid", "triggerType", "channels", "message", "status"]
     },
     "MessageLog": {
         "title": "Message Log",
