@@ -24,7 +24,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
-import { collection, serverTimestamp, writeBatch, doc, query, where, addDoc } from 'firebase/firestore';
+import { collection, serverTimestamp, writeBatch, doc, query, where, addDoc, updateDoc } from 'firebase/firestore';
 import { parseISO, format, isPast } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
@@ -232,12 +232,12 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
+  const [isPayingBill, setIsPayingBill] = useState(false);
+  const { toast } = useToast();
 
-  // Fetch dependent data now that we have a valid receivable.
   const vendorQuery = useMemo(() => user ? doc(firestore, `users/${user.uid}/vendors`, receivable.vendorId) : null, [user, firestore, receivable.vendorId]);
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorQuery?.path);
 
-  // Query for payments in the root collection
   const paymentsQuery = useMemo(() => 
     query(
       collection(firestore, `payments`),
@@ -253,12 +253,42 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
     if (!payments) return [];
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
+  
+  const handlePayBill = async () => {
+      if (!user || !firestore) return;
+      
+      setIsPayingBill(true);
+      const receivableRef = doc(firestore, 'receivables', receivable.id);
+      
+      const updatedData = {
+          status: 'Paid' as const,
+          receivedAmount: receivable.amount, // Mark as fully paid
+          remainingAmount: 0,
+          // We could also set a `paidDate` field here if needed
+          dueDate: new Date().toISOString() // Set due date to today as it's paid
+      };
 
-  // Render a skeleton if dependent data is still loading.
+      try {
+          await updateDoc(receivableRef, updatedData);
+          toast({ title: 'Bill Paid!', description: 'The bill has been marked as paid.'});
+      } catch (error) {
+          const permissionError = new FirestorePermissionError({
+              path: receivableRef.path,
+              operation: 'update',
+              requestResourceData: updatedData,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+          toast({ title: 'Error', description: 'Failed to mark bill as paid. Please check permissions.', variant: 'destructive'});
+      } finally {
+          setIsPayingBill(false);
+      }
+  };
+
   if (isLoading || !vendor) {
     return <DetailPageSkeleton />;
   }
 
+  const isPayable = receivable.type === 'PAYABLE';
   const progressValue = receivable.amount > 0 ? ((receivable.receivedAmount || 0) / receivable.amount) * 100 : 0;
   const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' && receivable.status !== 'Paid' ? 'Overdue' : receivable.status;
 
@@ -274,47 +304,57 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
                         <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
                             {displayStatus}
                         </Badge>
-                        {receivable.invoiceId && <Badge variant="secondary" className="font-mono">{receivable.invoiceId}</Badge>}
+                        <Badge variant="secondary" className="font-mono">{isPayable ? 'BILL' : receivable.invoiceId || 'N/A'}</Badge>
                     </div>
                     <CardTitle className="text-3xl font-headline tracking-tight">
-                        ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor.name}</span>
+                        ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">{isPayable ? 'to' : 'from'} {vendor.name}</span>
                     </CardTitle>
                     <CardDescription className='mt-2'>
                         Due on {format(parseISO(receivable.dueDate), 'PPP')} &bull; {receivable.incomeType}
                     </CardDescription>
                 </div>
-                 <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
-                    <DialogTrigger asChild>
-                        <Button disabled={receivable.status === 'Received' || receivable.status === 'Paid'}>
-                            <PlusCircle className="mr-2 h-4 w-4" /> Add Payment
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Add Payment for Invoice {receivable.invoiceId}</DialogTitle>
-                            <DialogDescription>
-                                Record a new payment received for this invoice. The remaining balance will be updated automatically.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <AddPaymentForm receivable={receivable} onPaymentAdded={() => setIsAddPaymentOpen(false)} />
-                    </DialogContent>
-                </Dialog>
+                {isPayable ? (
+                    <Button onClick={handlePayBill} disabled={isPayingBill || receivable.status === 'Paid'}>
+                        {isPayingBill ? 'Processing...' : (receivable.status === 'Paid' ? 'Paid' : 'Record Payment')}
+                    </Button>
+                ) : (
+                    <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
+                        <DialogTrigger asChild>
+                            <Button disabled={receivable.status === 'Received' || receivable.status === 'Paid'}>
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Payment
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Add Payment for Invoice {receivable.invoiceId}</DialogTitle>
+                                <DialogDescription>
+                                    Record a new payment received for this invoice. The remaining balance will be updated automatically.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <AddPaymentForm receivable={receivable} onPaymentAdded={() => setIsAddPaymentOpen(false)} />
+                        </DialogContent>
+                    </Dialog>
+                )}
             </div>
           </CardHeader>
-          <CardContent className='pt-4'>
-            <div className='space-y-2'>
-                <Progress value={progressValue} className="h-2" />
-                <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>Received: ${receivable.receivedAmount.toLocaleString()}</span>
-                    <span>Remaining: ${receivable.remainingAmount.toLocaleString()}</span>
+          {!isPayable && (
+              <CardContent className='pt-4'>
+                <div className='space-y-2'>
+                    <Progress value={progressValue} className="h-2" />
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                        <span>Received: ${receivable.receivedAmount.toLocaleString()}</span>
+                        <span>Remaining: ${receivable.remainingAmount.toLocaleString()}</span>
+                    </div>
                 </div>
-            </div>
-            {receivable.notes && (
-                <div className="mt-4 text-sm text-muted-foreground border-l-2 pl-4 italic">
-                    {receivable.notes}
-                </div>
+              </CardContent>
+          )}
+           {receivable.notes && (
+                <CardContent>
+                    <div className="mt-4 text-sm text-muted-foreground border-l-2 pl-4 italic">
+                        {receivable.notes}
+                    </div>
+                </CardContent>
             )}
-          </CardContent>
         </Card>
         
         <div className="grid md:grid-cols-3 gap-8">
@@ -329,7 +369,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
             </Card>
             <Card>
                 <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Amount Received</CardTitle>
+                    <CardTitle className='text-sm font-medium'>Amount {isPayable ? 'Paid' : 'Received'}</CardTitle>
                     <TrendingUp className='h-4 w-4 text-green-500' />
                 </CardHeader>
                 <CardContent>
@@ -352,7 +392,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
           <CardHeader>
             <CardTitle>Payment History</CardTitle>
             <CardDescription>
-              A complete log of every payment made for this receivable.
+              A complete log of every payment made for this {isPayable ? 'bill' : 'invoice'}.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -378,7 +418,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
                 )) : (
                     <TableRow>
                         <TableCell colSpan={4} className="h-24 text-center">
-                            No payments have been recorded for this receivable yet.
+                            No payments have been recorded for this {isPayable ? 'bill' : 'invoice'} yet.
                         </TableCell>
                     </TableRow>
                 )}

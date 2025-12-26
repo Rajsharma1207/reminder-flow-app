@@ -144,7 +144,7 @@ export default function NewReceivablePage() {
         }
         
         const finalAmount = Number(totalAmount);
-        const finalPaid = isPartial ? Number(amountPaid) : (transactionType === 'PAYABLE' ? finalAmount : 0);
+        const finalPaid = isPartial ? Number(amountPaid) : 0;
         const finalRemaining = finalAmount - finalPaid;
 
         const newTransaction: Omit<Receivable, 'id'> = {
@@ -157,7 +157,7 @@ export default function NewReceivablePage() {
             dueDate: dueDate.toISOString(),
             incomeType: incomeType as Receivable['incomeType'],
             notes,
-            status: transactionType === 'PAYABLE' ? 'Paid' : (finalRemaining <= 0 ? 'Received' : (finalPaid > 0 ? 'Partially Received' : 'Pending')),
+            status: transactionType === 'PAYABLE' ? 'Pending' : (finalRemaining <= 0 ? 'Received' : (finalPaid > 0 ? 'Partially Received' : 'Pending')),
             createdAt: serverTimestamp(),
             type: transactionType,
         };

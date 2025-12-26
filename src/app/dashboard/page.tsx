@@ -162,7 +162,7 @@ export default function DashboardPage() {
   const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
 
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && user) {
       setIsForecastLoading(true);
       const historicalData = allPayments.map(p => ({
         date: p.paymentDate,
@@ -176,7 +176,7 @@ export default function DashboardPage() {
           .finally(() => setIsForecastLoading(false));
       } else {
         const todaysExpected = receivables
-          .filter(r => r.type === 'RECEIVABLE' && isToday(parseISO(r.dueDate)))
+          .filter(r => r.type === 'RECEIVABLE' && isToday(parseISO(r.dueDate)) && r.status !== 'Received')
           .reduce((sum, r) => sum + r.remainingAmount, 0);
         
         setForecast({
@@ -186,7 +186,7 @@ export default function DashboardPage() {
         setIsForecastLoading(false);
       }
     }
-  }, [isLoading, allPayments, receivables]);
+  }, [isLoading, allPayments, receivables, user]);
 
   const stats = useMemo(() => {
     if (isLoading) return { dailyCashFlow: 0, accountHealth: 100 };
@@ -196,7 +196,7 @@ export default function DashboardPage() {
       .reduce((sum, p) => sum + p.amount, 0);
       
     const dailyOutflows = receivables
-      .filter(r => r.type === 'PAYABLE' && (r.status === 'Paid') && r.dueDate && isToday(parseISO(r.dueDate)))
+      .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
       .reduce((sum, r) => sum + r.amount, 0);
 
     const dailyCashFlow = dailyInflows - dailyOutflows;
@@ -218,7 +218,7 @@ export default function DashboardPage() {
         return sum + Math.max(0, diffDays); // Only count overdue days
     }, 0);
     
-    const avgOverdueDays = totalDaysToPay / paidReceivables.length;
+    const avgOverdueDays = paidReceivables.length > 0 ? totalDaysToPay / paidReceivables.length : 0;
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth };
@@ -269,8 +269,8 @@ export default function DashboardPage() {
     if (isLoading) return [];
     return messageLogs
       .sort((a, b) => {
-          const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
-          const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
+          const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : (a.timestamp ? parseISO(a.timestamp).getTime() : 0);
+          const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : (b.timestamp ? parseISO(b.timestamp).getTime() : 0);
           return timeB - timeA;
       })
       .slice(0, 5)
@@ -443,7 +443,7 @@ export default function DashboardPage() {
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right text-muted-foreground">
-                                    {log.sentAt ? format(parseISO(log.sentAt), 'h:mm a') : ''}
+                                    {log.sentAt ? format(parseISO(log.sentAt), 'h:mm a') : (log.timestamp ? format(parseISO(log.timestamp), 'h:mm a') : '')}
                                 </TableCell>
                                 </TableRow>
                             );
