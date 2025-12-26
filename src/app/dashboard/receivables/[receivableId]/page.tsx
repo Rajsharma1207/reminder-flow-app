@@ -68,7 +68,6 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
         
         setIsLoading(true);
 
-        // This would typically be a Cloud Function transaction for atomicity
         const newReceivedAmount = receivable.receivedAmount + amount;
         const newRemainingAmount = receivable.amount - newReceivedAmount;
 

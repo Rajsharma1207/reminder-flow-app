@@ -111,7 +111,7 @@ export default function AutomationsPage() {
                         <TableRow>
                         <TableHead>Template Name</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead>Channel</TableHead>
+                        <TableHead>Channels</TableHead>
                         <TableHead>Message Preview</TableHead>
                         <TableHead>
                             <span className="sr-only">Actions</span>
@@ -127,7 +127,7 @@ export default function AutomationsPage() {
                                         {flow.status}
                                     </Badge>
                                 </TableCell>
-                                <TableCell>{flow.channel}</TableCell>
+                                <TableCell>{flow.channels.join(', ')}</TableCell>
                                 <TableCell className="text-muted-foreground truncate max-w-sm">{flow.message}</TableCell>
                                 <TableCell className="text-right">
                                     <DropdownMenu>
