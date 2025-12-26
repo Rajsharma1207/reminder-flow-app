@@ -221,25 +221,28 @@ function DetailPageSkeleton() {
 export default function ReceivableDetailPage() {
   const params = useParams();
   const receivableId = params.receivableId as string;
-  const router = useRouter();
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
 
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, `receivables`, receivableId);
-  // Defer fetching vendor and payments until receivable is loaded and we have the vendorId
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
-
-  // A single, robust loading state
-  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
+  // Fetch the main receivable document.
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
   
+  // Conditionally fetch dependent data only when the main receivable data is available.
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`);
+
+  // Create a unified loading state that waits for all data to be fetched.
+  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
+
+  // IMPORTANT: Use useEffect to trigger notFound() only after loading is complete.
+  // This prevents the race condition where notFound() is called on initial render.
   useEffect(() => {
-    // Only check for notFound after the main receivable has finished loading
+    // If loading is finished and the main receivable still doesn't exist, then it's a true 404.
     if (!receivableLoading && !receivable) {
-        notFound();
+      notFound();
     }
-  }, [receivableLoading, receivable]);
+  }, [receivable, receivableLoading]);
 
 
   const sortedPayments = useMemo(() => {
@@ -247,7 +250,7 @@ export default function ReceivableDetailPage() {
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
 
-  // Use the loading state to show the skeleton, and only render the main component when all data is ready.
+  // Render the skeleton if we are still loading or if the essential data is not yet available.
   if (isLoading || !receivable || !vendor) {
     return <DetailPageSkeleton />;
   }
@@ -274,7 +277,7 @@ export default function ReceivableDetailPage() {
                         {displayStatus}
                     </Badge>
                     <CardTitle className="text-3xl font-headline tracking-tight">
-                        ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor?.name || '...'}</span>
+                        ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor.name}</span>
                     </CardTitle>
                     <CardDescription className='mt-2'>
                         Due on {format(parseISO(receivable.dueDate), 'PPP')} &bull; {receivable.incomeType}
@@ -385,4 +388,3 @@ export default function ReceivableDetailPage() {
   );
 }
 
-    
