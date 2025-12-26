@@ -1,19 +1,14 @@
 
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { signOutUser } from '@/firebase/auth/auth';
-import { useFirebase, useUser, useCollection } from '@/firebase';
-import { useUserProfile } from '@/firebase/hooks/useUserProfile';
+import { useFirebase, useUser, useUserProfile } from '@/firebase';
 import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X } from 'lucide-react';
 import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -50,7 +45,6 @@ function SettingsSkeleton() {
         </CardHeader>
         <CardContent className="space-y-6">
           <Skeleton className="h-8 w-full" />
-          <Separator />
           <Skeleton className="h-8 w-1/2" />
         </CardContent>
       </Card>
@@ -124,7 +118,6 @@ function ActivitySkeleton() {
 
 export default function SettingsPage() {
   const { toast } = useToast();
-  const router = useRouter();
   const { user } = useUser();
   const { firestore } = useFirebase();
   const { profile, loading: profileLoading } = useUserProfile();
@@ -245,23 +238,6 @@ export default function SettingsPage() {
     });
   };
 
-  const handleSignOut = async () => {
-    try {
-      await signOutUser();
-      toast({
-        title: 'Logged Out',
-        description: 'You have been successfully logged out.',
-      });
-      router.push('/');
-    } catch (error: any) {
-       toast({
-        title: 'Logout Failed',
-        description: error.message || 'An unexpected error occurred.',
-        variant: 'destructive',
-      });
-    }
-  };
-  
   const handleExport = () => {
     if (filteredLogs.length === 0) {
       toast({
@@ -341,23 +317,24 @@ export default function SettingsPage() {
     <div className="w-full max-w-4xl mx-auto pb-24">
       <header className="mb-8 flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
+          <h1 className="text-3xl font-bold font-headline tracking-tight">Account Settings</h1>
           <p className="text-muted-foreground">
             Manage your account and application settings.
           </p>
-        </div>
-        <div>
-          <ThemeToggle />
         </div>
       </header>
 
       <div className="grid gap-8">
         <Card>
             <CardHeader>
-                <CardTitle>Preferences</CardTitle>
-                <CardDescription>Customize your user experience.</CardDescription>
+                <CardTitle>User Profile</CardTitle>
+                <CardDescription>Manage your public profile and language preferences.</CardDescription>
             </CardHeader>
             <CardContent className='space-y-6'>
+                <div className="space-y-2">
+                    <Label>Display Name</Label>
+                    <Input defaultValue={profile?.displayName || ''} />
+                </div>
                 <div className="space-y-2">
                     <Label htmlFor="language">Language</Label>
                     <Select 
@@ -377,7 +354,6 @@ export default function SettingsPage() {
                             <SelectItem value="hi">हिन्दी</SelectItem>
                         </SelectContent>
                     </Select>
-                    <p className="text-sm text-muted-foreground">Choose your preferred language.</p>
                 </div>
             </CardContent>
         </Card>
@@ -586,10 +562,10 @@ export default function SettingsPage() {
         
         <Card>
             <CardHeader>
-                <CardTitle>Account & Billing</CardTitle>
-                <CardDescription>Manage your subscription, billing details, and log out.</CardDescription>
+                <CardTitle>Billing</CardTitle>
+                <CardDescription>Manage your subscription and billing details.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent>
                 <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
                     <div>
                         <p className="font-semibold">Pro Plan</p>
@@ -597,11 +573,6 @@ export default function SettingsPage() {
                     </div>
                     <Button>Manage Subscription</Button>
                 </div>
-                <Separator />
-                <Button variant="outline" onClick={handleSignOut}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Log Out
-                </Button>
             </CardContent>
         </Card>
 

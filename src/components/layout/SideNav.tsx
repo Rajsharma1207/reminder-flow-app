@@ -41,7 +41,7 @@ export default function SideNav() {
             ))}
           </ul>
         </nav>
-        <div className="mt-auto p-4 border-t">
+        <div className="mt-auto p-2 border-t">
           <UserProfileButton />
         </div>
       </div>

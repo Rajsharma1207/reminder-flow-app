@@ -1,5 +1,5 @@
 
-import { Home, Users, Workflow, Settings, Receipt, FileText, Activity } from 'lucide-react';
+import { Home, Users, Workflow, FileText, Activity } from 'lucide-react';
 
 export const navItems = [
   { href: '/dashboard', label: 'Home', icon: Home },
@@ -7,5 +7,4 @@ export const navItems = [
   { href: '/dashboard/vendors', label: 'Vendors', icon: Users },
   { href: '/dashboard/flows', label: 'Automations', icon: Workflow },
   { href: '/dashboard/activity', label: 'Activity', icon: Activity },
-  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];

@@ -1,29 +1,25 @@
 'use client';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { navItems } from './nav-config';
 import { cn } from '@/lib/utils';
 import { AppIcon } from '../icons/AppIcon';
-import { Button } from '../ui/button';
-import { UserProfileButton } from './UserProfileButton';
-import { Sheet, SheetContent, SheetTrigger } from '../ui/sheet';
-import { Menu } from 'lucide-react';
+import { UserProfileMenu } from './UserProfileMenu';
 
 function MobileHeader() {
   return (
     <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm sm:hidden">
-        <Link
-            href="/dashboard"
-            className="flex items-center gap-2 font-semibold"
-        >
-            <AppIcon className="h-6 w-6 text-primary" />
-            <span className="font-headline text-lg">ReminderFlow</span>
-        </Link>
-        {/* The user profile button on mobile now shows more info, so it has a different layout */}
+      <UserProfileMenu triggerType="mobile" />
+      <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+        <AppIcon className="h-6 w-6 text-primary" />
+        <span className="font-headline text-lg">ReminderFlow</span>
+      </Link>
+      <div className="w-10"></div>
+      {/* Spacer to balance the header */}
     </header>
   );
 }
-
 
 export default function MobileNav() {
   const pathname = usePathname();
@@ -39,7 +35,10 @@ export default function MobileNav() {
               href={href}
               className={cn(
                 'flex flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors',
-                (pathname === href || (href !== '/dashboard' && pathname.startsWith(href))) ? 'text-primary' : 'hover:text-primary'
+                pathname === href ||
+                  (href !== '/dashboard' && pathname.startsWith(href))
+                  ? 'text-primary'
+                  : 'hover:text-primary'
               )}
             >
               <Icon className="h-5 w-5" />
