@@ -301,8 +301,8 @@ export default function NewAutomationPage() {
                                                     min="1" 
                                                     max="31" 
                                                     className="w-20 h-8"
-                                                    value={schedule.monthDay}
-                                                    onChange={(e) => handleScheduleChange('monthDay', parseInt(e.target.value, 10))}
+                                                    value={schedule.monthDay || ''}
+                                                    onChange={(e) => handleScheduleChange('monthDay', parseInt(e.target.value, 10) || 1)}
                                                     disabled={schedule.monthOption !== 'specific_date'}
                                                 />
                                             </Label>
