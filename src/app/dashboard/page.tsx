@@ -314,9 +314,9 @@ export default function DashboardPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold flex items-center gap-2">{card.value} {card.badge && <Badge variant="outline" className="text-xs border-primary/50 text-primary">{card.badge}</Badge>}</div>
-                    <p className="text-xs text-muted-foreground truncate h-4">
+                    <div className="text-xs text-muted-foreground truncate h-4">
                       {card.description}
-                    </p>
+                    </div>
                   </CardContent>
                 </Card>
               ))}
