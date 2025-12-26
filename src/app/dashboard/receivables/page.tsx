@@ -41,12 +41,11 @@ import {
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import { query, collection, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { query, collection, where } from 'firebase/firestore';
 import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 import { Progress } from '@/components/ui/progress';
+import { useVendor } from '@/contexts/VendorContext';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -193,9 +192,9 @@ export default function ReceivablesPage() {
   const { user } = useUser();
   const { toast } = useToast();
   const router = useRouter();
-  const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const { deleteVendor, loading: isDeleting } = useVendor();
 
+  const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
 
   const receivablesQuery = useMemo(() => {
     if (!user) return null;
@@ -249,40 +248,17 @@ export default function ReceivablesPage() {
     setVendorToDelete({ id: vendorId, name: vendorName });
   };
 
-  const handleDeleteVendor = async () => {
+  const handleConfirmDelete = async () => {
     if (!user || !firestore || !vendorToDelete) return;
-    
-    setIsDeleting(true);
 
-    const vendorRef = doc(firestore, 'users', user.uid, 'vendors', vendorToDelete.id);
-    // Find all receivables associated with this vendor
-    const receivablesToDelete = receivables.filter(r => r.vendorId === vendorToDelete.id);
-
-    const batch = writeBatch(firestore);
-
-    // Delete the vendor document
-    batch.delete(vendorRef);
-
-    // Delete all associated receivables
-    receivablesToDelete.forEach(receivable => {
-        const receivableRef = doc(firestore, 'receivables', receivable.id);
-        batch.delete(receivableRef);
-    });
-    
     try {
-        await batch.commit();
+        await deleteVendor(vendorToDelete.id);
         toast({ title: 'Vendor Deleted', description: `Vendor "${vendorToDelete.name}" and all their transactions have been removed.`})
-    } catch(serverError) {
-      console.error("Error deleting vendor and transactions:", serverError);
-      const permissionError = new FirestorePermissionError({
-        path: vendorRef.path,
-        operation: 'delete',
-      });
-      errorEmitter.emit('permission-error', permissionError);
+    } catch(error) {
+      console.error("Error deleting vendor and transactions:", error);
       toast({ title: 'Error', description: 'Failed to delete vendor. Check permissions and try again.', variant: 'destructive'});
     } finally {
         setVendorToDelete(null);
-        setIsDeleting(false);
     }
   };
 
@@ -362,7 +338,7 @@ export default function ReceivablesPage() {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteVendor} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
                     {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {isDeleting ? 'Deleting...' : 'Delete Vendor'}
                 </AlertDialogAction>
