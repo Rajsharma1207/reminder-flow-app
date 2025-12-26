@@ -24,7 +24,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
-import { collection, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
+import { collection, serverTimestamp, writeBatch, doc, query } from 'firebase/firestore';
 import { parseISO, format, isPast } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -409,3 +409,5 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
+
+    
