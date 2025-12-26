@@ -250,9 +250,12 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
           <CardHeader>
             <div className="flex justify-between items-start">
                 <div>
-                    <Badge variant="outline" className={cn("font-semibold mb-2", statusStyles[displayStatus])}>
-                        {displayStatus}
-                    </Badge>
+                    <div className="flex items-center gap-4 mb-2">
+                        <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
+                            {displayStatus}
+                        </Badge>
+                        {receivable.invoiceId && <Badge variant="secondary" className="font-mono">{receivable.invoiceId}</Badge>}
+                    </div>
                     <CardTitle className="text-3xl font-headline tracking-tight">
                         ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">from {vendor.name}</span>
                     </CardTitle>
@@ -408,3 +411,5 @@ export default function ReceivableDetailPage() {
     </div>
   );
 }
+
+    

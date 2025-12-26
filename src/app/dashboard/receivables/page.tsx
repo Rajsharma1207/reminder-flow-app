@@ -218,6 +218,7 @@ export default function ReceivablesPage() {
                                                         <TableHeader>
                                                             <TableRow>
                                                                 <TableHead className="w-[50px]">Type</TableHead>
+                                                                <TableHead>Invoice #</TableHead>
                                                                 <TableHead>Due Date</TableHead>
                                                                 <TableHead>Status</TableHead>
                                                                 <TableHead className="w-[200px]">Progress</TableHead>
@@ -236,6 +237,7 @@ export default function ReceivablesPage() {
                                                                         <TableCell>
                                                                             {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
                                                                         </TableCell>
+                                                                        <TableCell className="font-mono text-muted-foreground">{item.invoiceId || 'N/A'}</TableCell>
                                                                         <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
                                                                         <TableCell>
                                                                             <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>

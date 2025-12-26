@@ -37,6 +37,18 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 const incomeTypes = ["Client Payment", "Commission", "Rent", "Loan Recovery", "Other"];
 const expenseTypes = ["Software", "Marketing", "Travel", "Office Supplies", "Other"];
 
+function generateInvoiceId(existingReceivables: Receivable[]): string {
+    const invoiceNumbers = existingReceivables
+        .filter(r => r.invoiceId && r.invoiceId.startsWith('INV-'))
+        .map(r => parseInt(r.invoiceId.replace('INV-', ''), 10))
+        .filter(n => !isNaN(n));
+
+    const maxNumber = invoiceNumbers.length > 0 ? Math.max(...invoiceNumbers) : 0;
+    const nextNumber = maxNumber + 1;
+    return `INV-${String(nextNumber).padStart(3, '0')}`;
+}
+
+
 export default function NewReceivablePage() {
     const { vendors, loading: vendorsLoading } = useVendor();
     const router = useRouter();
@@ -51,6 +63,7 @@ export default function NewReceivablePage() {
 
     const [transactionType, setTransactionType] = useState<Receivable['type']>('RECEIVABLE');
     const [vendorId, setVendorId] = useState<string>('');
+    const [invoiceId, setInvoiceId] = useState('');
     const [totalAmount, setTotalAmount] = useState<number | ''>('');
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date());
     const [incomeType, setIncomeType] = useState<string>('');
@@ -67,6 +80,16 @@ export default function NewReceivablePage() {
             router.replace('/dashboard/receivables/new', { scroll: false });
         }
     }, [searchParams, router]);
+
+    // Effect to generate invoice ID
+     useEffect(() => {
+        if (!receivablesLoading && allReceivables && transactionType === 'RECEIVABLE') {
+            setInvoiceId(generateInvoiceId(allReceivables));
+        } else {
+            setInvoiceId('');
+        }
+    }, [receivablesLoading, allReceivables, transactionType]);
+
 
     const remainingBalance = useMemo(() => {
         if (isPartial) {
@@ -115,6 +138,10 @@ export default function NewReceivablePage() {
             toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
             return;
         }
+        if (transactionType === 'RECEIVABLE' && !invoiceId) {
+             toast({ title: 'Invoice ID is required.', variant: 'destructive' });
+            return;
+        }
         
         const finalAmount = Number(totalAmount);
         const finalPaid = isPartial ? Number(amountPaid) : (transactionType === 'PAYABLE' ? finalAmount : 0);
@@ -123,7 +150,7 @@ export default function NewReceivablePage() {
         const newTransaction: Omit<Receivable, 'id'> = {
             ownerUid: user.uid,
             vendorId,
-            invoiceId: '', // Added for future use
+            invoiceId: transactionType === 'RECEIVABLE' ? invoiceId : '',
             amount: finalAmount,
             receivedAmount: finalPaid,
             remainingAmount: finalRemaining,
@@ -213,6 +240,14 @@ export default function NewReceivablePage() {
                                     loading={isLoading}
                                 />
                             </div>
+                            
+                            {transactionType === 'RECEIVABLE' && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="invoiceId">Invoice Number</Label>
+                                    <Input id="invoiceId" value={invoiceId} onChange={e => setInvoiceId(e.target.value)} />
+                                </div>
+                            )}
+
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="amount">Total Amount</Label>
@@ -248,13 +283,13 @@ export default function NewReceivablePage() {
                             
                             
                             <div className="flex items-center space-x-2">
-                                <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} />
+                                <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} disabled={isPayable} />
                                 <Label htmlFor="is-partial" className="font-normal">
-                                    {isPayable ? 'This is a partial payment' : 'This is a partial receipt'}
+                                    This is a partial receipt
                                 </Label>
                             </div>
 
-                            {isPartial && (
+                            {isPartial && !isPayable && (
                                 <Card className="bg-muted/50 p-4">
                                     <div className="space-y-4">
                                         {suggestion && (
@@ -265,7 +300,7 @@ export default function NewReceivablePage() {
                                         )}
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="amount-paid">Amount {isPayable ? 'Paid' : 'Received'}</Label>
+                                                <Label htmlFor="amount-paid">Amount Received</Label>
                                                 <Input id="amount-paid" type="number" placeholder="e.g. 500" value={amountPaid} onChange={e => setAmountPaid(parseFloat(e.target.value) || '')} />
                                             </div>
                                             <div className="space-y-2">
@@ -283,8 +318,8 @@ export default function NewReceivablePage() {
                                             <AlertDescription>
                                                 There's a remaining balance. Would you like to create a reminder for it?
                                                 <div className="flex gap-2 mt-3">
-                                                    <Button size="sm" variant="outline" asChild>
-                                                        <Link href="/dashboard/flows"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
+                                                    <Button size="sm" asChild>
+                                                        <Link href="/dashboard/flows/new"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
                                                     </Button>
                                                 </div>
                                             </AlertDescription>
@@ -321,3 +356,5 @@ export default function NewReceivablePage() {
         </div>
     );
 }
+
+    
