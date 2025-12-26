@@ -71,13 +71,13 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
         const newReceivedAmount = receivable.receivedAmount + amount;
         const newRemainingAmount = receivable.amount - newReceivedAmount;
 
-        let newStatus: Receivable['status'] = 'Partially Received';
+        let newStatus: Receivable['status'];
         if (newRemainingAmount <= 0) {
             newStatus = 'Received';
         } else if (isPast(parseISO(receivable.dueDate))) {
             newStatus = 'Overdue';
         } else {
-            newStatus = receivable.status; // Keep pending if not overdue
+            newStatus = 'Partially Received';
         }
 
         const batch = writeBatch(firestore);
@@ -227,14 +227,15 @@ export default function ReceivableDetailPage() {
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
 
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, `receivables`, receivableId);
+  // Defer fetching vendor and payments until receivable is loaded and we have the vendorId
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `receivables/${receivableId}/payments`, receivableId);
 
-  const isLoading = receivableLoading || (receivable && (vendorLoading || paymentsLoading));
+  // A single, robust loading state
+  const isLoading = receivableLoading || vendorLoading || paymentsLoading;
   
   useEffect(() => {
-    // If loading for the main receivable document is finished and it's not found,
-    // then it's a 404.
+    // Only check for notFound after the main receivable has finished loading
     if (!receivableLoading && !receivable) {
         notFound();
     }
@@ -246,7 +247,8 @@ export default function ReceivableDetailPage() {
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
 
-  if (isLoading || !receivable) {
+  // Use the loading state to show the skeleton, and only render the main component when all data is ready.
+  if (isLoading || !receivable || !vendor) {
     return <DetailPageSkeleton />;
   }
 
