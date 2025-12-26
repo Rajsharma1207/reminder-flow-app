@@ -40,8 +40,11 @@ export default function NewReceivablePage() {
     const { user, loading: userLoading } = useUser();
     const { toast } = useToast();
     
-    const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `automations`, user?.uid);
-    const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid);
+    const automationsQuery = useMemo(() => user ? collection(firestore, `automations`) : null, [user, firestore]);
+    const receivablesQuery = useMemo(() => user ? collection(firestore, `receivables`) : null, [user, firestore]);
+    
+    const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, `automations`, user?.uid, automationsQuery);
+    const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
 
     const [vendorId, setVendorId] = useState<string>('');
     const [totalAmount, setTotalAmount] = useState<number | ''>('');
@@ -57,11 +60,11 @@ export default function NewReceivablePage() {
         if (isPartial) {
             return (Number(totalAmount) || 0) - (Number(amountPaid) || 0);
         }
-        return 0;
+        return (Number(totalAmount) || 0);
     }, [totalAmount, amountPaid, isPartial]);
 
     useEffect(() => {
-        if (vendorId && allReceivables.length > 0) {
+        if (vendorId && allReceivables.length > 0 && totalAmount) {
             const vendorHistory = allReceivables
                 .filter(r => r.vendorId === vendorId && r.receivedAmount > 0 && r.receivedAmount < r.amount)
                 .slice(-3);
@@ -78,6 +81,8 @@ export default function NewReceivablePage() {
                     });
                     setIsPartial(true);
                     setAmountPaid(parseFloat(suggestedPaidAmount.toFixed(2)));
+                } else {
+                     setSuggestion(null);
                 }
             } else {
                 setSuggestion(null);
@@ -100,7 +105,7 @@ export default function NewReceivablePage() {
         }
         
         const finalAmount = Number(totalAmount);
-        const finalPaid = isPartial ? Number(amountPaid) : finalAmount;
+        const finalPaid = isPartial ? Number(amountPaid) : 0;
         const finalRemaining = finalAmount - finalPaid;
 
         const newReceivable: Omit<Receivable, 'id'> = {
@@ -113,7 +118,7 @@ export default function NewReceivablePage() {
             dueDate: dueDate.toISOString(),
             incomeType,
             notes,
-            status: finalRemaining <= 0 ? 'Received' : 'Partially Received',
+            status: finalRemaining <= 0 ? 'Received' : (finalPaid > 0 ? 'Partially Received' : 'Pending'),
             createdAt: serverTimestamp(),
         };
 
