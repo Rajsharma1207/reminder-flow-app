@@ -339,50 +339,55 @@ export default function SettingsPage() {
 
   return (
     <div className="w-full max-w-4xl mx-auto">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account and application settings.
-        </p>
+      <header className="mb-8 flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold font-headline tracking-tight">Settings</h1>
+          <p className="text-muted-foreground">
+            Manage your account and application settings.
+          </p>
+        </div>
+        <div className="sm:hidden">
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className="grid gap-8">
         <Card>
-          <CardHeader>
-            <CardTitle>Appearance</CardTitle>
-            <CardDescription>Customize the look and feel of the application.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="dark-mode">Dark Mode</Label>
-                <p className="text-sm text-muted-foreground">Toggle between light and dark themes.</p>
-              </div>
-              <ThemeToggle />
-            </div>
-            <Separator className="my-6" />
-            <div className="space-y-2">
-                <Label htmlFor="language">Language</Label>
-                <Select 
-                    value={language} 
-                    onValueChange={(value) => {
-                        setLanguage(value);
-                        handleSettingUpdate('language', value);
-                    }}
-                >
-                    <SelectTrigger id="language" className="w-[200px]">
-                        <SelectValue placeholder="Select language" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="en">English</SelectItem>
-                        <SelectItem value="es">Español</SelectItem>
-                        <SelectItem value="fr">Français</SelectItem>
-                        <SelectItem value="hi">हिन्दी</SelectItem>
-                    </SelectContent>
-                </Select>
-                 <p className="text-sm text-muted-foreground">Choose your preferred language.</p>
-            </div>
-          </CardContent>
+            <CardHeader>
+                <CardTitle>Preferences</CardTitle>
+                <CardDescription>Customize your user experience.</CardDescription>
+            </CardHeader>
+            <CardContent className='space-y-6'>
+                <div className="hidden sm:flex items-center justify-between">
+                    <div>
+                        <Label htmlFor="dark-mode">Dark Mode</Label>
+                        <p className="text-sm text-muted-foreground">Toggle between light and dark themes.</p>
+                    </div>
+                    <ThemeToggle />
+                </div>
+                 <Separator className="my-6 hidden sm:block" />
+                <div className="space-y-2">
+                    <Label htmlFor="language">Language</Label>
+                    <Select 
+                        value={language} 
+                        onValueChange={(value) => {
+                            setLanguage(value);
+                            handleSettingUpdate('language', value);
+                        }}
+                    >
+                        <SelectTrigger id="language" className="w-[200px]">
+                            <SelectValue placeholder="Select language" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="en">English</SelectItem>
+                            <SelectItem value="es">Español</SelectItem>
+                            <SelectItem value="fr">Français</SelectItem>
+                            <SelectItem value="hi">हिन्दी</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p className="text-sm text-muted-foreground">Choose your preferred language.</p>
+                </div>
+            </CardContent>
         </Card>
 
         <Card>
@@ -612,3 +617,5 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+    
