@@ -182,9 +182,15 @@ export default function DashboardPage() {
   const stats = useMemo(() => {
     if (isLoading) return { dailyCashFlow: 0, accountHealth: 0 };
     
-    const dailyCashFlow = payments
+    const inflows = payments
       .filter(p => isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
+
+    const outflows = receivables
+        .filter(r => r.type === 'PAYABLE' && r.dueDate && isToday(parseISO(r.dueDate)))
+        .reduce((sum, r) => sum + r.amount, 0);
+
+    const dailyCashFlow = inflows - outflows;
 
     const paidReceivables = receivables.filter(r => r.status === 'Received');
     if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100 };
@@ -462,4 +468,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
