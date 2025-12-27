@@ -2,10 +2,8 @@
 'use server';
 import React, { Suspense } from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getVendorDetailPageData } from './data-access';
 import VendorDetailClient from './VendorDetailClient';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -26,13 +24,11 @@ function VendorDetailSkeleton() {
 
 export default async function VendorDetailPage({ params }: { params: { vendorId: string } }) {
   const { vendorId } = params;
-  const data = await getVendorDetailPageData(vendorId);
-  
-  if (!data) {
-    notFound();
-  }
-  
-  const { vendor, allReceivables, allPayments } = data;
+
+  // This server component now only renders the client component boundary.
+  // The client component, VendorDetailClient, is responsible for fetching
+  // its own data, showing a loading skeleton, and handling not-found states.
+  // This resolves the 404 error caused by unreliable server-side auth checks.
 
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
@@ -45,11 +41,7 @@ export default async function VendorDetailPage({ params }: { params: { vendorId:
       </header>
       <main className="flex flex-col gap-8">
         <Suspense fallback={<VendorDetailSkeleton />}>
-            <VendorDetailClient 
-                vendor={vendor} 
-                allReceivables={allReceivables} 
-                allPayments={allPayments} 
-            />
+            <VendorDetailClient vendorId={vendorId} />
         </Suspense>
       </main>
     </div>

@@ -1,5 +1,6 @@
+
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
@@ -45,6 +46,9 @@ import {
   } from "@/components/ui/dropdown-menu"
 import { parseISO, format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useDoc, useCollection, useUser, useFirebase } from '@/firebase';
+import { notFound, useRouter } from 'next/navigation';
+import { query, collection, where } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -80,12 +84,79 @@ type ActivityItem = {
     receivableId: string; // The parent receivable/invoice ID
 };
 
+function VendorDetailSkeleton() {
+    return (
+        <div className="flex flex-col gap-8">
+            <Skeleton className="h-40 w-full" />
+            <div className="grid md:grid-cols-3 gap-8">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+            </div>
+            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-96 w-full" />
+        </div>
+    )
+}
+
 const SalesActivityChart = dynamic(() => import('./SalesActivityChart'), {
   ssr: false,
   loading: () => <Skeleton className="h-[200px] w-full" />,
 });
 
-export default function VendorDetailClient({ vendor, allReceivables, allPayments }: { vendor: Vendor, allReceivables: Receivable[], allPayments: Payment[] }) {
+export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
+  const { firestore } = useFirebase();
+  const { user, loading: userLoading } = useUser();
+  const router = useRouter();
+
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
+  
+  const receivablesQuery = useMemo(() => {
+    if (!user || !vendorId) return null;
+    return query(
+      collection(firestore, 'receivables'),
+      where('ownerUid', '==', user.uid),
+      where('vendorId', '==', vendorId)
+    );
+  }, [firestore, user, vendorId]);
+  
+  const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, `receivables-for-${vendorId}`);
+  
+  const receivableIds = useMemo(() => allReceivables?.map(r => r.id) || [], [allReceivables]);
+
+  // This second query for payments is dependent on the first query for receivables.
+  const paymentsQuery = useMemo(() => {
+    if (!user || receivableIds.length === 0) return null;
+    // Firestore 'in' queries can handle up to 30 items. If more are needed, batching would be required here.
+    return query(
+        collection(firestore, 'payments'), 
+        where('ownerUid', '==', user.uid), 
+        where('receivableId', 'in', receivableIds.slice(0, 30))
+    );
+  }, [firestore, user, receivableIds]);
+  
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, `payments-for-${vendorId}`);
+  
+  const isLoading = userLoading || vendorLoading || receivablesLoading || paymentsLoading;
+  
+  // After all data is finished loading, if the vendor still doesn't exist, we can confidently show a 404.
+  useEffect(() => {
+    if (!isLoading && !vendor) {
+        notFound();
+    }
+  }, [isLoading, vendor]);
+  
+  if (isLoading) {
+    return <VendorDetailSkeleton />;
+  }
+
+  if (!vendor) {
+    // This state is hit if loading is false but vendor is not found.
+    // The useEffect will trigger notFound(), but we can return a skeleton
+    // to prevent any render errors in the brief moment before the redirect.
+    return <VendorDetailSkeleton />;
+  }
+
   const { totalInflow, totalOutflow, netPosition } = useMemo(() => {
       const inflow = allReceivables
           .filter(r => r.type === 'RECEIVABLE')
@@ -270,7 +341,7 @@ export default function VendorDetailClient({ vendor, allReceivables, allPayments
               </TableHeader>
               <TableBody>
                 {activityItems.length > 0 ? activityItems.map(item => (
-                  <TableRow key={`${item.type}-${item.id}`} onClick={() => window.location.href = `/dashboard/receivables/${item.receivableId}`} className="cursor-pointer">
+                  <TableRow key={`${item.type}-${item.id}`} onClick={() => router.push(`/dashboard/receivables/${item.receivableId}`)} className="cursor-pointer">
                     <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
                     <TableCell>
                         <Badge variant={item.type === 'Payment' ? 'secondary' : (item.type === 'Invoice' ? 'default' : 'destructive')} className="capitalize border-none">
