@@ -43,9 +43,9 @@ import {
     AlertDialogTitle,
   } from '@/components/ui/alert-dialog';
 import { useVendor } from '@/contexts/VendorContext';
-import { useCollection, useUser, useFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AddVendorButton } from './AddVendorButton';
+import { useUser } from '@/firebase';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -63,7 +63,7 @@ function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, aut
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
 
   const handleLinkClick = () => {
-    sessionStorage.setItem('currentVendor', JSON.stringify(vendor));
+    // No-op, navigation is handled by Link component
   }
   
   const handleDropdownClick = (e: React.MouseEvent) => {
@@ -185,11 +185,8 @@ function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, aut
 }
 
 
-export default function VendorList() {
-  const { vendors, addVendor, deleteVendor, loading: vendorsLoading } = useVendor();
-  const { firestore } = useFirebase();
-  const { user } = useUser();
-  const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, user?.uid ? `users/${user.uid}/automations` : undefined, user?.uid);
+export default function VendorList({ vendors, automations }: { vendors: Vendor[], automations: Automation[] }) {
+  const { deleteVendor } = useVendor();
   const { toast } = useToast();
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
@@ -222,28 +219,6 @@ export default function VendorList() {
   const getAutomationCountForVendor = (vendorId: string) => {
     if (!automations) return 0;
     return automations.filter(auto => auto.vendors?.includes(vendorId)).length;
-  }
-
-  const isLoading = vendorsLoading || automationsLoading;
-
-  if (isLoading) {
-    return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {[...Array(8)].map((_, i) => (
-            <Card key={i} className="shadow-sm">
-              <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-full bg-muted/50 animate-pulse" />
-                      <div className="flex-1 space-y-2">
-                          <div className="h-5 w-3/4 rounded-md bg-muted/50 animate-pulse" />
-                          <div className="h-4 w-1/2 rounded-md bg-muted/50 animate-pulse" />
-                      </div>
-                  </div>
-              </CardContent>
-            </Card>
-        ))}
-      </div>
-    )
   }
 
   return (

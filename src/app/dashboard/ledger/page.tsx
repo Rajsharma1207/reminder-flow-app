@@ -7,6 +7,11 @@ import Link from 'next/link';
 import { PlusCircle, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { getFirestore, collection, query, where, getDocs } from 'firebase/firestore';
+import { getAuth } from 'firebase/auth';
+import { firebaseApp } from '@/firebase/config';
+import type { Receivable, Vendor, Payment } from '@/lib/types';
+import { unstable_noStore as noStore } from 'next/cache';
 
 function LedgerSkeleton() {
     return (
@@ -44,7 +49,38 @@ function LedgerSkeleton() {
     );
 }
 
+async function getLedgerData(uid: string) {
+    noStore();
+    const firestore = getFirestore(firebaseApp);
+    
+    const receivablesQuery = query(collection(firestore, `receivables`), where('ownerUid', '==', uid));
+    const paymentsQuery = query(collection(firestore, 'payments'), where('ownerUid', '==', uid));
+    const vendorsQuery = query(collection(firestore, `users/${uid}/vendors`));
+
+    const [receivablesSnap, paymentsSnap, vendorsSnap] = await Promise.all([
+        getDocs(receivablesQuery),
+        getDocs(paymentsQuery),
+        getDocs(vendorsQuery)
+    ]);
+    
+    const receivables = receivablesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Receivable[];
+    const payments = paymentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Payment[];
+    const vendors = vendorsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Vendor[];
+
+    return { receivables, payments, vendors };
+}
+
 export default async function LedgerPage() {
+    const auth = getAuth(firebaseApp);
+    const user = auth.currentUser;
+
+    if (!user) {
+        // This should be handled by layout protection, but as a safeguard.
+        return <LedgerSkeleton />;
+    }
+
+    const { receivables, payments, vendors } = await getLedgerData(user.uid);
+    
     return (
         <div className="flex min-h-screen w-full flex-col">
             <header className="mb-8 flex items-center justify-between">
@@ -62,7 +98,7 @@ export default async function LedgerPage() {
             </header>
             <main>
                 <Suspense fallback={<LedgerSkeleton />}>
-                    <LedgerPageClient />
+                    <LedgerPageClient receivables={receivables} vendors={vendors} payments={payments} />
                 </Suspense>
             </main>
         </div>

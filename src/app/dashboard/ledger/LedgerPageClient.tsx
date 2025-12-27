@@ -1,4 +1,3 @@
-
 'use client';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -39,8 +38,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor, Payment } from '@/lib/types';
-import { useCollection, useUser, useFirebase } from '@/firebase';
-import { query, collection, where } from 'firebase/firestore';
+import { useUser, useFirebase } from '@/firebase';
 import { parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
@@ -123,26 +121,14 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
 }
 
 
-export default function LedgerPageClient() {
-  const { firestore } = useFirebase();
-  const { user, loading: userLoading } = useUser();
+export default function LedgerPageClient({ receivables, vendors, payments }: { receivables: Receivable[], vendors: Vendor[], payments: Payment[] }) {
   const { toast } = useToast();
   const { deleteVendor, loading: isDeleting } = useVendor();
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
-
-  const receivablesQuery = useMemo(() => user ? query(collection(firestore, `receivables`), where('ownerUid', '==', user.uid)) : null, [firestore, user]);
-  const paymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [firestore, user]);
-  const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [firestore, user]);
-
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid, vendorsQuery);
-
-  const isLoading = userLoading || receivablesLoading || vendorsLoading || paymentsLoading;
   
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (isLoading || !vendors.length) return [];
+    if (!vendors.length) return [];
     
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
@@ -188,14 +174,14 @@ export default function LedgerPageClient() {
         }
     }).sort((a,b) => b.netPosition - a.netPosition);
 
-  }, [receivables, vendors, payments, isLoading]);
+  }, [receivables, vendors, payments]);
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
   };
 
   const handleConfirmDelete = async () => {
-    if (!user || !firestore || !vendorToDelete) return;
+    if (!vendorToDelete) return;
 
     try {
         await deleteVendor(vendorToDelete.id);
@@ -229,16 +215,7 @@ export default function LedgerPageClient() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isLoading ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="h-24 text-center">
-                                    <div className="flex items-center justify-center">
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        Loading vendor statements...
-                                    </div>
-                                </TableCell>
-                        </TableRow>
-                        ) : vendorLedger.length > 0 ? (
+                        {vendorLedger.length > 0 ? (
                             vendorLedger.map((entry) => (
                             <VendorLedgerRow key={entry.vendor.id} ledgerEntry={entry} onDelete={handleDeleteRequest} />
                             ))
