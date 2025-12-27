@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useSearchParams } from 'next/navigation';
 import { useFirebase, useUser, useCollection } from '@/firebase';
 import { useVendor } from '@/contexts/VendorContext';
+import { collection, query, where } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -93,9 +94,22 @@ export default function ActivityPageClient() {
     const { user, loading: userLoading } = useUser();
     const { vendors, loading: vendorsLoading } = useVendor();
     
-    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid);
-    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid);
-    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid);
+    const receivablesQuery = useMemo(() => {
+        if (!user) return null;
+        return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
+    }, [user, firestore]);
+    const paymentsQuery = useMemo(() => {
+        if (!user) return null;
+        return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
+    }, [user, firestore]);
+    const messageLogsQuery = useMemo(() => {
+        if (!user) return null;
+        return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
+    }, [user, firestore]);
+
+    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, 'receivables');
+    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, 'payments');
+    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery, 'messageLogs');
 
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');
@@ -114,7 +128,7 @@ export default function ActivityPageClient() {
     const receivablesMap = useMemo(() => receivables?.reduce((acc, r) => ({ ...acc, [r.id]: r }), {} as Record<string, Receivable>) || {}, [receivables]);
 
     const combinedActivity = useMemo<ActivityItem[]>(() => {
-        if (!receivables || !allPayments || !messageLogs) return [];
+        if (!receivables || !allPayments || !messageLogs || !vendors) return [];
         
         const receivableItems: ActivityItem[] = receivables.map(r => ({
             id: r.id,
@@ -151,7 +165,7 @@ export default function ActivityPageClient() {
         return [...receivableItems, ...paymentItems, ...messageItems]
             .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
 
-    }, [receivables, allPayments, messageLogs, vendorsMap, receivablesMap]);
+    }, [receivables, allPayments, messageLogs, vendorsMap, receivablesMap, vendors]);
 
     const filteredActivity = useMemo(() => {
         return combinedActivity.filter(item => {
@@ -221,6 +235,13 @@ export default function ActivityPageClient() {
                     <TableBody>
                     {filteredActivity.length > 0 ? filteredActivity.map(item => {
                         const TypeIcon = typeIcons[item.type];
+                        const parentReceivable = item.type === 'Payment' 
+                            ? receivablesMap[(item.original as Payment).receivableId] 
+                            : null;
+
+                        const isOutflow = item.type === 'Payable' || (item.type === 'Payment' && parentReceivable?.type === 'PAYABLE');
+                        const isInflow = item.type === 'Receivable' || (item.type === 'Payment' && parentReceivable?.type === 'RECEIVABLE');
+
                         return (
                             <TableRow key={`${item.type}-${item.id}`}>
                                 <TableCell>
@@ -233,8 +254,8 @@ export default function ActivityPageClient() {
                                 <TableCell className="text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
                                 <TableCell className="text-right font-mono">
                                     {item.amount !== undefined ? (
-                                        <span className={cn(item.type === 'Payment' ? 'text-green-600' : (item.type === 'Payable' ? 'text-red-600' : ''))}>
-                                            {item.type === 'Payment' ? '+' : ''}${item.amount.toLocaleString()}
+                                        <span className={cn(isInflow ? 'text-green-600' : '', isOutflow ? 'text-red-600' : '')}>
+                                            {isInflow ? '+' : (isOutflow ? '-' : '')}${item.amount.toLocaleString()}
                                         </span>
                                     ) : '-'}
                                 </TableCell>
