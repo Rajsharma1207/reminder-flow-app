@@ -5,13 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
 import { Suspense } from 'react';
-import VendorList, { VendorPageSkeleton } from './VendorList';
+import VendorList from './VendorList';
 import { AddVendorButton } from './AddVendorButton';
-import { getVendorData } from './data-access';
+import { VendorPageSkeleton } from './VendorList';
 
 
 export default async function VendorsPage() {
-  const { vendors, automations } = await getVendorData();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -37,7 +36,7 @@ export default async function VendorsPage() {
       </div>
       <main>
         <Suspense fallback={<VendorPageSkeleton />}>
-          <VendorList vendors={vendors} automations={automations} />
+          <VendorList />
         </Suspense>
       </main>
     </div>

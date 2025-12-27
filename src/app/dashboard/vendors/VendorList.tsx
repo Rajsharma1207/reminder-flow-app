@@ -1,5 +1,6 @@
+
 'use client';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { PlusCircle, Search, Upload, MoreVertical, Send, AlarmClock, Edit, Trash2, MessageCircle, Mail, Clock, Languages, Repeat, CheckCircle, XCircle, Users, Workflow } from 'lucide-react';
 import {
@@ -45,7 +46,7 @@ import {
 import { useVendor } from '@/contexts/VendorContext';
 import { useToast } from '@/hooks/use-toast';
 import { AddVendorButton } from './AddVendorButton';
-import { useUser } from '@/firebase';
+import { useUser, useFirebase, useCollection } from '@/firebase';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -58,6 +59,45 @@ const channelIcons = {
     'SMS': MessageCircle,
     'Email': Mail,
 }
+
+export function VendorPageSkeleton() {
+    return (
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {[...Array(4)].map((_, i) => (
+          <Card key={i} className="shadow-sm">
+            <CardHeader>
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-muted/50 animate-pulse"></div>
+                  <div>
+                    <div className="h-5 w-24 rounded bg-muted/50 animate-pulse mb-2"></div>
+                    <div className="h-4 w-20 rounded bg-muted/50 animate-pulse"></div>
+                  </div>
+                </div>
+                <div className="h-8 w-8 rounded bg-muted/50 animate-pulse"></div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex justify-between items-center">
+                <div className="h-5 w-16 rounded-full bg-muted/50 animate-pulse"></div>
+                <div className="h-5 w-16 rounded-full bg-muted/50 animate-pulse"></div>
+              </div>
+              <div className="border-t pt-4">
+                <div className="flex justify-around">
+                  {[...Array(5)].map((_, j) => (
+                    <div key={j} className="h-5 w-5 rounded bg-muted/50 animate-pulse"></div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter>
+              <div className="h-4 w-32 rounded bg-muted/50 animate-pulse"></div>
+            </CardFooter>
+          </Card>
+        ))}
+      </div>
+    );
+  }
 
 function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, automationCount: number, onDelete: (vendorId: string, vendorName: string) => void }) {
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
@@ -109,8 +149,8 @@ function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, aut
       </CardHeader>
       <CardContent className="flex-grow space-y-4">
          <div className="flex justify-between items-center text-sm">
-            <Badge variant="outline" className={cn("font-normal", statusStyles[vendor.status])}>
-                {vendor.status}
+            <Badge variant="outline" className={cn("font-normal", vendor.status && statusStyles[vendor.status])}>
+                {vendor.status || 'Pending'}
             </Badge>
             <TooltipProvider>
                 <Tooltip>
@@ -185,11 +225,16 @@ function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, aut
 }
 
 
-export default function VendorList({ vendors, automations }: { vendors: Vendor[], automations: Automation[] }) {
-  const { deleteVendor } = useVendor();
+export default function VendorList() {
+  const { firestore } = useFirebase();
+  const { user } = useUser();
+  const { vendors, deleteVendor, loading: vendorContextLoading } = useVendor();
+  const { data: automations, loading: automationsLoading } = useCollection<Automation>('automations', { ownerUid: user?.uid });
   const { toast } = useToast();
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
+
+  const isLoading = vendorContextLoading || automationsLoading;
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
@@ -218,12 +263,17 @@ export default function VendorList({ vendors, automations }: { vendors: Vendor[]
 
   const getAutomationCountForVendor = (vendorId: string) => {
     if (!automations) return 0;
+    // The 'vendors' property on an automation might not exist, so we need to check for it.
     return automations.filter(auto => auto.vendors?.includes(vendorId)).length;
+  }
+  
+  if (isLoading) {
+    return <VendorPageSkeleton />;
   }
 
   return (
     <>
-    {vendors.length > 0 ? (
+    {vendors && vendors.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {vendors.map(vendor => (
             <VendorCard 

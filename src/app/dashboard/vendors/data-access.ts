@@ -6,32 +6,7 @@ import { firebaseApp } from '@/firebase/config';
 import type { Vendor, Automation } from '@/lib/types';
 import { unstable_noStore as noStore } from 'next/cache';
 
-async function getCurrentUser() {
-    const auth = getAuth(firebaseApp);
-    await auth.authStateReady();
-    return auth.currentUser;
-}
-
-export async function getVendorData() {
-    noStore();
-    const firestore = getFirestore(firebaseApp);
-    const user = await getCurrentUser();
-
-    if (!user) {
-        return { vendors: [], automations: [] };
-    }
-    const uid = user.uid;
-
-    const vendorsQuery = query(collection(firestore, `users/${uid}/vendors`));
-    const automationsQuery = query(collection(firestore, 'automations'), where('ownerUid', '==', uid));
-
-    const [vendorsSnap, automationsSnap] = await Promise.all([
-        getDocs(vendorsQuery),
-        getDocs(automationsQuery)
-    ]);
-
-    const vendors = vendorsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Vendor[];
-    const automations = automationsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Automation[];
-
-    return { vendors, automations };
-}
+// This file is no longer used for fetching data on the vendors list page.
+// Data fetching has been moved to the client-side `VendorList` component
+// using the `useVendor` and `useCollection` hooks to ensure real-time updates.
+// This file is kept to avoid breaking imports but can be removed in a future cleanup.
