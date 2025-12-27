@@ -22,7 +22,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
  *
  * @param firestore - The Firestore instance.
  * @param path - The path to the collection. If undefined, the hook will wait.
- * @param uid - Optional. The user's UID. If provided, the hook will wait for it. If not, it assumes the path is ready.
+ * @param uid - Optional. The user's UID. If provided as a dependency, the hook will wait for it.
  * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
  * @param hookId - A unique ID for this hook instance to manage listeners.
  * @returns An object containing the collection data, loading state, and any errors.
@@ -39,12 +39,18 @@ export function useCollection<T = DocumentData>(
   const [error, setError] = useState<FirestoreError | null>(null);
 
   const isReadyToFetch = useMemo(() => {
-    // Path must be defined.
-    if (!path) return false;
+    // Path must be defined before we can proceed.
+    if (!path) {
+        return false;
+    }
     // If a uid is provided as a dependency, it must not be null/undefined.
-    if (uid !== undefined && uid === null) return false;
+    if (uid !== undefined && uid === null) {
+        return false;
+    }
     // If the path itself is waiting on a uid, it must be present.
-    if (path.includes('undefined')) return false;
+    if (path.includes('undefined')) {
+        return false;
+    }
     
     return true;
   }, [path, uid]);
@@ -59,6 +65,7 @@ export function useCollection<T = DocumentData>(
 
   useEffect(() => {
     if (!memoizedQuery) {
+      // If we aren't ready to fetch, ensure loading state is true and wait.
       setLoading(true);
       return;
     }
