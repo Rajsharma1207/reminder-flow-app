@@ -220,12 +220,6 @@ export default function DashboardPageClient() {
       }));
   }, [messageLogs, vendorsMap]);
 
-  const handleLeaderboardPeriodChange = useCallback((v: LeaderboardPeriod) => {
-    if (v) {
-      setLeaderboardPeriod(v);
-    }
-  }, []);
-
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100 };
     
@@ -369,7 +363,7 @@ export default function DashboardPageClient() {
               <CardTitle className="text-sm font-medium">
                 Top Vendors
               </CardTitle>
-                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={handleLeaderboardPeriodChange}>
+                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={(v) => v && setLeaderboardPeriod(v)}>
                   <ToggleGroupItem value="day">D</ToggleGroupItem>
                   <ToggleGroupItem value="month">M</ToggleGroupItem>
                   <ToggleGroupItem value="year">Y</ToggleGroupItem>
