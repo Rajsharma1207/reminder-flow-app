@@ -51,7 +51,8 @@ export default function NewReceivablePage() {
     
     // State for PAYABLE flow
     const [linkedInvoiceId, setLinkedInvoiceId] = useState('');
-    const [invoiceIdFromBill, setInvoiceIdFromBill] = useState('');
+    const [paymentAmount, setPaymentAmount] = useState<number | ''>('');
+
 
     // State for RECEIVABLE flow
     const [totalAmount, setTotalAmount] = useState<number | ''>('');
@@ -60,6 +61,7 @@ export default function NewReceivablePage() {
     const [notes, setNotes] = useState('');
     const [isPartial, setIsPartial] = useState(false);
     const [amountPaid, setAmountPaid] = useState<number | ''>('');
+    const [invoiceIdFromBill, setInvoiceIdFromBill] = useState('');
     
     const [isLoading, setIsLoading] = useState(false);
     
@@ -104,13 +106,11 @@ export default function NewReceivablePage() {
     
     useEffect(() => {
         if (selectedInvoiceForPayment) {
-            setTotalAmount(selectedInvoiceForPayment.remainingAmount);
+             setPaymentAmount(selectedInvoiceForPayment.remainingAmount);
         } else {
-             if(transactionType === 'PAYABLE') {
-                setTotalAmount('');
-            }
+            setPaymentAmount('');
         }
-    }, [selectedInvoiceForPayment, transactionType]);
+    }, [selectedInvoiceForPayment]);
 
 
     useEffect(() => {
@@ -131,6 +131,7 @@ export default function NewReceivablePage() {
         setIsPartial(false);
         setAmountPaid('');
         setInvoiceIdFromBill('');
+        setPaymentAmount('');
     }, [transactionType]);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -151,22 +152,33 @@ export default function NewReceivablePage() {
             }
             if(linkedInvoiceId && selectedInvoiceForPayment) {
                 // Handle payment against a linked invoice
+                const finalPaymentAmount = Number(paymentAmount);
+                if (!finalPaymentAmount || finalPaymentAmount <= 0) {
+                    toast({ title: 'Invalid Payment Amount', description: 'Please enter a payment amount greater than zero.', variant: 'destructive' });
+                    setIsLoading(false);
+                    return;
+                }
+                if (finalPaymentAmount > selectedInvoiceForPayment.remainingAmount) {
+                     toast({ title: 'Invalid Payment Amount', description: `Payment cannot exceed the remaining balance of $${selectedInvoiceForPayment.remainingAmount.toLocaleString()}.`, variant: 'destructive' });
+                    setIsLoading(false);
+                    return;
+                }
+
                  try {
                     const batch = writeBatch(firestore);
-                    const paymentAmount = selectedInvoiceForPayment.remainingAmount;
-
+                    
                     const paymentRef = doc(collection(firestore, 'payments'));
                     batch.set(paymentRef, {
                         receivableId: selectedInvoiceForPayment.id,
                         ownerUid: user.uid,
-                        amount: paymentAmount,
+                        amount: finalPaymentAmount,
                         paymentDate: new Date().toISOString(),
                         notes: `Payment for invoice ${selectedInvoiceForPayment.invoiceId}`,
                         createdAt: serverTimestamp()
                     });
 
                     const invoiceRef = doc(firestore, 'receivables', selectedInvoiceForPayment.id);
-                    const newReceivedAmount = selectedInvoiceForPayment.receivedAmount + paymentAmount;
+                    const newReceivedAmount = selectedInvoiceForPayment.receivedAmount + finalPaymentAmount;
                     const newRemainingAmount = selectedInvoiceForPayment.amount - newReceivedAmount;
 
                     batch.update(invoiceRef, {
@@ -177,7 +189,7 @@ export default function NewReceivablePage() {
                     
                     await batch.commit();
 
-                    toast({ title: 'Payment Recorded!', description: `Payment of $${paymentAmount.toLocaleString()} for ${selectedInvoiceForPayment.invoiceId} has been recorded.` });
+                    toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} for ${selectedInvoiceForPayment.invoiceId} has been recorded.` });
                     router.push(`/dashboard/receivables/${selectedInvoiceForPayment.id}`);
 
                 } catch (error: any) {
@@ -478,9 +490,22 @@ export default function NewReceivablePage() {
                                                 )) : <p className="p-4 text-sm text-muted-foreground">No open invoices for this vendor.</p>}
                                             </SelectContent>
                                         </Select>
-                                        <p className="text-xs text-muted-foreground">If you're paying a specific invoice you've received from this vendor, select it here to automatically settle the bill.</p>
+                                        <p className="text-xs text-muted-foreground">If you're paying a specific invoice you've received from this vendor, select it here.</p>
                                     </div>
                                     
+                                     {selectedInvoiceForPayment && (
+                                        <div className="space-y-2">
+                                            <Label htmlFor="paymentAmount">Payment Amount</Label>
+                                            <Input 
+                                                id="paymentAmount" 
+                                                type="number"
+                                                value={paymentAmount}
+                                                onChange={e => setPaymentAmount(parseFloat(e.target.value) || '')}
+                                                placeholder={`Max: $${selectedInvoiceForPayment.remainingAmount.toLocaleString()}`}
+                                            />
+                                        </div>
+                                    )}
+
                                     <div className="relative my-4">
                                         <div className="absolute inset-0 flex items-center">
                                             <span className="w-full border-t" />
