@@ -49,12 +49,13 @@ export function useCollection<T = DocumentData>(
 
 
   useEffect(() => {
+    // If the query is not ready (e.g., waiting for user), don't do anything.
     if (!memoizedQuery) {
-      setLoading(false);
-      setData([]);
+      setLoading(true); // Keep loading until query is ready
       return;
     }
 
+    setLoading(true); // Start loading when query is valid.
     const unsubscribe = onSnapshot(
       memoizedQuery,
       (snapshot) => {
@@ -81,3 +82,4 @@ export function useCollection<T = DocumentData>(
 
   return { data, loading, error };
 }
+
