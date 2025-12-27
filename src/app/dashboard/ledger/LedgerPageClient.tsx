@@ -1,3 +1,4 @@
+
 'use client';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -120,6 +121,42 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
   );
 }
 
+export function LedgerSkeleton() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Vendor Statements</CardTitle>
+                <CardDescription>
+                Click on a vendor to see their detailed transaction history.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Vendor</TableHead>
+                            <TableHead>Total Inflow</TableHead>
+                            <TableHead>Total Outflow</TableHead>
+                            <TableHead>Net Position</TableHead>
+                            <TableHead className="w-[80px] text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {[...Array(5)].map((_, i) => (
+                            <TableRow key={i}>
+                                <TableCell><div className="h-5 w-32 rounded bg-muted/50 animate-pulse" /></TableCell>
+                                <TableCell><div className="h-5 w-24 rounded bg-muted/50 animate-pulse" /></TableCell>
+                                <TableCell><div className="h-5 w-24 rounded bg-muted/50 animate-pulse" /></TableCell>
+                                <TableCell><div className="h-5 w-24 rounded bg-muted/50 animate-pulse" /></TableCell>
+                                <TableCell className="text-right"><div className="h-8 w-8 ml-auto rounded bg-muted/50 animate-pulse" /></TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
+    )
+}
 
 export default function LedgerPageClient({ receivables, vendors, payments }: { receivables: Receivable[], vendors: Vendor[], payments: Payment[] }) {
   const { toast } = useToast();
@@ -128,8 +165,6 @@ export default function LedgerPageClient({ receivables, vendors, payments }: { r
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
   
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (!vendors.length) return [];
-    
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
     vendors.forEach(vendor => {
@@ -148,33 +183,19 @@ export default function LedgerPageClient({ receivables, vendors, payments }: { r
         if (item.type === 'RECEIVABLE') {
             ledgerMap[item.vendorId].totalInflow += item.amount;
         } else { // PAYABLE
-            if (item.status === 'Paid') {
-              ledgerMap[item.vendorId].totalOutflow += item.amount;
-            }
+            ledgerMap[item.vendorId].totalOutflow += item.amount;
         }
     });
 
-    return Object.values(ledgerMap).map(entry => {
-        const vendorReceivables = receivables.filter(r => r.vendorId === entry.vendor.id);
-        
-        const totalReceivedFromInvoices = vendorReceivables
-            .filter(r => r.type === 'RECEIVABLE')
-            .reduce((sum, r) => sum + r.receivedAmount, 0);
+    return Object.values(ledgerMap).map(entry => ({
+        ...entry,
+        netPosition: entry.totalInflow - entry.totalOutflow,
+        transactions: receivables
+            .filter(r => r.vendorId === entry.vendor.id)
+            .sort((a, b) => parseISO(b.createdAt).getTime() - parseISO(a.createdAt).getTime())
+    })).sort((a,b) => b.netPosition - a.netPosition);
 
-        const totalPaidForBills = vendorReceivables
-            .filter(r => r.type === 'PAYABLE' && r.status === 'Paid')
-            .reduce((sum, r) => sum + r.amount, 0);
-
-        return {
-            ...entry,
-            totalInflow: totalReceivedFromInvoices,
-            totalOutflow: totalPaidForBills,
-            netPosition: totalReceivedFromInvoices - totalPaidForBills,
-            transactions: vendorReceivables.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime())
-        }
-    }).sort((a,b) => b.netPosition - a.netPosition);
-
-  }, [receivables, vendors, payments]);
+  }, [receivables, vendors]);
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });

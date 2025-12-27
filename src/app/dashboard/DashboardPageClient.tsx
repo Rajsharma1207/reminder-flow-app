@@ -202,58 +202,36 @@ export default function DashboardPageClient() {
 
 
   useEffect(() => {
-    if (isLoading || !allPayments || allPayments.length === 0) {
-      setIsForecastLoading(false);
-      setForecast({
-        amount: 0,
-        reasoning: 'Insufficient historical data to generate a forecast.',
-      });
-      return;
-    };
-    
-    setIsForecastLoading(true);
-    const historicalData = allPayments.map(p => ({
-      date: p.paymentDate,
-      amount: p.amount,
-    }));
+    if (allPayments && allPayments.length > 0) {
+      setIsForecastLoading(true);
+      const historicalData = allPayments.map(p => ({
+        date: p.paymentDate,
+        amount: p.amount,
+      }));
 
-    if (historicalData.length >= 3) {
       forecastRevenue({ historicalPayments: historicalData })
         .then(setForecast)
         .catch(console.error)
         .finally(() => setIsForecastLoading(false));
     } else {
-      const todaysExpected = receivables
-        .filter(r => r.type === 'RECEIVABLE' && r.dueDate && isToday(parseISO(r.dueDate)) && r.status !== 'Received')
-        .reduce((sum, r) => sum + r.remainingAmount, 0);
-      
-      setForecast({
-        amount: todaysExpected,
-        reasoning: todaysExpected > 0 ? 'Fallback: Sum of expected receivables due today.' : 'Insufficient data to generate a forecast.',
-      });
-      setIsForecastLoading(false);
+        setIsForecastLoading(false);
+        setForecast(null);
     }
-  }, [allPayments, receivables, isLoading]);
+  }, [allPayments]);
 
   const stats = useMemo(() => {
-    if (isLoading || !allPayments || !receivables) return { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
-    
-    if (allPayments.length === 0 && receivables.length === 0) {
-      return { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
-    }
-
-    const dailyInflows = allPayments.length > 0 ? allPayments
+    const dailyInflows = allPayments
       .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
-      .reduce((sum, p) => sum + p.amount, 0) : 0;
+      .reduce((sum, p) => sum + p.amount, 0);
       
-    const dailyOutflows = receivables.length > 0 ? receivables
+    const dailyOutflows = receivables
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
-      .reduce((sum, r) => sum + r.amount, 0) : 0;
+      .reduce((sum, r) => sum + r.amount, 0);
 
     const hasTodayTx = dailyInflows > 0 || dailyOutflows > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    const paidReceivables = receivables.length > 0 ? receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE') : [];
+    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
     if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100, hasTodayTx };
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
@@ -274,10 +252,10 @@ export default function DashboardPageClient() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth, hasTodayTx };
-  }, [allPayments, receivables, isLoading]);
+  }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (isLoading || !vendors || vendors.length === 0 || !allPayments || allPayments.length === 0 || !receivables) return [];
+    if (!vendors || vendors.length === 0 || !allPayments || allPayments.length === 0 || !receivables) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -313,10 +291,10 @@ export default function DashboardPageClient() {
             vendor: vendorsMap[vendorId],
             total,
         }))
-        .filter(item => item.vendor && item.total > 0)
+        .filter(item => item.vendor)
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors, isLoading]);
+  }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors]);
 
   if (isLoading) {
       return <DashboardSkeleton />;
@@ -327,8 +305,8 @@ export default function DashboardPageClient() {
       label: 'Forecasted Sales (Today)',
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
-      description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.amount === 0 ? 'Insufficient data for a forecast.' : (forecast?.reasoning ?? 'Not enough data.')),
-      badge: forecast?.amount && forecast.amount > 0 ? "AI Predicted" : null,
+      description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
+      badge: forecast ? "AI Predicted" : null,
       href: '/dashboard/activity'
     },
     {
