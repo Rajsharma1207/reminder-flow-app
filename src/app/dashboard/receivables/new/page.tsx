@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ChevronLeft, Calendar as CalendarIcon, Bot, Workflow, ArrowDown, ArrowUp } from 'lucide-react';
@@ -65,6 +65,13 @@ export default function NewReceivablePage() {
     }, [totalAmount, amountPaid, isPartial]);
 
 
+    useEffect(() => {
+        const newVendorId = searchParams.get('newVendorId');
+        if (newVendorId) {
+            setVendorId(newVendorId);
+        }
+    }, [searchParams]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         
@@ -75,8 +82,13 @@ export default function NewReceivablePage() {
 
         const isReceivable = transactionType === 'RECEIVABLE';
 
-        if (!vendorId || !totalAmount || !dueDate || !category || (isReceivable && isPartial && !amountPaid)) {
+        if (!vendorId || !totalAmount || !dueDate || !category) {
             toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
+            return;
+        }
+
+        if (isReceivable && isPartial && (!amountPaid || Number(amountPaid) <= 0)) {
+            toast({ title: 'Please enter a valid initial payment amount.', variant: 'destructive' });
             return;
         }
         
@@ -109,7 +121,7 @@ export default function NewReceivablePage() {
 
                 const finalRemaining = finalAmount - finalPaid;
 
-                let status: Receivable['status'] = 'Pending';
+                let status: Receivable['status'] = isReceivable ? 'Pending' : 'Paid';
                 if (isReceivable) {
                     if (finalRemaining <= 0) status = 'Received';
                     else if (finalPaid > 0) status = 'Partially Received';
@@ -227,7 +239,6 @@ export default function NewReceivablePage() {
                                     <Input id="billInvoiceId" value={billInvoiceId} onChange={e => setBillInvoiceId(e.target.value)} placeholder="e.g. 83-10292" />
                                 </div>
                             )}
-
 
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
