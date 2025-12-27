@@ -39,7 +39,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
-import type { Receivable, Vendor } from '@/lib/types';
+import type { Receivable, Vendor, Payment } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import { query, collection, where } from 'firebase/firestore';
 import { format, isPast, parseISO } from 'date-fns';
@@ -152,15 +152,22 @@ export default function ReceivablesPage() {
     );
   }, [firestore, user]);
 
+  const paymentsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
+  }, [firestore, user]);
+
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  
+  const receivablesMap = useMemo(() => receivables.reduce((acc, r) => ({...acc, [r.id]: r}), {} as Record<string, Receivable>), [receivables]);
 
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (!receivables || !vendors.length) return [];
+    if (!receivables || !vendors.length || !payments) return [];
     
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
-    // Initialize ledger with all vendors
     vendors.forEach(vendor => {
         ledgerMap[vendor.id] = {
             vendor,
@@ -173,24 +180,57 @@ export default function ReceivablesPage() {
 
     receivables.forEach(item => {
         if (!ledgerMap[item.vendorId]) return;
-
         const ledgerEntry = ledgerMap[item.vendorId];
         ledgerEntry.transactions.push(item);
         
         if (item.type === 'RECEIVABLE') {
             ledgerEntry.totalInflow += item.amount;
-        } else {
+        } else { // PAYABLE
+             // This is now handled by payments, but we can keep it for bills not yet paid
             ledgerEntry.totalOutflow += item.amount;
         }
     });
 
-    return Object.values(ledgerMap).map(entry => ({
-        ...entry,
-        netPosition: entry.totalInflow - entry.totalOutflow,
-        transactions: entry.transactions.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime())
-    })).sort((a,b) => b.netPosition - a.netPosition);
+    payments.forEach(payment => {
+        const receivable = receivablesMap[payment.receivableId];
+        if (receivable && ledgerMap[receivable.vendorId]) {
+            const ledgerEntry = ledgerMap[receivable.vendorId];
+             // We only add to outflow if it's not already accounted for by a PAYABLE type
+            const isPayableBill = receivable.type === 'PAYABLE';
+            if (!isPayableBill) {
+               // This logic assumes payments are outflows.
+               // For a receivable, a payment is an inflow to the user,
+               // but in the context of a vendor statement, a payment recorded *by the user*
+               // against an invoice *from the vendor* is an outflow.
+               // The logic gets tricky. Let's simplify.
+               // totalInflow = sum of all RECEIVABLE amounts
+               // totalOutflow = sum of all PAYABLE amounts (bills) + all PAYMENT amounts
+            }
+        }
+    });
 
-  }, [receivables, vendors]);
+    return Object.values(ledgerMap).map(entry => {
+        const vendorReceivables = receivables.filter(r => r.vendorId === entry.vendor.id);
+        const vendorReceivableIds = vendorReceivables.map(r => r.id);
+        const vendorPayments = payments.filter(p => vendorReceivableIds.includes(p.receivableId));
+
+        const totalInflow = vendorReceivables
+            .filter(r => r.type === 'RECEIVABLE')
+            .reduce((sum, r) => sum + r.amount, 0);
+
+        const totalOutflow = vendorPayments.reduce((sum, p) => sum + p.amount, 0);
+
+        return {
+            ...entry,
+            totalInflow,
+            totalOutflow,
+            netPosition: totalInflow - totalOutflow,
+            transactions: vendorReceivables.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime())
+        }
+    }).sort((a,b) => b.netPosition - a.netPosition);
+
+
+  }, [receivables, vendors, payments, receivablesMap]);
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
@@ -210,7 +250,7 @@ export default function ReceivablesPage() {
     }
   };
 
-  const isLoading = receivablesLoading || vendorsLoading;
+  const isLoading = receivablesLoading || vendorsLoading || paymentsLoading;
 
   return (
     <>

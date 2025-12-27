@@ -18,7 +18,7 @@ import {
   DollarSign,
   Receipt,
 } from 'lucide-react';
-import type { Vendor, MessageLog, Receivable } from '@/lib/types';
+import type { Vendor, MessageLog, Receivable, Payment } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -67,6 +67,11 @@ const statusStyles: { [key: string]: string } = {
   Read: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
   Failed:
     'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
 };
 
 const processChartData = (
@@ -340,40 +345,42 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
           <CardHeader>
             <CardTitle>Transaction History</CardTitle>
             <CardDescription>
-              A complete log of every message sent to {vendor.name}.
+              A complete log of every transaction with {vendor.name}.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Message</TableHead>
-                  <TableHead>Channel</TableHead>
+                  <TableHead>Invoice ID</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right">Timestamp</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead className="text-right">Due Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {receivables.length > 0 ? receivables.map(log => (
-                  <TableRow key={log.id}>
-                    <TableCell className="text-muted-foreground max-w-xs truncate">
-                      {log.notes || "No notes"}
+                {receivables.length > 0 ? receivables.map(item => (
+                  <TableRow key={item.id} onClick={() => window.location.href = `/dashboard/receivables/${item.id}`} className="cursor-pointer">
+                    <TableCell className="font-medium">{item.invoiceId}</TableCell>
+                    <TableCell>
+                        <Badge variant={item.type === 'RECEIVABLE' ? 'default' : 'destructive'} className="capitalize border-none">
+                            {item.type.toLowerCase()}
+                        </Badge>
                     </TableCell>
-                    <TableCell>{log.incomeType}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className={cn('font-normal', statusStyles[log.status])}
+                        className={cn('font-normal', statusStyles[item.status])}
                       >
-                        {log.status}
+                        {item.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right font-medium">
-                      {log.amount ? `$${log.amount.toLocaleString()}` : '-'}
+                    <TableCell className="font-medium">
+                      {item.amount ? `$${item.amount.toLocaleString()}` : '-'}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {log.createdAt ? format(log.createdAt.toDate(), 'PPpp') : ''}
+                      {item.dueDate ? format(parseISO(item.dueDate), 'PP') : ''}
                     </TableCell>
                   </TableRow>
                 )) : (
@@ -400,18 +407,13 @@ export default function VendorDetailPage() {
   
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, vendorId);
   
-  // After loading is finished, check if the data is valid.
-  if (!vendorLoading && (!vendor || vendor.ownerUid !== user?.uid)) {
-    notFound();
-  }
-
   if (vendorLoading) {
       return (
-        <div className="flex w-full flex-col">
+        <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
             <header className="mb-8">
                 <Button variant="ghost" asChild>
-                <Link href="/dashboard/vendors">
-                    <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendors
+                <Link href="/dashboard/receivables">
+                    <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
                 </Link>
                 </Button>
             </header>
@@ -422,17 +424,22 @@ export default function VendorDetailPage() {
       );
   }
 
+  // After loading is finished, check if the data is valid.
+  if (!vendor || vendor.ownerUid !== user?.uid) {
+    notFound();
+  }
+
   return (
-    <div className="flex w-full flex-col">
+    <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
         <Button variant="ghost" asChild>
-          <Link href="/dashboard/vendors">
-            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendors
+          <Link href="/dashboard/receivables">
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
           </Link>
         </Button>
       </header>
       <main className="flex flex-col gap-8">
-        {vendor && <VendorDetail vendor={vendor} />}
+        <VendorDetail vendor={vendor} />
       </main>
     </div>
   );
