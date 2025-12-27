@@ -1,8 +1,8 @@
 
 'use client';
-import { useState, use, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter, notFound } from 'next/navigation';
+import { useRouter, notFound, useParams } from 'next/navigation';
 import {
   ChevronLeft,
   Mail,
@@ -18,7 +18,7 @@ import {
   DollarSign,
   Receipt,
 } from 'lucide-react';
-import type { Vendor, MessageLog } from '@/lib/types';
+import type { Vendor, MessageLog, Receivable } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,9 +53,10 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
   } from "@/components/ui/dropdown-menu"
-import { useCollection, useFirebase, useUser } from '@/firebase';
+import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import { parseISO, format } from 'date-fns';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -69,34 +70,26 @@ const statusStyles: { [key: string]: string } = {
 };
 
 const processChartData = (
-  logs: MessageLog[],
-  vendorId: string,
+  receivables: Receivable[],
   filter: 'day' | 'month' | 'year'
 ) => {
   const dataMap = new Map<string, number>();
 
-  logs
-    .filter(log => log.vendorId === vendorId)
-    .forEach(log => {
-      if (log.amount) {
-        const date = parseISO(log.timestamp);
+  receivables
+    .forEach(item => {
+      if (item.type === 'RECEIVABLE') {
+        const date = parseISO(item.createdAt.toDate().toISOString());
         let key: string;
 
         if (filter === 'day') {
-          key = date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-          });
+          key = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         } else if (filter === 'month') {
-          key = date.toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-          });
+          key = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
         } else {
           key = date.getFullYear().toString();
         }
 
-        dataMap.set(key, (dataMap.get(key) || 0) + log.amount);
+        dataMap.set(key, (dataMap.get(key) || 0) + item.amount);
       }
     });
 
@@ -118,60 +111,88 @@ const channelIcons = {
     'Email': Mail,
 }
 
-export default function VendorDetailPage({
-  params,
-}: {
-  params: { vendorId: string };
-}) {
-  const resolvedParams = use(params);
-  const { user } = useUser();
-  const { firestore } = useFirebase();
+function VendorDetailSkeleton() {
+    return (
+        <div className="flex w-full flex-col gap-8">
+            <Card>
+                <CardHeader className='flex-row items-start justify-between'>
+                    <div className='flex gap-4 items-center'>
+                        <Skeleton className="h-20 w-20 rounded-full" />
+                        <div>
+                            <Skeleton className="h-8 w-48 mb-2" />
+                            <Skeleton className="h-4 w-64" />
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex gap-2">
+                        <Skeleton className="h-6 w-24 rounded-full" />
+                        <Skeleton className="h-6 w-24 rounded-full" />
+                    </div>
+                </CardContent>
+            </Card>
+            <div className="grid md:grid-cols-2 gap-8">
+                <Card>
+                    <CardHeader><Skeleton className="h-5 w-24" /></CardHeader>
+                    <CardContent><Skeleton className="h-10 w-32" /></CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><Skeleton className="h-5 w-32" /></CardHeader>
+                    <CardContent><Skeleton className="h-10 w-20" /></CardContent>
+                </Card>
+            </div>
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-6 w-32" />
+                    <Skeleton className="h-4 w-64" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-52 w-full" />
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader>
+                    <Skeleton className="h-6 w-40" />
+                    <Skeleton className="h-4 w-72" />
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        {[...Array(3)].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}
 
-  const [vendor, setVendor] = useState<Vendor | null>(null);
+function VendorDetail({ vendor }: { vendor: Vendor }) {
+  const { firestore } = useFirebase();
+  const { user } = useUser();
   const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
-  
-  const messageLogsQuery = useMemo(() => {
+
+  const receivablesQuery = useMemo(() => {
     if (!user) return null;
     return query(
-        collection(firestore, 'messageLogs'),
+        collection(firestore, 'receivables'),
         where('ownerUid', '==', user.uid),
-        where('vendorId', '==', resolvedParams.vendorId)
+        where('vendorId', '==', vendor.id)
     );
-  }, [firestore, user, resolvedParams.vendorId]);
+  }, [firestore, user, vendor.id]);
 
-  const { data: messageLogs, loading } = useCollection<MessageLog>(
+  const { data: receivables, loading } = useCollection<Receivable>(
     firestore,
-    'messageLogs',
+    'receivables',
     user?.uid,
-    messageLogsQuery
+    receivablesQuery
   );
 
-  useEffect(() => {
-    const storedVendor = sessionStorage.getItem('currentVendor');
-    if (storedVendor) {
-        const parsedVendor = JSON.parse(storedVendor);
-        if(parsedVendor.id === resolvedParams.vendorId) {
-            setVendor(parsedVendor);
-        } else {
-             notFound();
-        }
-    } else {
-        notFound();
-    }
-  }, [resolvedParams.vendorId]);
-
-
-  if (!vendor || loading) {
-    return (
-        <div className="flex w-full flex-col items-center justify-center pt-20">
-            <p>Loading vendor details...</p>
-        </div>
-    );
-  }
-
-  const chartData = processChartData(messageLogs, resolvedParams.vendorId, filter);
-  const totalSales = messageLogs.reduce((acc, log) => acc + (log.amount || 0), 0);
-  const totalTransactions = messageLogs.length;
+  const chartData = useMemo(() => processChartData(receivables, filter), [receivables, filter]);
+  
+  const totalSales = useMemo(() => {
+      return receivables.filter(r => r.type === 'RECEIVABLE').reduce((acc, item) => acc + item.amount, 0)
+  }, [receivables]);
+  
+  const totalTransactions = receivables.length;
 
   const ChannelIcon = channelIcons[vendor.preferredChannel];
 
@@ -181,18 +202,14 @@ export default function VendorDetailPage({
       { icon: Languages, label: 'Lang', value: vendor.language.toUpperCase() },
       { icon: Repeat, label: 'Cycle', value: vendor.paymentCycle },
   ]
+  
+  if (loading) {
+      return <VendorDetailSkeleton />
+  }
 
   return (
-    <div className="flex w-full flex-col">
-      <header className="mb-8">
-        <Button variant="ghost" asChild>
-          <Link href="/dashboard/vendors">
-            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendors
-          </Link>
-        </Button>
-      </header>
-      <main className="flex flex-col gap-8">
-        <Card>
+    <>
+      <Card>
           <CardHeader className='flex-row items-start justify-between'>
             <div className='flex gap-4 items-center'>
                  <Avatar className="h-20 w-20 border-4 border-background shadow-lg">
@@ -223,7 +240,7 @@ export default function VendorDetailPage({
           <CardContent className='pt-4'>
             <div className='flex flex-wrap gap-2 text-sm'>
                 {vendorInfo.map(info => (
-                    <div key={info.label} className="flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1 text-muted-foreground">
+                    info.value && <div key={info.label} className="flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1 text-muted-foreground">
                         <info.icon className="h-4 w-4 text-primary" />
                         <span>{info.value}</span>
                     </div>
@@ -235,7 +252,7 @@ export default function VendorDetailPage({
         <div className="grid md:grid-cols-2 gap-8">
             <Card>
                 <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Sales</CardTitle>
+                    <CardTitle className='text-sm font-medium'>Total Sales (Inflow)</CardTitle>
                     <DollarSign className='h-4 w-4 text-muted-foreground' />
                 </CardHeader>
                 <CardContent>
@@ -338,12 +355,12 @@ export default function VendorDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {messageLogs.length > 0 ? messageLogs.map(log => (
+                {receivables.length > 0 ? receivables.map(log => (
                   <TableRow key={log.id}>
                     <TableCell className="text-muted-foreground max-w-xs truncate">
-                      {log.content}
+                      {log.notes || "No notes"}
                     </TableCell>
-                    <TableCell>{log.channel}</TableCell>
+                    <TableCell>{log.incomeType}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
@@ -356,7 +373,7 @@ export default function VendorDetailPage({
                       {log.amount ? `$${log.amount.toLocaleString()}` : '-'}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {format(parseISO(log.timestamp), 'PPpp')}
+                      {log.createdAt ? format(log.createdAt.toDate(), 'PPpp') : ''}
                     </TableCell>
                   </TableRow>
                 )) : (
@@ -370,6 +387,35 @@ export default function VendorDetailPage({
             </Table>
           </CardContent>
         </Card>
+    </>
+  );
+}
+
+
+export default function VendorDetailPage() {
+  const params = useParams();
+  const vendorId = params.vendorId as string;
+  const { firestore } = useFirebase();
+  const { user } = useUser();
+  
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, vendorId);
+  
+  // After loading is finished, check if the data is valid.
+  if (!vendorLoading && (!vendor || vendor.ownerUid !== user?.uid)) {
+    notFound();
+  }
+
+  return (
+    <div className="flex w-full flex-col">
+      <header className="mb-8">
+        <Button variant="ghost" asChild>
+          <Link href="/dashboard/vendors">
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendors
+          </Link>
+        </Button>
+      </header>
+      <main className="flex flex-col gap-8">
+        {vendorLoading || !vendor ? <VendorDetailSkeleton /> : <VendorDetail vendor={vendor} />}
       </main>
     </div>
   );

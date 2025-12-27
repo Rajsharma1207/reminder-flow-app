@@ -437,17 +437,11 @@ export default function ReceivableDetailPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
 
-  const receivableDocRef = useMemo(() => doc(firestore, 'receivables', receivableId), [firestore, receivableId]);
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, receivableDocRef.path);
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
 
-  useEffect(() => {
-    if (!receivableLoading && (!receivable || receivable.ownerUid !== user?.uid)) {
-      notFound();
-    }
-  }, [receivable, receivableLoading, user]);
-
-  if (receivableLoading || !receivable) {
-    return <DetailPageSkeleton />;
+  // After loading is finished, check if the data is valid.
+  if (!receivableLoading && (!receivable || receivable.ownerUid !== user?.uid)) {
+    notFound();
   }
   
   return (
@@ -459,7 +453,7 @@ export default function ReceivableDetailPage() {
           </Link>
         </Button>
       </header>
-      <ReceivableDetail receivable={receivable} />
+      {receivableLoading || !receivable ? <DetailPageSkeleton /> : <ReceivableDetail receivable={receivable} />}
     </div>
   );
 }
