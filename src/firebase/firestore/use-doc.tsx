@@ -24,17 +24,18 @@ export function useDoc<T = DocumentData>(
   
   const docRef = useMemo(() => {
       // A path and docId must be valid strings to proceed.
-      if (typeof path !== 'string' || typeof docId !== 'string' || path.includes('undefined')) {
+      if (!firestore || typeof path !== 'string' || typeof docId !== 'string' || path.includes('undefined')) {
         return null;
       }
       return doc(firestore, path, docId);
   }, [firestore, path, docId]);
 
   useEffect(() => {
-    // If the docRef isn't ready (because path/docId are invalid),
-    // we keep loading and do nothing.
-    if (!docRef) {
+    // Critical Guard: Do not proceed if the firestore instance is not ready
+    // or if the docRef could not be constructed.
+    if (!firestore || !docRef) {
       setLoading(true);
+      setData(null);
       return;
     }
 
@@ -64,7 +65,7 @@ export function useDoc<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [docRef]);
+  }, [firestore, docRef]);
 
   return { data, loading, error };
 }

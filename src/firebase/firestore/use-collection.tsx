@@ -42,7 +42,9 @@ export function useCollection<T = DocumentData>(
 
 
   useEffect(() => {
-    if (!finalQuery) {
+    // Critical Guard: Do not proceed if the firestore instance is not ready
+    // or if the query could not be constructed.
+    if (!firestore || !finalQuery) {
       setLoading(true);
       setData(null);
       return;
@@ -74,7 +76,7 @@ export function useCollection<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [finalQuery]);
+  }, [firestore, finalQuery]);
 
   return { data, loading, error };
 }
