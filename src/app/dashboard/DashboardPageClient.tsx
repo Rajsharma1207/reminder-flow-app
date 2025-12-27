@@ -95,7 +95,7 @@ export function DashboardSkeleton() {
                 <CardDescription>
                 Payments you are expecting to receive soon.
                 </CardDescription>
-            </Header>
+            </CardHeader>
              <CardContent>
                 <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
@@ -202,7 +202,14 @@ export default function DashboardPageClient() {
 
 
   useEffect(() => {
-    if (isLoading || !allPayments) return;
+    if (isLoading || !allPayments || allPayments.length === 0) {
+      setIsForecastLoading(false);
+      setForecast({
+        amount: 0,
+        reasoning: 'Insufficient historical data to generate a forecast.',
+      });
+      return;
+    };
     
     setIsForecastLoading(true);
     const historicalData = allPayments.map(p => ({
@@ -231,6 +238,10 @@ export default function DashboardPageClient() {
   const stats = useMemo(() => {
     if (isLoading || !allPayments || !receivables) return { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
     
+    if (allPayments.length === 0 && receivables.length === 0) {
+      return { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
+    }
+
     const dailyInflows = allPayments.length > 0 ? allPayments
       .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0) : 0;
@@ -302,7 +313,7 @@ export default function DashboardPageClient() {
             vendor: vendorsMap[vendorId],
             total,
         }))
-        .filter(item => item.vendor)
+        .filter(item => item.vendor && item.total > 0)
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
   }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors, isLoading]);
@@ -316,7 +327,7 @@ export default function DashboardPageClient() {
       label: 'Forecasted Sales (Today)',
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
-      description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
+      description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.amount === 0 ? 'Insufficient data for a forecast.' : (forecast?.reasoning ?? 'Not enough data.')),
       badge: forecast?.amount && forecast.amount > 0 ? "AI Predicted" : null,
       href: '/dashboard/activity'
     },
@@ -494,5 +505,7 @@ export default function DashboardPageClient() {
     </>
   );
 }
+
+    
 
     
