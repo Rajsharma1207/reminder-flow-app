@@ -151,13 +151,13 @@ export default function DashboardPageClient() {
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
     firestore,
     user ? `receivables` : null,
-    user ? where('ownerUid', '==', user.uid) : null
+    user ? where('ownerUid', '==', user.uid) : undefined
   );
 
   const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
     firestore,
     user ? `payments` : null,
-    user ? where('ownerUid', '==', user.uid) : null
+    user ? where('ownerUid', '==', user.uid) : undefined
   );
 
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
@@ -168,33 +168,30 @@ export default function DashboardPageClient() {
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
     user ? `messageLogs` : null,
-    user ? where('ownerUid', '==', user.uid) : null,
-    user ? limit(5) : null
+    user ? where('ownerUid', '==', user.uid) : undefined,
+    user ? limit(5) : undefined
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
   useEffect(() => {
-    const fetchForecast = async () => {
-      if (!allPayments) return;
-      
-      setIsForecastLoading(true);
-      try {
-        const historicalData = allPayments.map(p => ({
-          date: p.paymentDate,
-          amount: p.amount,
-        }));
-        const result = await forecastRevenue({ historicalPayments: historicalData });
-        setForecast(result);
-      } catch (error) {
-        console.error("Error fetching revenue forecast:", error);
-        setForecast({ amount: 0, reasoning: 'Could not generate forecast.' });
-      } finally {
-        setIsForecastLoading(false);
-      }
-    };
-    
     if (!paymentsLoading && allPayments) {
+      const fetchForecast = async () => {
+        setIsForecastLoading(true);
+        try {
+          const historicalData = allPayments.map(p => ({
+            date: p.paymentDate,
+            amount: p.amount,
+          }));
+          const result = await forecastRevenue({ historicalPayments: historicalData });
+          setForecast(result);
+        } catch (error) {
+          console.error("Error fetching revenue forecast:", error);
+          setForecast({ amount: 0, reasoning: 'Could not generate forecast.' });
+        } finally {
+          setIsForecastLoading(false);
+        }
+      };
       fetchForecast();
     }
   }, [paymentsLoading, allPayments]);
@@ -497,4 +494,5 @@ export default function DashboardPageClient() {
       </div>
     </>
   );
-}
+
+    
