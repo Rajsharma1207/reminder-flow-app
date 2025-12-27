@@ -73,8 +73,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
 
-  const handleRowClick = (e: React.MouseEvent, receivableId: string) => {
-    e.stopPropagation();
+  const handleRowClick = (receivableId: string) => {
     router.push(`/dashboard/receivables/${receivableId}`);
   }
   
@@ -149,7 +148,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
                                 const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
                                 const displayStatus = isOverdue ? 'Overdue' : item.status;
                                 return (
-                                    <TableRow key={item.id} className="hover:bg-background cursor-pointer" onClick={(e) => handleRowClick(e, item.id)}>
+                                    <TableRow key={item.id} className="hover:bg-background cursor-pointer" onClick={() => handleRowClick(item.id)}>
                                         <TableCell>
                                             {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
                                         </TableCell>
@@ -171,7 +170,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
                                             {isPayable ? '-' : ''}${item.amount.toLocaleString()}
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" onClick={(e) => handleRowClick(e, item.id)}><Eye className="h-4 w-4" /></Button>
+                                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRowClick(item.id);}}><Eye className="h-4 w-4" /></Button>
                                         </TableCell>
                                     </TableRow>
                                 )
