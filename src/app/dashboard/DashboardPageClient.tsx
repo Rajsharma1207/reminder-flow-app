@@ -173,7 +173,6 @@ export default function DashboardPageClient() {
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
-  // Use a ref to hold the latest payments data to avoid adding it to useEffect dependency
   const paymentsRef = useRef(allPayments);
   paymentsRef.current = allPayments;
 
@@ -197,7 +196,7 @@ export default function DashboardPageClient() {
       };
       fetchForecast();
     }
-  }, [paymentsLoading]); // Only re-run when loading state changes
+  }, [paymentsLoading]);
 
 
   const vendorsMap = useMemo(() => {
