@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -159,7 +160,7 @@ export default function SettingsPageClient() {
     error: logsError,
   } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
 
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined);
 
   const vendorsMap = useMemo(() => {
     if (!vendors) return [];
