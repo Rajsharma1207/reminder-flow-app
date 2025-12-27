@@ -4,11 +4,9 @@
 import { Suspense } from "react";
 import SettingsPageClient, { SettingsSkeleton } from "./SettingsPageClient";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { getSettingsData } from "./data-access";
 
 
 export default async function SettingsPage() {
-    const { initialProfile, activityLogs, vendors } = await getSettingsData();
 
     return (
         <div className="w-full max-w-4xl mx-auto pb-24">
@@ -23,11 +21,7 @@ export default async function SettingsPage() {
             </header>
 
             <Suspense fallback={<SettingsSkeleton />}>
-                <SettingsPageClient 
-                    initialProfile={initialProfile}
-                    activityLogs={activityLogs}
-                    vendors={vendors}
-                />
+                <SettingsPageClient />
             </Suspense>
         </div>
     )

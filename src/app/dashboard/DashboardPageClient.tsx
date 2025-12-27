@@ -169,8 +169,7 @@ export default function DashboardPageClient() {
     firestore,
     user ? `messageLogs` : null,
     where('ownerUid', '==', user?.uid),
-    orderBy('sentAt', 'desc'),
-    limit(5)
+    limit(25) // Fetch more to ensure we have the latest 5 after sorting
   );
   
   const receivables = useMemo(() => receivablesData || [], [receivablesData]);
@@ -186,7 +185,13 @@ export default function DashboardPageClient() {
 
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
-    return messageLogs.map(log => ({
+    const sortedLogs = [...messageLogs].sort((a, b) => {
+        const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
+        const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
+        return timeB - timeA;
+    });
+
+    return sortedLogs.slice(0, 5).map(log => ({
       ...log,
       vendor: vendorsMap[log.vendorId]
     }));

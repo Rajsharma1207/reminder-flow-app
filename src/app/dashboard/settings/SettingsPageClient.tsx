@@ -8,9 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser, useUserProfile } from '@/firebase';
+import { useFirebase, useUser, useUserProfile, useCollection } from '@/firebase';
 import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X, Sun, Moon } from 'lucide-react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -35,12 +35,6 @@ const statusStyles: { [key: string]: string } = {
 };
 
 const statusOptions = ['Sent', 'Scheduled', 'Delivered', 'Read', 'Failed'];
-
-interface SettingsPageClientProps {
-  initialProfile: UserProfile | null;
-  activityLogs: MessageLog[];
-  vendors: Vendor[];
-}
 
 export function SettingsSkeleton() {
   return (
@@ -123,10 +117,22 @@ function ActivitySkeleton() {
 }
 
 
-export default function SettingsPageClient({ initialProfile, activityLogs, vendors }: SettingsPageClientProps) {
+export default function SettingsPageClient() {
   const { toast } = useToast();
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   const { firestore } = useFirebase();
+  const { profile: initialProfile, loading: profileLoading } = useUserProfile();
+
+  const { data: activityLogs, loading: logsLoading } = useCollection<MessageLog>(
+    firestore,
+    user ? 'messageLogs' : null,
+    where('ownerUid', '==', user.uid)
+  );
+
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
+    firestore,
+    user ? `users/${user.uid}/vendors` : null
+  );
   
   const [profile, setProfile] = useState(initialProfile);
   const [language, setLanguage] = useState(initialProfile?.language || 'en');
@@ -141,6 +147,16 @@ export default function SettingsPageClient({ initialProfile, activityLogs, vendo
     from: addDays(new Date(), -30),
     to: new Date(),
   });
+
+  useEffect(() => {
+    if (initialProfile) {
+      setProfile(initialProfile);
+      setLanguage(initialProfile.language || 'en');
+      setWorkingHoursStart(initialProfile.workingHoursStart || '09:00');
+      setWorkingHoursEnd(initialProfile.workingHoursEnd || '17:00');
+      setAllowWeekendReminders(initialProfile.allowWeekendReminders === undefined ? true : initialProfile.allowWeekendReminders);
+    }
+  }, [initialProfile]);
 
   const vendorsMap = useMemo(() => {
     if (!vendors) return {};
@@ -159,7 +175,7 @@ export default function SettingsPageClient({ initialProfile, activityLogs, vendo
   }, [activityLogs, vendorsMap]);
 
   const filteredLogs = useMemo(() => {
-    return enrichedLogs
+    return [...enrichedLogs]
       .sort((a, b) => {
           const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
           const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
@@ -275,6 +291,10 @@ export default function SettingsPageClient({ initialProfile, activityLogs, vendo
     setSearchTerm('');
     setStatusFilter('all');
     setDateRange({ from: addDays(new Date(), -30), to: new Date() });
+  }
+
+  if (userLoading || profileLoading || vendorsLoading) {
+    return <SettingsSkeleton />;
   }
 
   return (
@@ -434,7 +454,7 @@ export default function SettingsPageClient({ initialProfile, activityLogs, vendo
             </div>
           </div>
 
-          {filteredLogs.length > 0 ? (
+          {logsLoading ? <ActivitySkeleton /> : filteredLogs.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -504,7 +524,7 @@ export default function SettingsPageClient({ initialProfile, activityLogs, vendo
                   No Message Logs Found
                 </h3>
                 <p>Messages will appear here once automations are running.</p>
-                {activityLogs.length > 0 && <p className="mt-2 text-sm">Try adjusting or clearing your filters.</p>}
+                {activityLogs && activityLogs.length > 0 && <p className="mt-2 text-sm">Try adjusting or clearing your filters.</p>}
               </div>
           )}
         </CardContent>
