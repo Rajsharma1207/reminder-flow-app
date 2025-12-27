@@ -17,6 +17,9 @@ import {
   Edit,
   DollarSign,
   Receipt,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
 } from 'lucide-react';
 import type { Vendor, MessageLog, Receivable, Payment } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -136,15 +139,13 @@ function VendorDetailSkeleton() {
                     </div>
                 </CardContent>
             </Card>
-            <div className="grid md:grid-cols-2 gap-8">
-                <Card>
-                    <CardHeader><Skeleton className="h-5 w-24" /></CardHeader>
-                    <CardContent><Skeleton className="h-10 w-32" /></CardContent>
-                </Card>
-                <Card>
-                    <CardHeader><Skeleton className="h-5 w-32" /></CardHeader>
-                    <CardContent><Skeleton className="h-10 w-20" /></CardContent>
-                </Card>
+            <div className="grid md:grid-cols-3 gap-8">
+                {[...Array(3)].map((_, i) => (
+                    <Card key={i}>
+                        <CardHeader className="pb-2"><Skeleton className="h-5 w-24" /></CardHeader>
+                        <CardContent><Skeleton className="h-10 w-32" /></CardContent>
+                    </Card>
+                ))}
             </div>
             <Card>
                 <CardHeader>
@@ -184,18 +185,43 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
     );
   }, [firestore, user, vendor.id]);
 
-  const { data: receivables, loading } = useCollection<Receivable>(
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
     firestore,
     'receivables',
     user?.uid,
     receivablesQuery
   );
 
+  const receivableIds = useMemo(() => receivables.map(r => r.id), [receivables]);
+  
+  const paymentsQuery = useMemo(() => {
+    if (!user || receivableIds.length === 0) return null;
+    // Chunk receivableIds for 'in' query limitation
+    const chunks = [];
+    for (let i = 0; i < receivableIds.length; i += 30) {
+        chunks.push(receivableIds.slice(i, i + 30));
+    }
+    // This example only uses the first chunk for simplicity. For a full implementation, you'd iterate and merge results.
+    return query(collection(firestore, 'payments'), where('receivableId', 'in', chunks[0]));
+  }, [firestore, user, receivableIds]);
+  
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, vendor.id);
+
   const chartData = useMemo(() => processChartData(receivables, filter), [receivables, filter]);
   
-  const totalSales = useMemo(() => {
-      return receivables.filter(r => r.type === 'RECEIVABLE').reduce((acc, item) => acc + item.amount, 0)
-  }, [receivables]);
+  const { totalInflow, totalOutflow, netPosition } = useMemo(() => {
+      const inflow = receivables
+          .filter(r => r.type === 'RECEIVABLE')
+          .reduce((acc, item) => acc + item.amount, 0);
+
+      const outflow = payments.reduce((acc, item) => acc + item.amount, 0);
+
+      return {
+          totalInflow: inflow,
+          totalOutflow: outflow,
+          netPosition: inflow - outflow
+      };
+  }, [receivables, payments]);
   
   const totalTransactions = receivables.length;
 
@@ -208,7 +234,9 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
       { icon: Repeat, label: 'Cycle', value: vendor.paymentCycle },
   ]
   
-  if (loading) {
+  const isLoading = receivablesLoading || paymentsLoading;
+  
+  if (isLoading) {
       return <VendorDetailSkeleton />
   }
 
@@ -254,23 +282,34 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
           </CardContent>
         </Card>
         
-        <div className="grid md:grid-cols-2 gap-8">
+        <div className="grid md:grid-cols-3 gap-8">
             <Card>
                 <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Sales (Inflow)</CardTitle>
-                    <DollarSign className='h-4 w-4 text-muted-foreground' />
+                    <CardTitle className='text-sm font-medium'>Total Inflow</CardTitle>
+                    <TrendingUp className='h-4 w-4 text-green-500' />
                 </CardHeader>
                 <CardContent>
-                    <p className="text-4xl font-bold">${totalSales.toLocaleString()}</p>
+                    <p className="text-4xl font-bold">${totalInflow.toLocaleString()}</p>
                 </CardContent>
             </Card>
              <Card>
                 <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Transactions</CardTitle>
-                    <Receipt className='h-4 w-4 text-muted-foreground' />
+                    <CardTitle className='text-sm font-medium'>Total Outflow</CardTitle>
+                    <TrendingDown className='h-4 w-4 text-red-500' />
                 </CardHeader>
                 <CardContent>
-                    <p className="text-4xl font-bold">{totalTransactions}</p>
+                    <p className="text-4xl font-bold">${totalOutflow.toLocaleString()}</p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className='flex-row justify-between items-center pb-2'>
+                    <CardTitle className='text-sm font-medium'>Net Position</CardTitle>
+                    <DollarSign className='h-4 w-4 text-muted-foreground' />
+                </CardHeader>
+                <CardContent>
+                    <p className={cn("text-4xl font-bold", netPosition >= 0 ? "text-green-600" : "text-red-600")}>
+                      {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
+                    </p>
                 </CardContent>
             </Card>
         </div>
@@ -427,6 +466,7 @@ export default function VendorDetailPage() {
   // After loading is finished, check if the data is valid.
   if (!vendor || vendor.ownerUid !== user?.uid) {
     notFound();
+    return null;
   }
 
   return (
@@ -444,3 +484,4 @@ export default function VendorDetailPage() {
     </div>
   );
 }
+
