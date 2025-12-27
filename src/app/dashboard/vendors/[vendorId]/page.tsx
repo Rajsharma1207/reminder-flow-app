@@ -388,8 +388,11 @@ export default function VendorDetailPage() {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
-  const vendorPath = useMemo(() => user?.uid ? `users/${user.uid}/vendors` : undefined, [user]);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, vendorId);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
+    firestore,
+    user?.uid ? `users/${user.uid}/vendors` : undefined,
+    vendorId
+  );
   
   const isLoading = userLoading || vendorLoading;
 
@@ -431,3 +434,5 @@ export default function VendorDetailPage() {
     </div>
   );
 }
+
+    
