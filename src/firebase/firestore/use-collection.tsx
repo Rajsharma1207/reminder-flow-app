@@ -21,7 +21,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
  * A hook to fetch a collection from Firestore with real-time updates.
  *
  * @param firestore - The Firestore instance.
- * @param path - The path to the collection.
+ * @param path - The path to the collection. If undefined, the hook will wait.
  * @param uid - The user's UID to ensure data is fetched only for the logged-in user. If not provided, the hook will not fetch data.
  * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
  * @param hookId - A unique ID for this hook instance to manage listeners.
@@ -29,7 +29,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
  */
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
-  path: string,
+  path: string | undefined, // Allow path to be undefined
   uid?: string | null,
   q?: Query<DocumentData> | null,
   hookId?: string // Unique identifier for the hook instance
@@ -40,7 +40,8 @@ export function useCollection<T = DocumentData>(
 
   // Memoize the query to prevent re-renders unless the path or query itself changes.
   const memoizedQuery = useMemo(() => {
-    if (!uid || !path) return null;
+    // If the path is not ready or user is not available, don't create a query.
+    if (!path || !uid) return null;
     // If a custom query is passed, use it.
     if (q) return q;
     // Otherwise, create a default query for the given path.
@@ -49,12 +50,9 @@ export function useCollection<T = DocumentData>(
 
 
   useEffect(() => {
-    // If the query is not ready (e.g., waiting for user), don't do anything.
+    // If the query is not ready (e.g., waiting for path/user), keep loading and don't do anything.
     if (!memoizedQuery) {
-      // It's crucial to set loading to false when the query isn't ready.
-      // This prevents the UI from showing a loading state indefinitely
-      // while authentication is still in progress.
-      setLoading(false);
+      setLoading(true);
       return;
     }
 

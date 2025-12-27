@@ -28,13 +28,11 @@ export function useDoc<T = DocumentData>(
   }, [firestore, path, docId]);
 
   useEffect(() => {
+    // If the docRef is not ready (e.g., waiting for path or docId),
+    // we keep the loading state as true and do nothing.
+    // This prevents the hook from returning loading: false prematurely.
     if (!docRef) {
-      // If the path or docId is not available, we are not ready to fetch.
-      // Set loading to false and data to null. The parent component should
-      // handle this state (e.g. show a different skeleton or message).
-      // This prevents the hook from getting stuck in a loading state.
-      setLoading(false);
-      setData(null);
+      setLoading(true);
       return;
     }
 

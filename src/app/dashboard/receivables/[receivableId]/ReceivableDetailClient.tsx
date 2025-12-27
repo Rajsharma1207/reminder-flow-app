@@ -268,7 +268,6 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
           status: 'Paid' as const,
           receivedAmount: receivable.amount, // Mark as fully paid
           remainingAmount: 0,
-          dueDate: new Date().toISOString() // Set due date to today as it's paid
       };
 
       try {

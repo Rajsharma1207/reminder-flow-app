@@ -139,25 +139,18 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   
   const isLoading = userLoading || vendorLoading || receivablesLoading || paymentsLoading;
   
-  // After all data is finished loading, if the vendor still doesn't exist, we can confidently show a 404.
-  useEffect(() => {
-    if (!isLoading && !vendor) {
-        notFound();
-    }
-  }, [isLoading, vendor]);
-
   // If we are loading, show a skeleton.
   if (isLoading) {
     return <VendorDetailSkeleton />;
   }
 
   // If, after loading, the vendor is still not found, trigger a 404.
-  // This state is reached because the useEffect above will have run.
+  // This is now safe because the useDoc hook will wait for a valid path.
   if (!vendor) {
       notFound();
   }
   
-  const { totalInflow, totalOutflow, netPosition } = useMemo(() => {
+  const { totalInflow, totalOutflow, netPosition } = (() => {
       const inflow = allReceivables
           .filter(r => r.type === 'RECEIVABLE')
           .reduce((acc, item) => acc + item.receivedAmount, 0);
@@ -171,9 +164,9 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
           totalOutflow: outflow,
           netPosition: inflow - outflow
       };
-  }, [allReceivables]);
+  })();
 
-  const activityItems = useMemo<ActivityItem[]>(() => {
+  const activityItems = ((): ActivityItem[] => {
     if (!allReceivables || !allPayments) return [];
     const receivableItems: ActivityItem[] = allReceivables.map(r => ({
         id: r.id,
@@ -201,9 +194,9 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     });
 
     return [...receivableItems, ...paymentItems].sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
-  }, [allReceivables, allPayments])
+  })()
   
-  const chartData = useMemo(() => {
+  const chartData = ((): { month: string; sales: number }[] => {
     if (!allPayments || !allReceivables) return [];
     const salesByMonth: { [key: string]: number } = {};
     
@@ -219,7 +212,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
         sales,
     })).reverse();
 
-  }, [allPayments, allReceivables]);
+  })();
   
   
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
