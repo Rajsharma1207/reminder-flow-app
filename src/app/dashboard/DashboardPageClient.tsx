@@ -41,10 +41,10 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 import { useFirebase, useUser, useCollection } from '@/firebase';
-import { collection, query, where, limit, orderBy } from 'firebase/firestore';
+import { collection, query, where, limit } from 'firebase/firestore';
 
 type LeaderboardPeriod = 'day' | 'month' | 'year';
 
@@ -363,11 +363,16 @@ export default function DashboardPageClient() {
               <CardTitle className="text-sm font-medium">
                 Top Vendors
               </CardTitle>
-                <ToggleGroup type="single" size="sm" value={leaderboardPeriod}>
-                  <ToggleGroupItem value="day" onClick={() => setLeaderboardPeriod('day')}>D</ToggleGroupItem>
-                  <ToggleGroupItem value="month" onClick={() => setLeaderboardPeriod('month')}>M</ToggleGroupItem>
-                  <ToggleGroupItem value="year" onClick={() => setLeaderboardPeriod('year')}>Y</ToggleGroupItem>
-              </ToggleGroup>
+              <Select value={leaderboardPeriod} onValueChange={(v) => setLeaderboardPeriod(v as LeaderboardPeriod)}>
+                <SelectTrigger className="w-[120px] h-8 text-xs">
+                  <SelectValue placeholder="Select period" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="day">Daily</SelectItem>
+                  <SelectItem value="month">Monthly</SelectItem>
+                  <SelectItem value="year">Yearly</SelectItem>
+                </SelectContent>
+              </Select>
             </CardHeader>
             <CardContent>
             <Link href="/dashboard/vendors" className="block">
@@ -490,5 +495,4 @@ export default function DashboardPageClient() {
       </div>
     </>
   );
-
 }
