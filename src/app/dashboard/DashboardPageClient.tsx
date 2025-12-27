@@ -151,13 +151,13 @@ export default function DashboardPageClient() {
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
     firestore,
     user ? `receivables` : null,
-    where('ownerUid', '==', user.uid)
+    user ? where('ownerUid', '==', user.uid) : null
   );
 
   const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
     firestore,
     user ? `payments` : null,
-    where('ownerUid', '==', user.uid)
+    user ? where('ownerUid', '==', user.uid) : null
   );
 
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
@@ -168,13 +168,12 @@ export default function DashboardPageClient() {
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
     user ? `messageLogs` : null,
-    where('ownerUid', '==', user.uid),
+    user ? where('ownerUid', '==', user.uid) : null,
     limit(5)
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
   
-  // Use a stable string representation of payments for the useEffect dependency.
   const stablePaymentsData = useMemo(() => JSON.stringify(allPayments), [allPayments]);
 
   useEffect(() => {
@@ -204,7 +203,6 @@ export default function DashboardPageClient() {
     if (!paymentsLoading) {
       fetchForecast();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentsLoading, stablePaymentsData]);
 
 
