@@ -70,118 +70,64 @@ type VendorLedgerEntry = {
 };
 
 function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void }) {
-  const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
 
-  const handleRowClick = (receivableId: string) => {
-    router.push(`/dashboard/receivables/${receivableId}`);
-  }
-  
+  const handleRowClick = (vendorId: string) => {
+    router.push(`/dashboard/vendors/${vendorId}`);
+  };
+
   const handleDropdownClick = (e: React.MouseEvent) => {
     e.stopPropagation();
   };
 
-  const { vendor, transactions, netPosition, totalInflow, totalOutflow } = ledgerEntry;
+  const { vendor, netPosition, totalInflow, totalOutflow } = ledgerEntry;
 
   return (
-    <React.Fragment>
-      <TableRow onClick={() => setIsOpen(!isOpen)} className="cursor-pointer hover:bg-muted/50">
-          <TableCell className="w-[50px]">
-            {transactions.length > 0 && <ChevronRight className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} />}
-          </TableCell>
-          <TableCell className="font-medium">{vendor.name}</TableCell>
-          <TableCell className="font-mono text-green-600 dark:text-green-400">${totalInflow.toLocaleString()}</TableCell>
-          <TableCell className="font-mono text-red-600 dark:text-red-400">${totalOutflow.toLocaleString()}</TableCell>
-          <TableCell className={cn(
-              "font-mono font-semibold",
-              netPosition > 0 && "text-green-600 dark:text-green-400",
-              netPosition < 0 && "text-red-600 dark:text-red-400"
-          )}>
-              {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
-          </TableCell>
-          <TableCell className="text-right" onClick={handleDropdownClick}>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <MoreVertical className="h-4 w-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                     <DropdownMenuItem onClick={() => router.push(`/dashboard/vendors/${vendor.id}`)}>
-                        <Eye className="mr-2 h-4 w-4" /> View Details
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled>
-                        <Edit className="mr-2 h-4 w-4" /> Edit Vendor
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem 
-                        className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                        onClick={() => onDelete(vendor.id, vendor.name)}
-                    >
-                        <Trash2 className="mr-2 h-4 w-4" /> Delete Vendor
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-          </TableCell>
-      </TableRow>
-      {isOpen && transactions.length > 0 && (
-         <TableRow>
-            <TableCell colSpan={6} className="p-0 bg-muted/20">
-                <div className="p-4">
-                    <h4 className="font-semibold mb-2 px-4">Transaction History for {vendor.name}</h4>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="w-[50px]">Type</TableHead>
-                                <TableHead>Invoice #</TableHead>
-                                <TableHead>Due Date</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="w-[200px]">Progress</TableHead>
-                                <TableHead className="text-right">Amount</TableHead>
-                                <TableHead><span className="sr-only">Actions</span></TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {transactions.map(item => {
-                                const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : (item.status === 'Paid' ? 100 : 0);
-                                const isPayable = item.type === 'PAYABLE';
-                                const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
-                                const displayStatus = isOverdue ? 'Overdue' : item.status;
-                                return (
-                                    <TableRow key={item.id} className="hover:bg-background cursor-pointer" onClick={() => handleRowClick(item.id)}>
-                                        <TableCell>
-                                            {isPayable ? <ArrowDownLeft className="h-5 w-5 text-red-500" /> : <ArrowUpRight className="h-5 w-5 text-green-500" />}
-                                        </TableCell>
-                                        <TableCell className="font-mono text-muted-foreground">{item.invoiceId || 'N/A'}</TableCell>
-                                        <TableCell>{format(parseISO(item.dueDate), 'PPP')}</TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
-                                                {displayStatus === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
-                                                {displayStatus}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center gap-2">
-                                                <Progress value={progress} className="h-2" />
-                                                <span className="text-xs text-muted-foreground font-mono">{Math.round(progress)}%</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className={cn("text-right font-mono", typeStyles[item.type])}>
-                                            {isPayable ? '-' : ''}${item.amount.toLocaleString()}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); handleRowClick(item.id);}}><Eye className="h-4 w-4" /></Button>
-                                        </TableCell>
-                                    </TableRow>
-                                )
-                            })}
-                        </TableBody>
-                    </Table>
-                </div>
-            </TableCell>
-        </TableRow>
-      )}
-    </React.Fragment>
+    <TableRow
+      onClick={() => handleRowClick(vendor.id)}
+      className="cursor-pointer hover:bg-muted/50"
+    >
+      <TableCell className="font-medium">{vendor.name}</TableCell>
+      <TableCell className="font-mono text-green-600 dark:text-green-400">
+        ${totalInflow.toLocaleString()}
+      </TableCell>
+      <TableCell className="font-mono text-red-600 dark:text-red-400">
+        ${totalOutflow.toLocaleString()}
+      </TableCell>
+      <TableCell
+        className={cn(
+          'font-mono font-semibold',
+          netPosition > 0 && 'text-green-600 dark:text-green-400',
+          netPosition < 0 && 'text-red-600 dark:text-red-400'
+        )}
+      >
+        {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
+      </TableCell>
+      <TableCell className="text-right" onClick={handleDropdownClick}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8">
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => handleRowClick(vendor.id)}>
+              <Eye className="mr-2 h-4 w-4" /> View Details
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled>
+              <Edit className="mr-2 h-4 w-4" /> Edit Vendor
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive focus:bg-destructive/10"
+              onClick={() => onDelete(vendor.id, vendor.name)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> Delete Vendor
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -291,7 +237,6 @@ export default function ReceivablesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[50px]"></TableHead>
                                 <TableHead>Vendor</TableHead>
                                 <TableHead>Total Inflow</TableHead>
                                 <TableHead>Total Outflow</TableHead>
@@ -302,7 +247,7 @@ export default function ReceivablesPage() {
                         <TableBody>
                             {isLoading ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
+                                    <TableCell colSpan={5} className="h-24 text-center">
                                         Loading vendor statements...
                                     </TableCell>
                             </TableRow>
@@ -312,7 +257,7 @@ export default function ReceivablesPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="py-20 text-center text-muted-foreground">
+                                    <TableCell colSpan={5} className="py-20 text-center text-muted-foreground">
                                         <h3 className="text-lg font-semibold text-foreground">No Transactions Yet</h3>
                                         <p className="mb-4">Get started by recording your first transaction.</p>
                                         <Button asChild>
