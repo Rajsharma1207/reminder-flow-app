@@ -150,24 +150,24 @@ export default function DashboardPageClient() {
   
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
     firestore,
-    user ? `receivables` : null,
+    user ? `receivables` : undefined,
     user ? where('ownerUid', '==', user.uid) : undefined
   );
 
   const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
     firestore,
-    user ? `payments` : null,
+    user ? `payments` : undefined,
     user ? where('ownerUid', '==', user.uid) : undefined
   );
 
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
     firestore,
-    user ? `users/${user.uid}/vendors` : null
+    user ? `users/${user.uid}/vendors` : undefined
   );
 
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
-    user ? `messageLogs` : null,
+    user ? `messageLogs` : undefined,
     user ? query(collection(firestore, `messageLogs`), where('ownerUid', '==', user.uid), limit(5)) : undefined
   );
   
@@ -209,7 +209,7 @@ export default function DashboardPageClient() {
 
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
-    return messageLogs
+    return [...messageLogs]
       .sort((a, b) => {
         if (!a.sentAt || !b.sentAt) return 0;
         return parseISO(b.sentAt).getTime() - parseISO(a.sentAt).getTime();
@@ -303,12 +303,6 @@ export default function DashboardPageClient() {
         .slice(0, 5);
   }, [receivables, vendorsMap, leaderboardPeriod, vendors]);
 
-  const handleLeaderboardPeriodChange = useCallback((value: string | undefined) => {
-    if (value) {
-      setLeaderboardPeriod(value as LeaderboardPeriod);
-    }
-  }, []);
-
 
   if (isLoading) {
       return <DashboardSkeleton />;
@@ -369,10 +363,10 @@ export default function DashboardPageClient() {
               <CardTitle className="text-sm font-medium">
                 Top Vendors
               </CardTitle>
-                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={handleLeaderboardPeriodChange}>
-                  <ToggleGroupItem value="day">D</ToggleGroupItem>
-                  <ToggleGroupItem value="month">M</ToggleGroupItem>
-                  <ToggleGroupItem value="year">Y</ToggleGroupItem>
+                <ToggleGroup type="single" size="sm" value={leaderboardPeriod}>
+                  <ToggleGroupItem value="day" onClick={() => setLeaderboardPeriod('day')}>D</ToggleGroupItem>
+                  <ToggleGroupItem value="month" onClick={() => setLeaderboardPeriod('month')}>M</ToggleGroupItem>
+                  <ToggleGroupItem value="year" onClick={() => setLeaderboardPeriod('year')}>Y</ToggleGroupItem>
               </ToggleGroup>
             </CardHeader>
             <CardContent>
