@@ -1,9 +1,9 @@
 
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, ChevronRight } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +24,6 @@ import {
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
 import { format, isPast, parseISO } from 'date-fns';
-import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 import { useCollection, useFirebase, useUser } from '@/firebase';
 import { useVendor } from '@/contexts/VendorContext';
@@ -80,7 +79,7 @@ export default function ReceivablesList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, loading: vendorsLoading } = useVendor();
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>('receivables', { ownerUid: user?.uid });
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid);
 
   const isLoading = vendorsLoading || receivablesLoading;
 
@@ -119,7 +118,7 @@ export default function ReceivablesList() {
                     {sortedReceivables.map(item => {
                         const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
                         const status = isOverdue ? 'Overdue' : item.status;
-                            const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+                        const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
                         return (
                             <TableRow key={item.id} className="cursor-pointer" onClick={() => router.push(`/dashboard/receivables/${item.id}`)}>
                                 <TableCell>
