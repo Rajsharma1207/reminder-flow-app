@@ -200,14 +200,13 @@ export default function DashboardPageClient() {
 
 
   useEffect(() => {
-    if (paymentsLoading) return;
-
-    setIsForecastLoading(true);
-    if (!allPayments || allPayments.length === 0) {
+    if (paymentsLoading || allPayments.length === 0) {
       setIsForecastLoading(false);
       setForecast({ amount: 0, reasoning: 'Insufficient historical data to generate a forecast.'});
       return;
     }
+
+    setIsForecastLoading(true);
 
     const historicalData = allPayments.map(p => ({
       date: p.paymentDate,
@@ -223,32 +222,31 @@ export default function DashboardPageClient() {
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
     
-    if (!allPayments || !receivables) {
+    if (!receivables || receivables.length === 0) {
         return defaultStats;
     }
 
-    const todayPayments = allPayments.filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)));
-    const dailyInflows = todayPayments.reduce((sum, p) => sum + p.amount, 0);
+    const todayReceivables = receivables.filter(r => r.dueDate && isToday(parseISO(r.dueDate)));
 
-    const dailyOutflows = receivables
-      .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
+    const dailyInflows = todayReceivables
+      .filter(r => r.type === 'RECEIVABLE')
       .reduce((sum, r) => sum + r.amount, 0);
 
-    const hasTodayTx = dailyInflows > 0 || dailyOutflows > 0;
+    const dailyOutflows = todayReceivables
+      .filter(r => r.type === 'PAYABLE')
+      .reduce((sum, r) => sum + r.amount, 0);
+
+    const hasTodayTx = todayReceivables.length > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    if (receivables.length === 0) {
-        return { dailyCashFlow, accountHealth: 100, hasTodayTx };
-    }
-
-    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
+    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE' && r.dueDate);
+    
     if (paidReceivables.length === 0) {
         return { dailyCashFlow, accountHealth: 100, hasTodayTx };
     }
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
-        if (!receivable.dueDate) return sum;
-        const dueDate = parseISO(receivable.dueDate);
+        const dueDate = parseISO(receivable.dueDate!);
         const finalPayment = allPayments
             .filter(p => p.receivableId === receivable.id)
             .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
@@ -327,7 +325,7 @@ export default function DashboardPageClient() {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
-      description: stats.hasTodayTx ? 'Net inflow for today.' : 'No transactions today.',
+      description: stats.hasTodayTx ? 'Net of receivables & payables due today.' : 'No receivables or payables due today.',
       href: '/dashboard/activity?filter=today'
     },
     {
