@@ -228,15 +228,12 @@ function DetailPageSkeleton() {
     )
 }
 
-function ReceivableDetail({ receivable }: { receivable: Receivable }) {
+function ReceivableDetail({ receivable, vendor }: { receivable: Receivable; vendor: Vendor; }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();
-
-  const vendorQuery = useMemo(() => user ? doc(firestore, `users/${user.uid}/vendors`, receivable.vendorId) : null, [user, firestore, receivable.vendorId]);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorQuery?.path);
 
   const paymentsQuery = useMemo(() => 
     query(
@@ -247,7 +244,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
   );
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, receivable.id);
   
-  const isLoading = vendorLoading || paymentsLoading;
+  const isLoading = paymentsLoading;
 
   const sortedPayments = useMemo(() => {
     if (!payments) return [];
@@ -284,7 +281,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
       }
   };
 
-  if (isLoading || !vendor) {
+  if (isLoading) {
     return <DetailPageSkeleton />;
   }
 
@@ -435,11 +432,23 @@ export default function ReceivableDetailPage() {
   const params = useParams();
   const receivableId = params.receivableId as string;
   const { firestore } = useFirebase();
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
 
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
+  const vendorPath = useMemo(() => user?.uid && receivable ? `users/${user.uid}/vendors` : undefined, [user, receivable]);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, receivable?.vendorId);
   
-  if (receivableLoading) {
+  const isLoading = userLoading || receivableLoading || vendorLoading;
+
+  // After loading is finished, check if the data is valid.
+  if (!isLoading) {
+    if (!receivable || receivable.ownerUid !== user?.uid || !vendor) {
+        notFound();
+        return null; // Ensure nothing else renders
+    }
+  }
+
+  if (isLoading) {
     return (
       <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
         <header className="mb-8">
@@ -454,12 +463,7 @@ export default function ReceivableDetailPage() {
     );
   }
 
-  // After loading is finished, check if the data is valid.
-  if (!receivable || receivable.ownerUid !== user?.uid) {
-    notFound();
-    return null; // Ensure nothing else renders
-  }
-
+  // At this point, we know we have a valid receivable and vendor.
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
@@ -469,7 +473,7 @@ export default function ReceivableDetailPage() {
           </Link>
         </Button>
       </header>
-      <ReceivableDetail receivable={receivable} />
+      <ReceivableDetail receivable={receivable!} vendor={vendor!} />
     </div>
   );
 }
