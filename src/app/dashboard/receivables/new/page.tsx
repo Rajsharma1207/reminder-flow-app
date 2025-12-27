@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
 import type { Receivable, UserProfile } from '@/lib/types';
-import { useFirebase, useUser } from '@/firebase';
+import { useFirebase, useUser, useUserProfile } from '@/firebase';
 import {
   Select,
   SelectContent,
@@ -43,6 +43,7 @@ export default function NewReceivablePage() {
     const searchParams = useSearchParams();
     const { firestore } = useFirebase();
     const { user, loading: userLoading } = useUser();
+    const { profile, loading: profileLoading } = useUserProfile();
     const { toast } = useToast();
 
     const [transactionType, setTransactionType] = useState<'RECEIVABLE' | 'PAYABLE'>('RECEIVABLE');
@@ -63,6 +64,14 @@ export default function NewReceivablePage() {
         }
         return (Number(totalAmount) || 0);
     }, [totalAmount, amountPaid, isPartial]);
+
+    const nextInvoiceNumberFormatted = useMemo(() => {
+        if (profile) {
+            const nextNumber = (profile.lastInvoiceNumber || 0) + 1;
+            return `INV-${String(nextNumber).padStart(3, '0')}`;
+        }
+        return 'INV-...'
+    }, [profile]);
 
 
     useEffect(() => {
@@ -174,7 +183,7 @@ export default function NewReceivablePage() {
         }
     };
     
-    const isFormLoading = vendorsLoading || userLoading || isLoading;
+    const isFormLoading = vendorsLoading || userLoading || profileLoading || isLoading;
     
     return (
         <div className="flex flex-col w-full max-w-2xl mx-auto pb-24">
@@ -232,14 +241,19 @@ export default function NewReceivablePage() {
                                     loading={isFormLoading}
                                 />
                             </div>
-                            
-                            {transactionType === 'PAYABLE' && (
+
+                            {transactionType === 'RECEIVABLE' ? (
+                                <div className="space-y-2">
+                                    <Label htmlFor="invoiceId">Invoice #</Label>
+                                    <Input id="invoiceId" value={nextInvoiceNumberFormatted} readOnly disabled />
+                                </div>
+                            ) : (
                                 <div className="space-y-2">
                                     <Label htmlFor="billInvoiceId">Invoice # (from bill)</Label>
                                     <Input id="billInvoiceId" value={billInvoiceId} onChange={e => setBillInvoiceId(e.target.value)} placeholder="e.g. 83-10292" />
                                 </div>
                             )}
-
+                            
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="amount">Total Amount</Label>
@@ -346,4 +360,5 @@ export default function NewReceivablePage() {
             </main>
         </div>
     );
-}
+
+    
