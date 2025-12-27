@@ -71,7 +71,7 @@ export default function NewReceivablePage() {
         return query(
             collection(firestore, 'receivables'),
             where('ownerUid', '==', user.uid),
-            where('vendorId', '==', vendorId)
+            where('vendorId', '==', vendorId),
         );
     }, [firestore, user, vendorId]);
     
@@ -181,7 +181,7 @@ export default function NewReceivablePage() {
                     await batch.commit();
 
                     toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} for ${selectedInvoiceForPayment.invoiceId} has been recorded.` });
-                    router.push(`/dashboard/receivables/${selectedInvoiceForPayment.id}`);
+                    router.push('/dashboard/receivables');
 
                 } catch (error: any) {
                      console.error("Payment failed: ", error);
@@ -251,11 +251,11 @@ export default function NewReceivablePage() {
                     
                     const userProfileRef = doc(firestore, 'users', user.uid);
                     const userProfileSnap = await transaction.get(userProfileRef);
-                    const userProfileData = userProfileSnap.data() as UserProfile | undefined;
-                    if (!userProfileSnap.exists() || userProfileData?.lastInvoiceNumber === undefined) {
-                        throw new Error("User profile not found or is missing 'lastInvoiceNumber'. Cannot generate invoice number.");
+                    if (!userProfileSnap.exists()) {
+                        throw new Error("User profile not found. Cannot generate invoice number.");
                     }
-                    const lastInvoiceNumber = userProfileData.lastInvoiceNumber;
+                    const userProfileData = userProfileSnap.data() as UserProfile;
+                    const lastInvoiceNumber = userProfileData.lastInvoiceNumber || 0;
                     const nextInvoiceNumber = lastInvoiceNumber + 1;
                     const newInvoiceId = `INV-${String(nextInvoiceNumber).padStart(3, '0')}`;
                     
