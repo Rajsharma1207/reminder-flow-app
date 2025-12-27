@@ -95,7 +95,7 @@ export function DashboardSkeleton() {
                 <CardDescription>
                 Payments you are expecting to receive soon.
                 </CardDescription>
-            </CardHeader>
+            </Header>
              <CardContent>
                 <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
@@ -182,7 +182,7 @@ export default function DashboardPageClient() {
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
   const vendorsMap = useMemo(() => {
-    if (!vendors) return {};
+    if (!vendors || vendors.length === 0) return {};
     return vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>)
   }, [vendors]);
 
@@ -231,18 +231,18 @@ export default function DashboardPageClient() {
   const stats = useMemo(() => {
     if (isLoading || !allPayments || !receivables) return { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
     
-    const dailyInflows = allPayments
+    const dailyInflows = allPayments.length > 0 ? allPayments
       .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
-      .reduce((sum, p) => sum + p.amount, 0);
+      .reduce((sum, p) => sum + p.amount, 0) : 0;
       
-    const dailyOutflows = receivables
+    const dailyOutflows = receivables.length > 0 ? receivables
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
-      .reduce((sum, r) => sum + r.amount, 0);
+      .reduce((sum, r) => sum + r.amount, 0) : 0;
 
     const hasTodayTx = dailyInflows > 0 || dailyOutflows > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
+    const paidReceivables = receivables.length > 0 ? receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE') : [];
     if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100, hasTodayTx };
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
@@ -266,7 +266,7 @@ export default function DashboardPageClient() {
   }, [allPayments, receivables, isLoading]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (isLoading || !vendors || !allPayments || !receivables) return [];
+    if (isLoading || !vendors || vendors.length === 0 || !allPayments || allPayments.length === 0 || !receivables) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -317,7 +317,7 @@ export default function DashboardPageClient() {
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
-      badge: "AI Predicted",
+      badge: forecast?.amount && forecast.amount > 0 ? "AI Predicted" : null,
       href: '/dashboard/activity'
     },
     {
@@ -494,3 +494,5 @@ export default function DashboardPageClient() {
     </>
   );
 }
+
+    
