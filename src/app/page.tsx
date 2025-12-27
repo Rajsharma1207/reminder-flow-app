@@ -1,4 +1,3 @@
-
 'use client';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,8 +16,8 @@ export default function LoginPage() {
     }
   }, [user, loading, router]);
 
-  // While checking for auth state, or if a user is found and we are about to redirect,
-  // show a loading indicator.
+  // While checking auth state, show a loading indicator.
+  // Also show loading if a user is found, during the brief moment before redirection.
   if (loading || user) {
     return (
        <div className="flex min-h-screen w-full items-center justify-center bg-background">

@@ -5,9 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
   Send,
-  AlertTriangle,
   Users,
-  Receipt,
   CheckCircle2,
   XCircle,
   Clock3,
@@ -16,11 +14,10 @@ import {
   Bot,
   TrendingUp,
   HeartPulse,
-  Trophy,
 } from 'lucide-react';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
-import { isToday, format, isPast, parseISO, subDays } from 'date-fns';
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { isToday, format, parseISO, subDays } from 'date-fns';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -164,6 +161,11 @@ export default function DashboardPageClient() {
     firestore,
     user ? `users/${user.uid}/vendors` : undefined
   );
+
+  const messageLogsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return undefined;
+    return query(collection(firestore, `messageLogs`), where('ownerUid', '==', user.uid), limit(5));
+  }, [firestore, user?.uid]);
 
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
