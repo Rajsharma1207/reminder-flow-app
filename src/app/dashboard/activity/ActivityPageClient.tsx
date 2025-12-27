@@ -107,9 +107,9 @@ export default function ActivityPageClient() {
         return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
     }, [user, firestore]);
 
-    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
-    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
-    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
+    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, receivablesQuery);
+    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, paymentsQuery);
+    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, messageLogsQuery);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');

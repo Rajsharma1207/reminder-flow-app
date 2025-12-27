@@ -25,7 +25,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   const { user, loading: userLoading } = useUser();
   const [isDeleting, setIsDeleting] = useState(false);
   
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, user?.uid);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user ? `users/${user.uid}/vendors` : undefined);
 
   const addVendor = async (vendorData: NewVendorData): Promise<string | null> => {
     if (!user) {

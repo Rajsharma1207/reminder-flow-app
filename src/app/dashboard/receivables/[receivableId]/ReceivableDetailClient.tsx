@@ -249,7 +249,7 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
     )
   }, [receivableId, firestore, user?.uid]);
 
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, receivableId);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, paymentsQuery);
   
   const isLoading = paymentsLoading || receivableLoading || vendorLoading;
 

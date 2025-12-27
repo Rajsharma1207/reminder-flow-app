@@ -5,9 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import {
   onSnapshot,
   collection,
-  query as firestoreQuery,
-  orderBy,
-  where,
+  query,
   type Firestore,
   type DocumentData,
   type Query,
@@ -16,45 +14,40 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
-
 /**
  * A hook to fetch a collection from Firestore with real-time updates.
  *
  * @param firestore - The Firestore instance.
- * @param path - The path to the collection. If undefined or invalid, the hook will wait.
- * @param uid - Optional user ID. The hook will wait until this is not undefined.
- * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
+ * @param pathOrQuery - The path to the collection as a string, or a full Firestore Query object.
  */
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
-  path?: string, 
-  uid?: string | null,
-  q?: Query<DocumentData> | null,
+  pathOrQuery?: string | Query<DocumentData> | null
 ) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
-  
-  const isReadyToFetch = useMemo(() => {
-    // If a uid is provided, we must wait for it to be a valid string.
-    if (uid !== undefined && !uid) return false;
-    // Path must be a valid string and not contain 'undefined'.
-    if (typeof path !== 'string' || path.includes('undefined')) {
-        return false;
+
+  const finalQuery = useMemo(() => {
+    if (!pathOrQuery) {
+      return null;
     }
-    return true;
-  }, [path, uid]);
+    if (typeof pathOrQuery === 'string') {
+      if (pathOrQuery.includes('undefined')) {
+        return null;
+      }
+      return query(collection(firestore, pathOrQuery));
+    }
+    return pathOrQuery;
+  }, [firestore, pathOrQuery]);
 
 
   useEffect(() => {
-    // If we're not ready to fetch, ensure we are in a loading state and do nothing.
-    if (!isReadyToFetch || !path) {
+    if (!finalQuery) {
       setLoading(true);
       setData(null);
       return;
     }
-
-    const finalQuery = q || firestoreQuery(collection(firestore, path));
 
     setLoading(true);
     const unsubscribe = onSnapshot(
@@ -63,8 +56,10 @@ export function useCollection<T = DocumentData>(
         const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as T));
         setData(docs);
         setLoading(false);
+        setError(null);
       },
       (err: FirestoreError) => {
+        const path = (finalQuery as any)._query?.path?.segments.join('/') || 'unknown path';
         console.error(`Error fetching collection at ${path}:`, err);
         
         const permissionError = new FirestorePermissionError({
@@ -74,12 +69,13 @@ export function useCollection<T = DocumentData>(
         errorEmitter.emit('permission-error', permissionError);
 
         setError(err);
+        setData(null);
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [firestore, path, q, isReadyToFetch]);
+  }, [finalQuery]);
 
   return { data, loading, error };
 }
