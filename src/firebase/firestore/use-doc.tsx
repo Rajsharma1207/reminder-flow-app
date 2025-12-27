@@ -23,18 +23,16 @@ export function useDoc<T = DocumentData>(
   const [error, setError] = useState<Error | null>(null);
   
   const docRef = useMemo(() => {
-      // Do not create a ref if the path or docId is missing.
       if (!path || !docId) return null;
-      
-      // If docId is explicitly provided, use it to construct the path.
       return doc(firestore, path, docId);
-
   }, [firestore, path, docId]);
 
   useEffect(() => {
     if (!docRef) {
-      setLoading(false);
-      setData(null);
+      // If the path or docId is not available, we are not ready to fetch.
+      // Set loading to true, but don't set data to null immediately,
+      // which prevents premature 404s.
+      setLoading(true);
       return;
     }
 
@@ -57,6 +55,7 @@ export function useDoc<T = DocumentData>(
         });
         errorEmitter.emit('permission-error', permissionError);
         setError(err);
+        setData(null);
         setLoading(false);
       }
     );

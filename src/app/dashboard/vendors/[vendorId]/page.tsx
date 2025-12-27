@@ -448,8 +448,7 @@ export default function VendorDetailPage() {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
-  // AUTHENTICATION-FIRST: Only define path if user is loaded.
-  const vendorPath = useMemo(() => user?.uid ? `users/${user.uid}/vendors` : undefined, [user]);
+  const vendorPath = user ? `users/${user.uid}/vendors` : undefined;
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, vendorId);
   
   const isLoading = userLoading || vendorLoading;

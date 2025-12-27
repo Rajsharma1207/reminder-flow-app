@@ -434,12 +434,12 @@ export default function ReceivableDetailPage() {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
 
-  // AUTHENTICATION-FIRST: Only define paths if user is loaded.
   const receivablePath = user ? 'receivables' : undefined;
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, receivablePath, receivableId);
   
   const vendorPath = user && receivable ? `users/${user.uid}/vendors` : undefined;
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, receivable?.vendorId);
+  const vendorId = receivable ? receivable.vendorId : undefined;
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, vendorId);
   
   const isLoading = userLoading || receivableLoading || vendorLoading;
 
