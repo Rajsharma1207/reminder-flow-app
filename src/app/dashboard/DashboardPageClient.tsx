@@ -165,7 +165,7 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
         .finally(() => setIsForecastLoading(false));
     } else {
       const todaysExpected = receivables
-        .filter(r => r.type === 'RECEIVABLE' && isToday(parseISO(r.dueDate)) && r.status !== 'Received')
+        .filter(r => r.type === 'RECEIVABLE' && r.dueDate && isToday(parseISO(r.dueDate)) && r.status !== 'Received')
         .reduce((sum, r) => sum + r.remainingAmount, 0);
       
       setForecast({
@@ -178,7 +178,7 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
 
   const stats = useMemo(() => {
     const dailyInflows = allPayments
-      .filter(p => isToday(parseISO(p.paymentDate)))
+      .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
       
     const dailyOutflows = receivables
@@ -191,13 +191,13 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
     if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100 };
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
-        if (receivable.type === 'PAYABLE') return sum;
+        if (receivable.type === 'PAYABLE' || !receivable.dueDate) return sum;
         const dueDate = parseISO(receivable.dueDate);
         const finalPayment = allPayments
             .filter(p => p.receivableId === receivable.id)
             .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
 
-        if (!finalPayment) return sum; 
+        if (!finalPayment || !finalPayment.paymentDate) return sum; 
         
         const paymentDate = parseISO(finalPayment.paymentDate);
         const diffDays = (paymentDate.getTime() - dueDate.getTime()) / (1000 * 3600 * 24);
@@ -230,6 +230,7 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
     }, {} as Record<string, Receivable>);
 
     const salesByVendor = allPayments.reduce((acc, payment) => {
+      if (!payment.paymentDate) return acc;
       const paymentDate = parseISO(payment.paymentDate);
       if (paymentDate >= startDate && paymentDate <= now) {
         const receivable = receivablesById[payment.receivableId];
@@ -434,3 +435,5 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
     </>
   );
 }
+
+    
