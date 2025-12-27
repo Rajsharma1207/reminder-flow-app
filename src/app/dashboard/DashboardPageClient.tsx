@@ -202,6 +202,7 @@ export default function DashboardPageClient() {
 
 
   useEffect(() => {
+    // Only run forecast if payments data exists and is not empty
     if (allPayments && allPayments.length > 0) {
       setIsForecastLoading(true);
       const historicalData = allPayments.map(p => ({
@@ -214,30 +215,45 @@ export default function DashboardPageClient() {
         .catch(console.error)
         .finally(() => setIsForecastLoading(false));
     } else {
-        setIsForecastLoading(false);
-        setForecast({ amount: 0, reasoning: 'Not enough data.'});
+      // If there's no data, don't run the forecast and set a clear default state.
+      setIsForecastLoading(false);
+      setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
     }
   }, [allPayments]);
 
   const stats = useMemo(() => {
-    const dailyInflows = (allPayments || [])
-      .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
-      .reduce((sum, p) => sum + p.amount, 0);
-      
-    const dailyOutflows = (receivables || [])
+    const defaultStats = { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
+    
+    // Only perform calculations if there is data to process
+    if (!allPayments || allPayments.length === 0) {
+        return defaultStats;
+    }
+
+    const todayPayments = allPayments.filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)));
+    const dailyInflows = todayPayments.reduce((sum, p) => sum + p.amount, 0);
+
+    // Only include outflows if receivables data is available
+    const dailyOutflows = receivables
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
       .reduce((sum, r) => sum + r.amount, 0);
 
     const hasTodayTx = dailyInflows > 0 || dailyOutflows > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    const paidReceivables = (receivables || []).filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
-    if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100, hasTodayTx };
+    // Only calculate health if there are receivables
+    if (!receivables || receivables.length === 0) {
+        return { dailyCashFlow, accountHealth: 100, hasTodayTx };
+    }
+
+    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
+    if (paidReceivables.length === 0) {
+        return { dailyCashFlow, accountHealth: 100, hasTodayTx };
+    }
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
         if (!receivable.dueDate) return sum;
         const dueDate = parseISO(receivable.dueDate);
-        const finalPayment = (allPayments || [])
+        const finalPayment = allPayments
             .filter(p => p.receivableId === receivable.id)
             .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
 
@@ -248,7 +264,7 @@ export default function DashboardPageClient() {
         return sum + Math.max(0, diffDays); // Only count overdue days
     }, 0);
     
-    const avgOverdueDays = paidReceivables.length > 0 ? totalDaysToPay / paidReceivables.length : 0;
+    const avgOverdueDays = totalDaysToPay / paidReceivables.length;
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth, hasTodayTx };
@@ -483,3 +499,5 @@ export default function DashboardPageClient() {
     </>
   );
 }
+
+    
