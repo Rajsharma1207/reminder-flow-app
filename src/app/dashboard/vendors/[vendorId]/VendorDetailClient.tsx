@@ -48,7 +48,7 @@ import { parseISO, format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useCollection, useUser, useFirebase } from '@/firebase';
 import { notFound, useRouter } from 'next/navigation';
-import { query, collection, where } from 'firebase/firestore';
+import { query, collection, where, doc } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -109,11 +109,11 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
 
-  const vendorQuery = useMemo(() => {
+  const vendorRef = useMemo(() => {
     if (!firestore || !user?.uid) return null;
-    return doc(firestore, `users/${user.uid}/vendors`, vendorId);
+    return doc(firestore, `users/${user.uid}/vendors/${vendorId}`);
   }, [firestore, user?.uid, vendorId]);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorQuery);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorRef);
   
   const allReceivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
