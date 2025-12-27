@@ -169,7 +169,7 @@ export default function DashboardPageClient() {
     firestore,
     user ? `messageLogs` : null,
     user ? where('ownerUid', '==', user.uid) : undefined,
-    user ? limit(5) : undefined
+    limit(5)
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
@@ -194,7 +194,7 @@ export default function DashboardPageClient() {
       };
       fetchForecast();
     }
-  }, [paymentsLoading, allPayments]);
+  }, [paymentsLoading]);
 
 
   const vendorsMap = useMemo(() => {
@@ -203,7 +203,7 @@ export default function DashboardPageClient() {
         acc.set(v.id, v);
         return acc;
     }, new Map<string, Vendor>());
-  }, [vendors]);
+  }, [JSON.stringify(vendors)]);
 
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
@@ -494,5 +494,7 @@ export default function DashboardPageClient() {
       </div>
     </>
   );
+
+}
 
     
