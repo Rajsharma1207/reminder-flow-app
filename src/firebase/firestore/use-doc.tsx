@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -23,7 +22,7 @@ export function useDoc<T = DocumentData>(
   const [error, setError] = useState<Error | null>(null);
   
   const docRef = useMemo(() => {
-      // A path and docId must be valid strings to proceed.
+      // Critical Guard: Ensure all parts of the path are valid strings.
       if (!firestore || typeof path !== 'string' || typeof docId !== 'string' || path.includes('undefined')) {
         return null;
       }
@@ -31,9 +30,8 @@ export function useDoc<T = DocumentData>(
   }, [firestore, path, docId]);
 
   useEffect(() => {
-    // Critical Guard: Do not proceed if the firestore instance is not ready
-    // or if the docRef could not be constructed.
-    if (!firestore || !docRef) {
+    // Do not proceed if the docRef could not be constructed.
+    if (!docRef) {
       setLoading(true);
       setData(null);
       return;
@@ -65,7 +63,7 @@ export function useDoc<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [firestore, docRef]);
+  }, [docRef]);
 
   return { data, loading, error };
 }

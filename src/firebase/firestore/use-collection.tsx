@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -29,7 +28,7 @@ export function useCollection<T = DocumentData>(
   const [error, setError] = useState<FirestoreError | null>(null);
 
   const finalQuery = useMemo(() => {
-    // Safety Check: Ensure firestore and a valid path exist before creating a query.
+    // Critical Guard: Ensure firestore and a valid path exist before creating a query.
     if (!firestore || !pathOrQuery || (typeof pathOrQuery === 'string' && pathOrQuery.includes('undefined'))) {
       return null;
     }
@@ -42,9 +41,8 @@ export function useCollection<T = DocumentData>(
 
 
   useEffect(() => {
-    // Critical Guard: Do not proceed if the firestore instance is not ready
-    // or if the query could not be constructed.
-    if (!firestore || !finalQuery) {
+    // Do not proceed if the query could not be constructed.
+    if (!finalQuery) {
       setLoading(true);
       setData(null);
       return;
@@ -76,7 +74,7 @@ export function useCollection<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [firestore, finalQuery]);
+  }, [finalQuery]);
 
   return { data, loading, error };
 }
