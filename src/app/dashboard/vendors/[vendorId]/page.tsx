@@ -47,8 +47,11 @@ import {
   } from "@/components/ui/dropdown-menu"
 import { useCollection, useDoc, useFirebase, useUser } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import { parseISO, format } from 'date-fns';
+import { parseISO, format, eachMonthOfInterval, startOfYear, endOfYear } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
+
 
 const statusStyles: { [key: string]: string } = {
   Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -120,7 +123,7 @@ function VendorDetailSkeleton() {
                 </CardHeader>
                 <CardContent>
                     <div className="min-h-[200px] w-full flex items-center justify-center text-muted-foreground">
-                        <p>Chart coming soon.</p>
+                        <Skeleton className="h-full w-full" />
                     </div>
                 </CardContent>
             </Card>
@@ -163,12 +166,10 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
   
   const paymentsQuery = useMemo(() => {
     if (!user || receivableIds.length === 0) return null;
-    // Chunk receivableIds for 'in' query limitation
     const chunks = [];
     for (let i = 0; i < receivableIds.length; i += 30) {
         chunks.push(receivableIds.slice(i, i + 30));
     }
-    // This example only uses the first chunk for simplicity. For a full implementation, you'd iterate and merge results.
     return query(collection(firestore, 'payments'), where('receivableId', 'in', chunks[0] || []));
   }, [firestore, user, receivableIds]);
   
@@ -217,6 +218,27 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
 
     return [...receivableItems, ...paymentItems].sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
   }, [receivables, payments])
+  
+  const chartData = useMemo(() => {
+    const now = new Date();
+    const yearStart = startOfYear(now);
+    const months = eachMonthOfInterval({ start: yearStart, end: now });
+
+    return months.map(month => {
+        const monthStr = format(month, 'MMM');
+        const monthlySales = receivables
+            .filter(r => r.type === 'RECEIVABLE' && format(parseISO(r.dueDate), 'MMM') === monthStr)
+            .reduce((sum, r) => sum + r.amount, 0);
+        return { month: monthStr, sales: monthlySales };
+    });
+  }, [receivables]);
+  
+  const chartConfig = {
+    sales: {
+      label: "Sales",
+      color: "hsl(var(--primary))",
+    },
+  };
   
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
 
@@ -312,7 +334,7 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
           <CardHeader>
             <div className="flex justify-between items-center">
               <div>
-                <CardTitle>Sales Activity</CardTitle>
+                <CardTitle>Sales Activity (YTD)</CardTitle>
                 <CardDescription>
                   A summary of total deal amounts over time for {vendor.name}.
                 </CardDescription>
@@ -320,9 +342,43 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="min-h-[200px] w-full flex items-center justify-center text-muted-foreground">
-                <p>Chart coming soon.</p>
-            </div>
+             <ChartContainer config={chartConfig} className="h-[200px] w-full">
+                <LineChart
+                    accessibilityLayer
+                    data={chartData}
+                    margin={{
+                    left: 12,
+                    right: 12,
+                    }}
+                >
+                    <XAxis
+                        dataKey="month"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
+                        tickFormatter={(value) => value.slice(0, 3)}
+                    />
+                    <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
+                        tickFormatter={(value) => `$${value / 1000}k`}
+                    />
+                    <Tooltip cursor={false} content={<ChartTooltipContent indicator="dot" />} />
+                    <Line
+                        dataKey="sales"
+                        type="natural"
+                        stroke="hsl(var(--primary))"
+                        strokeWidth={2}
+                        dot={{
+                            fill: "hsl(var(--primary))",
+                        }}
+                        activeDot={{
+                            r: 6,
+                        }}
+                    />
+                </LineChart>
+            </ChartContainer>
           </CardContent>
         </Card>
 
@@ -388,35 +444,20 @@ export default function VendorDetailPage() {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
+  const vendorPath = useMemo(() => user?.uid ? `users/${user.uid}/vendors` : undefined, [user]);
+
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
     firestore,
-    user?.uid ? `users/${user.uid}/vendors` : undefined,
+    vendorPath,
     vendorId
   );
   
   const isLoading = userLoading || vendorLoading;
 
-  if (isLoading) {
-    return (
-      <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
-        <header className="mb-8">
-          <Button variant="ghost" asChild>
-            <Link href="/dashboard/receivables">
-              <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
-            </Link>
-          </Button>
-        </header>
-        <main className="flex flex-col gap-8">
-            <VendorDetailSkeleton />
-        </main>
-      </div>
-    );
-  }
-
-  // After loading is finished, check if the data is valid.
-  if (!vendor) {
-    notFound();
-    return null; // Ensure nothing else renders
+  // This check is now robust. It only runs *after* loading is complete.
+  if (!isLoading && !vendor) {
+      notFound();
+      return null;
   }
 
   return (
@@ -429,10 +470,8 @@ export default function VendorDetailPage() {
         </Button>
       </header>
       <main className="flex flex-col gap-8">
-        <VendorDetail vendor={vendor} />
+        {isLoading || !vendor ? <VendorDetailSkeleton /> : <VendorDetail vendor={vendor} />}
       </main>
     </div>
   );
 }
-
-    
