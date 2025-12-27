@@ -29,13 +29,12 @@ export function useCollection<T = DocumentData>(
   const [error, setError] = useState<FirestoreError | null>(null);
 
   const finalQuery = useMemo(() => {
-    if (!pathOrQuery) {
+    // Safety Check: Ensure firestore and a valid path exist before creating a query.
+    if (!firestore || !pathOrQuery || (typeof pathOrQuery === 'string' && pathOrQuery.includes('undefined'))) {
       return null;
     }
+
     if (typeof pathOrQuery === 'string') {
-      if (pathOrQuery.includes('undefined')) {
-        return null;
-      }
       return query(collection(firestore, pathOrQuery));
     }
     return pathOrQuery;
