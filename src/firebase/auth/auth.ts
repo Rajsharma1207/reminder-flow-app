@@ -48,6 +48,7 @@ const createUserProfile = async (userData: CreateUserProfileData) => {
       photoURL: photoURL,
       providerId: userData.providerId || 'password',
       createdAt: serverTimestamp(),
+      lastInvoiceNumber: 0,
     });
 
     if (auth.currentUser && !auth.currentUser.photoURL) {

@@ -17,6 +17,7 @@ export type UserProfile = {
   workingHoursStart?: string; // "HH:mm"
   workingHoursEnd?: string; // "HH:mm"
   allowWeekendReminders?: boolean;
+  lastInvoiceNumber?: number;
 }
 
 export type Vendor = {
@@ -56,7 +57,7 @@ export type Receivable = {
     receivedAmount: number;
     remainingAmount: number;
     dueDate: string; // ISO string
-    incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other' | 'Expense';
+    incomeType: 'Salary' | 'Client Payment' | 'Commission' | 'Rent' | 'Loan Recovery' | 'Other' | 'Software' | 'Marketing' | 'Office Supplies' | 'Contractor';
     status: 'Pending' | 'Partially Received' | 'Received' | 'Overdue' | 'Paid';
     notes?: string;
     createdAt: any; // serverTimestamp

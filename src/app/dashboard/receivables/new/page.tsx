@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ChevronLeft, Calendar as CalendarIcon, Bot, Workflow, ArrowDown, ArrowUp } from 'lucide-react';
@@ -11,8 +11,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import type { Receivable } from '@/lib/types';
-import { useFirebase, useUser, useCollection } from '@/firebase';
+import type { Receivable, UserProfile } from '@/lib/types';
+import { useFirebase, useUser } from '@/firebase';
 import {
   Select,
   SelectContent,
@@ -23,7 +23,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { format } from 'date-fns';
-import { addDoc, collection, serverTimestamp, writeBatch, doc } from 'firebase/firestore';
+import { collection, serverTimestamp, doc, runTransaction } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -36,17 +36,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 const incomeTypes = ["Client Payment", "Commission", "Rent", "Loan Recovery", "Other"];
 const expenseTypes = ["Software", "Marketing", "Office Supplies", "Contractor", "Other"];
 
-function generateInvoiceId(existingReceivables: Receivable[]): string {
-    const invoiceNumbers = existingReceivables
-        .filter(r => r.type === 'RECEIVABLE' && r.invoiceId && r.invoiceId.startsWith('INV-'))
-        .map(r => parseInt(r.invoiceId.replace('INV-', ''), 10))
-        .filter(n => !isNaN(n));
-
-    const maxNumber = invoiceNumbers.length > 0 ? Math.max(...invoiceNumbers) : 0;
-    const nextNumber = maxNumber + 1;
-    return `INV-${String(nextNumber).padStart(3, '0')}`;
-}
-
 
 export default function NewReceivablePage() {
     const { vendors, loading: vendorsLoading } = useVendor();
@@ -55,14 +44,10 @@ export default function NewReceivablePage() {
     const { firestore } = useFirebase();
     const { user, loading: userLoading } = useUser();
     const { toast } = useToast();
-    
-    const receivablesQuery = useMemo(() => user ? collection(firestore, `receivables`) : null, [user, firestore]);
-    
-    const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
 
     const [transactionType, setTransactionType] = useState<'RECEIVABLE' | 'PAYABLE'>('RECEIVABLE');
     const [vendorId, setVendorId] = useState<string>('');
-    const [invoiceId, setInvoiceId] = useState('');
+    const [billInvoiceId, setBillInvoiceId] = useState('');
     const [totalAmount, setTotalAmount] = useState<number | ''>('');
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date());
     const [category, setCategory] = useState<string>('');
@@ -70,22 +55,7 @@ export default function NewReceivablePage() {
     const [isPartial, setIsPartial] = useState(false);
     const [amountPaid, setAmountPaid] = useState<number | ''>('');
     
-    useEffect(() => {
-        const newVendorId = searchParams.get('newVendorId');
-        if (newVendorId) {
-            setVendorId(newVendorId);
-            router.replace('/dashboard/receivables/new', { scroll: false });
-        }
-    }, [searchParams, router]);
-
-     useEffect(() => {
-        if (!receivablesLoading && allReceivables && transactionType === 'RECEIVABLE') {
-            setInvoiceId(generateInvoiceId(allReceivables));
-        } else {
-            setInvoiceId('');
-        }
-    }, [receivablesLoading, allReceivables, transactionType]);
-
+    const [isLoading, setIsLoading] = useState(false);
 
     const remainingBalance = useMemo(() => {
         if (isPartial) {
@@ -98,76 +68,101 @@ export default function NewReceivablePage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         
-        if (!user || !firestore || !vendorId || !totalAmount || !dueDate || !category) {
+        if (!user || !firestore) {
+            toast({ title: 'You must be logged in.', variant: 'destructive' });
+            return;
+        }
+
+        const isReceivable = transactionType === 'RECEIVABLE';
+
+        if (!vendorId || !totalAmount || !dueDate || !category || (isReceivable && isPartial && !amountPaid)) {
             toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
             return;
         }
-
-        const finalAmount = Number(totalAmount);
-        const finalPaid = isPartial && transactionType === 'RECEIVABLE' ? Number(amountPaid) : 0;
-        const finalRemaining = finalAmount - finalPaid;
-
-        if (finalPaid > finalAmount) {
-            toast({ title: 'Invalid Initial Payment', description: 'The amount received cannot be greater than the total amount.', variant: 'destructive' });
-            return;
-        }
         
-        let status: Receivable['status'] = 'Pending';
-        if (transactionType === 'RECEIVABLE') {
-            if (finalRemaining <= 0) status = 'Received';
-            else if (finalPaid > 0) status = 'Partially Received';
-            else status = 'Pending';
-        } else { // PAYABLE
-            status = 'Pending'; // Bills are pending until marked as paid
-        }
+        setIsLoading(true);
 
-        const batch = writeBatch(firestore);
-        const receivableRef = doc(collection(firestore, 'receivables'));
-        
-        const newTransactionData: Omit<Receivable, 'id'> = {
-            ownerUid: user.uid,
-            vendorId,
-            invoiceId: invoiceId || `BILL-${Date.now()}`,
-            amount: finalAmount,
-            receivedAmount: finalPaid,
-            remainingAmount: finalRemaining,
-            dueDate: dueDate.toISOString(),
-            incomeType: category as Receivable['incomeType'],
-            notes,
-            status,
-            createdAt: serverTimestamp(),
-            type: transactionType,
-        };
-
-        batch.set(receivableRef, newTransactionData);
-
-        if (finalPaid > 0 && transactionType === 'RECEIVABLE') {
-            const paymentRef = doc(collection(firestore, 'payments'));
-            batch.set(paymentRef, {
-                receivableId: receivableRef.id,
-                ownerUid: user.uid,
-                amount: finalPaid,
-                paymentDate: new Date().toISOString(),
-                notes: 'Initial payment recorded at time of invoice creation.',
-                createdAt: serverTimestamp()
-            });
-        }
-        
         try {
-            await batch.commit();
-            const successMessage = transactionType === 'RECEIVABLE' ? 'Invoice Recorded!' : 'Bill Recorded!';
-            const successDescription = transactionType === 'RECEIVABLE' ? 'Your new invoice has been successfully recorded.' : 'Your new bill has been successfully recorded.';
+            await runTransaction(firestore, async (transaction) => {
+                const finalAmount = Number(totalAmount);
+                let finalPaid = 0;
+                let newInvoiceId = '';
+                
+                // For receivables, we generate a new unique invoice number
+                if (isReceivable) {
+                    const userProfileRef = doc(firestore, 'users', user.uid);
+                    const userProfileSnap = await transaction.get(userProfileRef);
+                    if (!userProfileSnap.exists()) {
+                        throw new Error("User profile not found. Cannot generate invoice number.");
+                    }
+                    const lastInvoiceNumber = (userProfileSnap.data() as UserProfile).lastInvoiceNumber || 0;
+                    const nextInvoiceNumber = lastInvoiceNumber + 1;
+                    newInvoiceId = `INV-${String(nextInvoiceNumber).padStart(3, '0')}`;
+                    
+                    finalPaid = isPartial ? Number(amountPaid) : 0;
+                    if (finalPaid > finalAmount) {
+                        throw new Error('Initial payment cannot be greater than the total amount.');
+                    }
+                    
+                    transaction.update(userProfileRef, { lastInvoiceNumber: nextInvoiceNumber });
+                }
+
+                const finalRemaining = finalAmount - finalPaid;
+
+                let status: Receivable['status'] = 'Pending';
+                if (isReceivable) {
+                    if (finalRemaining <= 0) status = 'Received';
+                    else if (finalPaid > 0) status = 'Partially Received';
+                }
+
+                const receivableRef = doc(collection(firestore, 'receivables'));
+                
+                const newTransactionData: Omit<Receivable, 'id'> = {
+                    ownerUid: user.uid,
+                    vendorId,
+                    invoiceId: isReceivable ? newInvoiceId : billInvoiceId,
+                    amount: finalAmount,
+                    receivedAmount: finalPaid,
+                    remainingAmount: finalRemaining,
+                    dueDate: dueDate.toISOString(),
+                    incomeType: category as Receivable['incomeType'],
+                    notes,
+                    status,
+                    createdAt: serverTimestamp(),
+                    type: transactionType,
+                };
+                
+                transaction.set(receivableRef, newTransactionData);
+
+                if (isReceivable && finalPaid > 0) {
+                    const paymentRef = doc(collection(firestore, 'payments'));
+                    transaction.set(paymentRef, {
+                        receivableId: receivableRef.id,
+                        ownerUid: user.uid,
+                        amount: finalPaid,
+                        paymentDate: new Date().toISOString(),
+                        notes: 'Initial payment recorded at time of invoice creation.',
+                        createdAt: serverTimestamp()
+                    });
+                }
+            });
+
+            const successMessage = isReceivable ? 'Invoice Recorded!' : 'Bill Recorded!';
+            const successDescription = isReceivable ? 'Your new invoice has been successfully recorded.' : 'Your new bill has been successfully recorded.';
             toast({ title: successMessage, description: successDescription });
             router.push('/dashboard/receivables');
-        } catch (serverError) {
-            const permissionError = new FirestorePermissionError({ path: 'batch-write', operation: 'create' });
-            errorEmitter.emit('permission-error', permissionError);
+
+        } catch (error: any) {
+            console.error("Transaction failed: ", error);
             const errorMessage = transactionType === 'RECEIVABLE' ? 'Failed to add invoice.' : 'Failed to add bill.';
-            toast({ title: 'Error', description: `${errorMessage} Please check permissions.`, variant: 'destructive' });
+            toast({ title: 'Error', description: error.message || `${errorMessage} Please check permissions.`, variant: 'destructive' });
+            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'receivables-transaction', operation: 'create' }));
+        } finally {
+            setIsLoading(false);
         }
     };
     
-    const isLoading = vendorsLoading || userLoading || receivablesLoading;
+    const isFormLoading = vendorsLoading || userLoading || isLoading;
     
     return (
         <div className="flex flex-col w-full max-w-2xl mx-auto pb-24">
@@ -186,7 +181,12 @@ export default function NewReceivablePage() {
                         <ToggleGroup 
                             type="single" 
                             value={transactionType} 
-                            onValueChange={(value: 'RECEIVABLE' | 'PAYABLE') => value && setTransactionType(value)}
+                            onValueChange={(value: 'RECEIVABLE' | 'PAYABLE') => {
+                                if (value) {
+                                    setTransactionType(value);
+                                    setCategory(''); // Reset category on type change
+                                }
+                            }}
                             className="grid grid-cols-2 mt-2"
                         >
                             <ToggleGroupItem value="RECEIVABLE" aria-label="Record an invoice" className="h-16 flex flex-col gap-1">
@@ -217,21 +217,14 @@ export default function NewReceivablePage() {
                                     vendors={vendors}
                                     selectedVendorId={vendorId}
                                     onSelectVendor={setVendorId}
-                                    loading={isLoading}
+                                    loading={isFormLoading}
                                 />
                             </div>
                             
-                            {transactionType === 'RECEIVABLE' && (
-                                <div className="space-y-2">
-                                    <Label htmlFor="invoiceId">Invoice Number</Label>
-                                    <Input id="invoiceId" value={invoiceId} onChange={e => setInvoiceId(e.target.value)} />
-                                </div>
-                            )}
-
                             {transactionType === 'PAYABLE' && (
                                 <div className="space-y-2">
-                                    <Label htmlFor="invoiceId">Invoice # (from bill)</Label>
-                                    <Input id="invoiceId" value={invoiceId} onChange={e => setInvoiceId(e.target.value)} placeholder="e.g. 83-10292" />
+                                    <Label htmlFor="billInvoiceId">Invoice # (from bill)</Label>
+                                    <Input id="billInvoiceId" value={billInvoiceId} onChange={e => setBillInvoiceId(e.target.value)} placeholder="e.g. 83-10292" />
                                 </div>
                             )}
 
@@ -334,8 +327,8 @@ export default function NewReceivablePage() {
                         </CardContent>
                     </Card>
                     <div className="mt-8">
-                        <Button type="submit" disabled={isLoading} className="w-full md:w-auto md:float-right">
-                            {isLoading ? 'Saving...' : `Save ${transactionType === 'RECEIVABLE' ? 'Invoice' : 'Bill'}`}
+                        <Button type="submit" disabled={isFormLoading} className="w-full md:w-auto md:float-right">
+                            {isFormLoading ? 'Saving...' : `Save ${transactionType === 'RECEIVABLE' ? 'Invoice' : 'Bill'}`}
                         </Button>
                     </div>
                 </form>
