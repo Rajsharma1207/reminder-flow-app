@@ -29,13 +29,14 @@ const statusStyles: { [key: string]: string } = {
 
 const typeIcons: { [key: string]: React.ElementType } = {
     Receivable: DollarSign,
+    Payable: DollarSign,
     Payment: DollarSign,
     Message: MessageSquare,
 };
 
 type ActivityItem = {
     id: string;
-    type: 'Receivable' | 'Payment' | 'Message';
+    type: 'Receivable' | 'Payment' | 'Message' | 'Payable';
     date: string;
     vendorName: string;
     description: string;
@@ -111,10 +112,10 @@ export default function ActivityPageClient({ receivables, allPayments, messageLo
     const combinedActivity = useMemo<ActivityItem[]>(() => {
         const receivableItems: ActivityItem[] = receivables.map(r => ({
             id: r.id,
-            type: 'Receivable',
-            date: r.createdAt?.toDate?.() ? r.createdAt.toDate().toISOString() : r.dueDate,
+            type: r.type === 'PAYABLE' ? 'Payable' : 'Receivable',
+            date: r.dueDate,
             vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
-            description: r.type === 'PAYABLE' ? `Payable of $${r.amount.toLocaleString()} created.` : `Receivable of $${r.amount.toLocaleString()} created.`,
+            description: `${r.type === 'PAYABLE' ? 'Payable' : 'Receivable'} for $${r.amount.toLocaleString()} created.`,
             amount: r.amount,
             status: r.status,
             original: r,
@@ -134,7 +135,7 @@ export default function ActivityPageClient({ receivables, allPayments, messageLo
         const messageItems: ActivityItem[] = messageLogs.map(m => ({
             id: m.id,
             type: 'Message',
-            date: m.sentAt || m.timestamp,
+            date: m.sentAt || new Date().toISOString(),
             vendorName: vendorsMap[m.vendorId]?.name || 'Unknown',
             description: m.content,
             status: m.status,
@@ -148,7 +149,10 @@ export default function ActivityPageClient({ receivables, allPayments, messageLo
 
     const filteredActivity = useMemo(() => {
         return combinedActivity.filter(item => {
-            const matchesType = typeFilter === 'all' || item.type.toLowerCase() === typeFilter;
+            const lowerCaseType = item.type.toLowerCase();
+            const matchesType = typeFilter === 'all' || 
+                (typeFilter === 'receivable' && (lowerCaseType === 'receivable' || lowerCaseType === 'payable')) ||
+                lowerCaseType === typeFilter;
             
             const matchesSearch = searchTerm === '' || 
                 item.vendorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -219,7 +223,7 @@ export default function ActivityPageClient({ receivables, allPayments, messageLo
                                 <TableCell className="text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
                                 <TableCell className="text-right font-mono">
                                     {item.amount !== undefined ? (
-                                        <span className={cn(item.type === 'Payment' ? 'text-green-600' : '')}>
+                                        <span className={cn(item.type === 'Payment' ? 'text-green-600' : (item.type === 'Payable' ? 'text-red-600' : ''))}>
                                             {item.type === 'Payment' ? '+' : ''}${item.amount.toLocaleString()}
                                         </span>
                                     ) : '-'}
