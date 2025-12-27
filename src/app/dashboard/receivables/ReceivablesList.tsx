@@ -1,3 +1,4 @@
+
 'use client';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -25,6 +26,8 @@ import type { Receivable, Vendor } from '@/lib/types';
 import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
+import { useCollection, useFirebase, useUser } from '@/firebase';
+import { useVendor } from '@/contexts/VendorContext';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -72,13 +75,14 @@ export function ReceivablesSkeleton() {
     )
 }
 
-interface ReceivablesListProps {
-  receivables: Receivable[];
-  vendors: Vendor[];
-}
-
-export default function ReceivablesList({ receivables, vendors }: ReceivablesListProps) {
+export default function ReceivablesList() {
   const router = useRouter();
+  const { firestore } = useFirebase();
+  const { user } = useUser();
+  const { vendors, loading: vendorsLoading } = useVendor();
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>('receivables', { ownerUid: user?.uid });
+
+  const isLoading = vendorsLoading || receivablesLoading;
 
   const vendorsMap = useMemo(() => {
     if (!vendors) return {};
@@ -89,6 +93,10 @@ export default function ReceivablesList({ receivables, vendors }: ReceivablesLis
     if (!receivables) return [];
     return [...receivables].sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
   }, [receivables]);
+
+  if (isLoading) {
+    return <ReceivablesSkeleton />;
+  }
 
   return (
     <>

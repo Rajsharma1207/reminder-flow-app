@@ -13,11 +13,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import ReceivablesList, { ReceivablesSkeleton } from './ReceivablesList';
-import { getReceivablesData } from './data-access';
 
 export default async function ReceivablesPage() {
-  const { receivables, vendors } = await getReceivablesData();
-
   return (
     <div className="flex min-h-screen w-full flex-col">
       <header className="mb-8 flex items-center justify-between">
@@ -43,7 +40,7 @@ export default async function ReceivablesPage() {
             </CardHeader>
             <CardContent>
                 <Suspense fallback={<ReceivablesSkeleton />}>
-                    <ReceivablesList receivables={receivables} vendors={vendors} />
+                    <ReceivablesList />
                 </Suspense>
             </CardContent>
         </Card>
