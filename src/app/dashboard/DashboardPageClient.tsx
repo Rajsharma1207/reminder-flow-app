@@ -44,7 +44,7 @@ import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 import { useFirebase, useUser, useCollection } from '@/firebase';
-import { collection, query, where, limit, orderBy } from 'firebase/firestore';
+import { collection, query, where, limit } from 'firebase/firestore';
 
 type LeaderboardPeriod = 'day' | 'month' | 'year';
 
@@ -151,13 +151,13 @@ export default function DashboardPageClient() {
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
     firestore,
     user ? `receivables` : null,
-    where('ownerUid', '==', user?.uid)
+    where('ownerUid', '==', user.uid)
   );
 
   const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
     firestore,
     user ? `payments` : null,
-    where('ownerUid', '==', user?.uid)
+    where('ownerUid', '==', user.uid)
   );
 
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
@@ -168,11 +168,45 @@ export default function DashboardPageClient() {
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
     user ? `messageLogs` : null,
-    where('ownerUid', '==', user?.uid),
+    where('ownerUid', '==', user.uid),
     limit(5)
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
+  
+  // Use a stable string representation of payments for the useEffect dependency.
+  const stablePaymentsData = useMemo(() => JSON.stringify(allPayments), [allPayments]);
+
+  useEffect(() => {
+    const fetchForecast = async () => {
+      if (!allPayments || allPayments.length === 0) {
+        setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.' });
+        setIsForecastLoading(false);
+        return;
+      }
+      
+      setIsForecastLoading(true);
+      try {
+        const historicalData = allPayments.map(p => ({
+          date: p.paymentDate,
+          amount: p.amount,
+        }));
+        const result = await forecastRevenue({ historicalPayments: historicalData });
+        setForecast(result);
+      } catch (error) {
+        console.error(error);
+        setForecast({ amount: 0, reasoning: 'Could not generate forecast.' });
+      } finally {
+        setIsForecastLoading(false);
+      }
+    };
+
+    if (!paymentsLoading) {
+      fetchForecast();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentsLoading, stablePaymentsData]);
+
 
   const vendorsMap = useMemo(() => {
     if (!vendors) return new Map<string, Vendor>();
@@ -200,38 +234,6 @@ export default function DashboardPageClient() {
       setLeaderboardPeriod(v);
     }
   }, []);
-
-  const getForecast = useCallback(async (payments: Payment[]) => {
-      setIsForecastLoading(true);
-      try {
-        if (!payments || payments.length === 0) {
-            setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
-            return;
-        }
-
-        const historicalData = payments.map(p => ({
-            date: p.paymentDate,
-            amount: p.amount,
-        }));
-
-        const result = await forecastRevenue({ historicalPayments: historicalData });
-        setForecast(result);
-
-      } catch (error) {
-        console.error(error);
-        setForecast({ amount: 0, reasoning: 'Could not generate forecast.'});
-      } finally {
-        setIsForecastLoading(false);
-      }
-
-  }, []); // Empty dependency array, this function is stable.
-
-  useEffect(() => {
-    if (!paymentsLoading && allPayments) {
-        getForecast(allPayments);
-    }
-  }, [allPayments, paymentsLoading, getForecast]);
-
 
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100 };
@@ -334,7 +336,7 @@ export default function DashboardPageClient() {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
-      description: receivables?.filter(r => r.dueDate && isToday(parseISO(r.dueDate))).length ?? 0 > 0 ? 'Net of receivables & payables due today.' : 'No transactions due today.',
+      description: (receivables?.filter(r => r.dueDate && isToday(parseISO(r.dueDate))).length ?? 0) > 0 ? 'Net of receivables & payables due today.' : 'No transactions due today.',
       href: '/dashboard/activity?filter=today'
     },
     {
