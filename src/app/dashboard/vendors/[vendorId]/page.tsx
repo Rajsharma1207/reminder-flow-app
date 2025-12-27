@@ -382,41 +382,9 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
             </div>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
-              <BarChart data={chartData} accessibilityLayer>
-                <XAxis
-                  dataKey="date"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  tickFormatter={value => {
-                    const date = new Date(value);
-                    if (filter === 'day')
-                      return date.toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      });
-                    if (filter === 'month')
-                      return date.toLocaleDateString('en-US', {
-                        month: 'short',
-                      });
-                    return value;
-                  }}
-                />
-                <YAxis
-                  stroke="#888888"
-                  fontSize={12}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={value => `$${value / 1000}k`}
-                />
-                <Tooltip
-                  cursor={{ fill: 'hsla(var(--muted))' }}
-                  content={<ChartTooltipContent />}
-                />
-                <Bar dataKey="total" fill="var(--color-total)" radius={4} />
-              </BarChart>
-            </ChartContainer>
+            <div className="min-h-[200px] w-full flex items-center justify-center text-muted-foreground">
+                <p>Chart coming soon.</p>
+            </div>
           </CardContent>
         </Card>
 
@@ -478,34 +446,34 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
 
 export default function VendorDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const vendorId = params.vendorId as string;
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, vendorId);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
   const isLoading = vendorLoading || userLoading;
-
+  
   if (isLoading) {
-      return (
-        <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
-            <header className="mb-8">
-                <Button variant="ghost" asChild>
-                <Link href="/dashboard/receivables">
-                    <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
-                </Link>
-                </Button>
-            </header>
-            <main className="flex flex-col gap-8">
-                <VendorDetailSkeleton />
-            </main>
-        </div>
-      );
+    return (
+      <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
+        <header className="mb-8">
+          <Button variant="ghost" asChild>
+            <Link href="/dashboard/receivables">
+              <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
+            </Link>
+          </Button>
+        </header>
+        <main className="flex flex-col gap-8">
+            <VendorDetailSkeleton />
+        </main>
+      </div>
+    );
   }
 
-  // After loading is finished, check if the data is valid.
-  if (!vendor || vendor.ownerUid !== user?.uid) {
-    notFound();
-    return null;
+  if (!vendor) {
+      notFound();
+      return null;
   }
 
   return (
@@ -523,3 +491,4 @@ export default function VendorDetailPage() {
     </div>
   );
 }
+
