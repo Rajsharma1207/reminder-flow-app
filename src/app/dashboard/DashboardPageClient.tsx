@@ -38,7 +38,6 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 import { useFirebase, useUser, useCollection } from '@/firebase';
 import { collection, query, where, limit } from 'firebase/firestore';
@@ -179,16 +178,20 @@ export default function DashboardPageClient() {
   paymentsRef.current = allPayments;
 
   useEffect(() => {
-    if (!paymentsLoading && paymentsRef.current) {
+    if (paymentsLoading === false) {
       const fetchForecast = async () => {
         setIsForecastLoading(true);
         try {
-          const historicalData = paymentsRef.current!.map(p => ({
-            date: p.paymentDate,
-            amount: p.amount,
-          }));
-          const result = await forecastRevenue({ historicalPayments: historicalData });
-          setForecast(result);
+          if (paymentsRef.current) {
+            const historicalData = paymentsRef.current.map(p => ({
+              date: p.paymentDate,
+              amount: p.amount,
+            }));
+            const result = await forecastRevenue({ historicalPayments: historicalData });
+            setForecast(result);
+          } else {
+             setForecast({ amount: 0, reasoning: 'No payment data available.' });
+          }
         } catch (error) {
           console.error("Error fetching revenue forecast:", error);
           setForecast({ amount: 0, reasoning: 'Could not generate forecast.' });
@@ -203,10 +206,7 @@ export default function DashboardPageClient() {
 
   const vendorsMap = useMemo(() => {
     if (!vendors) return new Map<string, Vendor>();
-    return vendors.reduce((acc, v) => {
-        acc.set(v.id, v);
-        return acc;
-    }, new Map<string, Vendor>());
+    return new Map(vendors.map(v => [v.id, v]));
   }, [vendors]);
 
   const recentActivity = useMemo(() => {
@@ -365,16 +365,32 @@ export default function DashboardPageClient() {
               <CardTitle className="text-sm font-medium">
                 Top Vendors
               </CardTitle>
-              <Select value={leaderboardPeriod} onValueChange={(v) => setLeaderboardPeriod(v as LeaderboardPeriod)}>
-                <SelectTrigger className="w-[120px] h-8 text-xs">
-                  <SelectValue placeholder="Select period" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">Daily</SelectItem>
-                  <SelectItem value="month">Monthly</SelectItem>
-                  <SelectItem value="year">Yearly</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-1 rounded-md bg-secondary p-0.5">
+                  <Button
+                    variant={leaderboardPeriod === 'day' ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setLeaderboardPeriod('day')}
+                  >
+                    Daily
+                  </Button>
+                  <Button
+                    variant={leaderboardPeriod === 'month' ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setLeaderboardPeriod('month')}
+                  >
+                    Monthly
+                  </Button>
+                  <Button
+                    variant={leaderboardPeriod === 'year' ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setLeaderboardPeriod('year')}
+                  >
+                    Yearly
+                  </Button>
+              </div>
             </CardHeader>
             <CardContent>
             <Link href="/dashboard/vendors" className="block">
@@ -498,3 +514,4 @@ export default function DashboardPageClient() {
     </>
   );
 }
+
