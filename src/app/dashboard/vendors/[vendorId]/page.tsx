@@ -166,7 +166,9 @@ function VendorDetailSkeleton() {
                     <Skeleton className="h-4 w-64" />
                 </CardHeader>
                 <CardContent>
-                    <Skeleton className="h-52 w-full" />
+                    <div className="min-h-[200px] w-full flex items-center justify-center text-muted-foreground">
+                        <p>Chart coming soon.</p>
+                    </div>
                 </CardContent>
             </Card>
              <Card>
@@ -215,7 +217,7 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
         chunks.push(receivableIds.slice(i, i + 30));
     }
     // This example only uses the first chunk for simplicity. For a full implementation, you'd iterate and merge results.
-    return query(collection(firestore, 'payments'), where('receivableId', 'in', chunks[0]));
+    return query(collection(firestore, 'payments'), where('receivableId', 'in', chunks[0] || []));
   }, [firestore, user, receivableIds]);
   
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, vendor.id);
@@ -408,7 +410,7 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
               </TableHeader>
               <TableBody>
                 {activityItems.length > 0 ? activityItems.map(item => (
-                  <TableRow key={item.id} onClick={() => window.location.href = `/dashboard/receivables/${item.receivableId}`} className="cursor-pointer">
+                  <TableRow key={`${item.type}-${item.id}`} onClick={() => window.location.href = `/dashboard/receivables/${item.receivableId}`} className="cursor-pointer">
                     <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
                     <TableCell>
                         <Badge variant={item.type === 'Payment' ? 'secondary' : (item.type === 'Invoice' ? 'default' : 'destructive')} className="capitalize border-none">

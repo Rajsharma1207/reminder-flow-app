@@ -457,6 +457,7 @@ export default function ReceivableDetailPage() {
   // After loading is finished, check if the data is valid.
   if (!receivable || receivable.ownerUid !== user?.uid) {
     notFound();
+    return null; // Ensure nothing else renders
   }
 
   return (
