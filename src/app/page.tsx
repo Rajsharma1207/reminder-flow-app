@@ -1,21 +1,24 @@
+
 'use client';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { useUser } from '@/firebase';
-import { Skeleton } from '@/components/ui/skeleton';
 
 export default function LoginPage() {
   const { user, loading } = useUser();
   const router = useRouter();
 
   useEffect(() => {
+    // If auth is done loading and we have a user, redirect to the dashboard.
     if (!loading && user) {
       router.push('/dashboard');
     }
   }, [user, loading, router]);
 
+  // While checking for auth state, or if a user is found and we are about to redirect,
+  // show a loading indicator.
   if (loading || user) {
     return (
        <div className="flex min-h-screen w-full items-center justify-center bg-background">
@@ -27,7 +30,7 @@ export default function LoginPage() {
     );
   }
 
-
+  // If loading is complete and there's no user, show the login form.
   return (
     <main className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4">
       <div className="max-w-md w-full text-center">
