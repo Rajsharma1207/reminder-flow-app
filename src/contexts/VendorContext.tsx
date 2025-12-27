@@ -25,7 +25,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   const { user, loading: userLoading } = useUser();
   const [isDeleting, setIsDeleting] = useState(false);
   
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined);
 
   const addVendor = async (vendorData: NewVendorData): Promise<string | null> => {
     if (!user) {
@@ -58,7 +58,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
             requestResourceData: newVendorData,
         });
         errorEmitter.emit('permission-error', permissionError);
-        throw serverError;
+        throw serverError; // Re-throw to be caught by the calling UI
     }
   };
   
@@ -123,7 +123,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   const loading = userLoading || vendorsLoading || isDeleting;
 
   return (
-    <VendorContext.Provider value={{ vendors, addVendor, deleteVendor, loading }}>
+    <VendorContext.Provider value={{ vendors: vendors || [], addVendor, deleteVendor, loading }}>
       {children}
     </VendorContext.Provider>
   );
