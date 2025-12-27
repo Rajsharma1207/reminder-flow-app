@@ -157,7 +157,7 @@ function VendorDetailSkeleton() {
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
-                        {[...Array(3)].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+                        {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
                     </div>
                 </CardContent>
             </Card>
@@ -194,12 +194,12 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
   
   const totalTransactions = receivables.length;
 
-  const ChannelIcon = channelIcons[vendor.preferredChannel];
+  const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
 
   const vendorInfo = [
       { icon: ChannelIcon, label: 'Preferred', value: vendor.preferredChannel },
       { icon: Clock, label: 'Hours', value: vendor.workingHours },
-      { icon: Languages, label: 'Lang', value: vendor.language.toUpperCase() },
+      { icon: Languages, label: 'Lang', value: vendor.language?.toUpperCase() },
       { icon: Repeat, label: 'Cycle', value: vendor.paymentCycle },
   ]
   
