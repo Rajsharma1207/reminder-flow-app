@@ -230,7 +230,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
           <CardHeader className='flex-row items-start justify-between'>
             <div className='flex gap-4 items-center'>
                  <Avatar className="h-20 w-20 border-4 border-background shadow-lg">
-                    <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
+                    <AvatarImage src={`https://i.pravatar.cc/150?u=${vendor.name}`} alt={vendor.name} />
                     <AvatarFallback className="text-2xl">{vendor.name.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div>

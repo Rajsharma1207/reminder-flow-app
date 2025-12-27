@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
 import { isToday, format, isPast, parseISO, subDays } from 'date-fns';
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -168,18 +168,21 @@ export default function DashboardPageClient() {
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
     user ? `messageLogs` : null,
-    user ? where('ownerUid', '==', user.uid) : undefined,
-    limit(5)
+    user ? query(collection(firestore, `messageLogs`), where('ownerUid', '==', user.uid), limit(5)) : undefined
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
+  // Use a ref to hold the latest payments data to avoid adding it to useEffect dependency
+  const paymentsRef = useRef(allPayments);
+  paymentsRef.current = allPayments;
+
   useEffect(() => {
-    if (!paymentsLoading && allPayments) {
+    if (!paymentsLoading && paymentsRef.current) {
       const fetchForecast = async () => {
         setIsForecastLoading(true);
         try {
-          const historicalData = allPayments.map(p => ({
+          const historicalData = paymentsRef.current!.map(p => ({
             date: p.paymentDate,
             amount: p.amount,
           }));
@@ -194,7 +197,7 @@ export default function DashboardPageClient() {
       };
       fetchForecast();
     }
-  }, [paymentsLoading, JSON.stringify(allPayments)]);
+  }, [paymentsLoading]); // Only re-run when loading state changes
 
 
   const vendorsMap = useMemo(() => {
@@ -203,7 +206,7 @@ export default function DashboardPageClient() {
         acc.set(v.id, v);
         return acc;
     }, new Map<string, Vendor>());
-  }, [JSON.stringify(vendors)]);
+  }, [vendors]);
 
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
@@ -216,7 +219,7 @@ export default function DashboardPageClient() {
         ...log,
         vendor: vendorsMap.get(log.vendorId)
       }));
-  }, [JSON.stringify(messageLogs), vendorsMap]);
+  }, [messageLogs, vendorsMap]);
 
   const handleLeaderboardPeriodChange = useCallback((v: LeaderboardPeriod) => {
     if (v) {
@@ -268,7 +271,7 @@ export default function DashboardPageClient() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth };
-  }, [JSON.stringify(allPayments), JSON.stringify(receivables)]);
+  }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
     if (!vendors || !receivables) {
@@ -305,7 +308,7 @@ export default function DashboardPageClient() {
         .filter(item => item.vendor && item.total > 0) // Show only vendors with a positive net value
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [JSON.stringify(receivables), vendorsMap, leaderboardPeriod, JSON.stringify(vendors)]);
+  }, [receivables, vendorsMap, leaderboardPeriod, vendors]);
 
 
   if (isLoading) {
@@ -383,7 +386,7 @@ export default function DashboardPageClient() {
                                   <TableCell className="p-1">
                                       <div className="flex items-center gap-3">
                                       <Avatar className="h-8 w-8">
-                                          <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
+                                          <AvatarImage src={`https://i.pravatar.cc/150?u=${vendor.name}`} alt={vendor.name} />
                                           <AvatarFallback>{vendor.name.charAt(0)}</AvatarFallback>
                                       </Avatar>
                                       <span className="font-medium">{vendor.name}</span>
@@ -438,7 +441,7 @@ export default function DashboardPageClient() {
                               <div className="flex items-center gap-3">
                               <Avatar className="h-8 w-8">
                                   <AvatarImage
-                                  src={log.vendor?.avatarUrl}
+                                  src={`https://i.pravatar.cc/150?u=${log.vendor?.name}`}
                                   alt={log.vendor?.name}
                                   />
                                   <AvatarFallback>

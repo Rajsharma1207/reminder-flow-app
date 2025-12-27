@@ -118,7 +118,7 @@ function VendorCard({ vendor, automationCount, onDelete }: { vendor: Vendor, aut
         <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
                 <Avatar className="h-12 w-12 border-2 border-background shadow">
-                    <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
+                    <AvatarImage src={`https://i.pravatar.cc/150?u=${vendor.name}`} alt={vendor.name} />
                     <AvatarFallback>{vendor.name.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div>

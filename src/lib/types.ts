@@ -15,7 +15,7 @@ export type UserProfile = {
   photoURL: string | null;
   language?: 'en' | 'es' | 'fr' | 'hi';
   workingHoursStart?: string; // "HH:mm"
-  workingHoursEnd?: string; // "HH:mm"
+  workingHoursEnd?: string; // "HH"
   allowWeekendReminders?: boolean;
   lastInvoiceNumber?: number;
 }
@@ -25,7 +25,6 @@ export type Vendor = {
   name: string;
   email: string;
   phone: string;
-  avatarUrl: string;
   lastContacted: string;
   consent: 'Granted' | 'Revoked';
   timezone: string; // e.g., "America/New_York"
@@ -104,7 +103,7 @@ export type MessageLog = {
   receivableId: string;
   automationId: string;
   vendorId: string;
-  vendor?: Pick<Vendor, 'id' | 'name' | 'avatarUrl'>; // Denormalized for easy display
+  vendor?: Pick<Vendor, 'id' | 'name'>; // Denormalized for easy display
   status: 'Delivered' | 'Read' | 'Failed' | 'Sent' | 'Scheduled';
   content: string; // The final rendered message content
   channel: 'SMS' | 'WhatsApp' | 'Email';

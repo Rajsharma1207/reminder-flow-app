@@ -45,7 +45,7 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                     {selectedVendor ? (
                         <div className="flex items-center gap-2">
                              <Avatar className="h-6 w-6">
-                                <AvatarImage src={selectedVendor.avatarUrl} alt={selectedVendor.name} />
+                                <AvatarImage src={`https://i.pravatar.cc/150?u=${selectedVendor.name}`} alt={selectedVendor.name} />
                                 <AvatarFallback>{selectedVendor.name.charAt(0)}</AvatarFallback>
                             </Avatar>
                             {selectedVendor.name}
@@ -83,7 +83,7 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                                         className={cn("flex items-center gap-3", selectedVendorId === vendor.id && "bg-accent text-accent-foreground")}
                                     >
                                         <Avatar className="h-8 w-8">
-                                            <AvatarImage src={vendor.avatarUrl} alt={vendor.name} />
+                                            <AvatarImage src={`https://i.pravatar.cc/150?u=${vendor.name}`} alt={vendor.name} />
                                             <AvatarFallback>{vendor.name.charAt(0)}</AvatarFallback>
                                         </Avatar>
                                         <div className="flex flex-col">

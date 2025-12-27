@@ -20,7 +20,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
 
-type NewVendorData = Omit<Vendor, 'id' | 'avatarUrl' | 'lastContacted' | 'consent' | 'timezone' | 'status' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle' | 'ownerUid'>;
+type NewVendorData = Omit<Vendor, 'id' | 'lastContacted' | 'consent' | 'timezone' | 'status' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle' | 'ownerUid'>;
 
 interface VendorContextType {
   vendors: Vendor[];
@@ -79,7 +79,6 @@ export function VendorProvider({ children }: { children: ReactNode }) {
     const newVendorData = {
       ...vendorData,
       ownerUid: user.uid,
-      avatarUrl: `https://i.pravatar.cc/150?u=${Date.now()}`,
       lastContacted: 'Never',
       consent: 'Granted' as const,
       timezone: 'UTC',
