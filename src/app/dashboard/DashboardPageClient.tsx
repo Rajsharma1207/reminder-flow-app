@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
 import { isToday, format, parseISO, subDays } from 'date-fns';
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -144,33 +144,29 @@ export default function DashboardPageClient() {
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
   
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
-    firestore,
-    user ? `receivables` : undefined,
-    user ? where('ownerUid', '==', user.uid) : undefined
-  );
+  const receivablesQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(receivablesQuery);
 
-  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
-    firestore,
-    user ? `payments` : undefined,
-    user ? where('ownerUid', '==', user.uid) : undefined
-  );
+  const paymentsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(paymentsQuery);
 
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
-    firestore,
-    user ? `users/${user.uid}/vendors` : undefined
-  );
+  const vendorsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, `users/${user.uid}/vendors`));
+  }, [firestore, user?.uid]);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(vendorsQuery);
 
   const messageLogsQuery = useMemo(() => {
-    if (!firestore || !user?.uid) return undefined;
+    if (!firestore || !user?.uid) return null;
     return query(collection(firestore, `messageLogs`), where('ownerUid', '==', user.uid), limit(5));
   }, [firestore, user?.uid]);
-
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
-    firestore,
-    user ? `messageLogs` : undefined,
-    user ? query(collection(firestore, `messageLogs`), where('ownerUid', '==', user.uid), limit(5)) : undefined
-  );
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(messageLogsQuery);
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
@@ -514,4 +510,3 @@ export default function DashboardPageClient() {
     </>
   );
 }
-

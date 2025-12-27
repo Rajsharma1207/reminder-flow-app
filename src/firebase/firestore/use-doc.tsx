@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -13,25 +14,15 @@ import { FirestorePermissionError } from '@/firebase/errors';
 
 
 export function useDoc<T = DocumentData>(
-  firestore: Firestore,
-  path?: string,
-  docId?: string
+  ref: DocumentReference | null
 ) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   
-  const docRef = useMemo(() => {
-      // Critical Guard: Ensure all parts of the path are valid strings.
-      if (!firestore || typeof path !== 'string' || typeof docId !== 'string' || path.includes('undefined')) {
-        return null;
-      }
-      return doc(firestore, path, docId);
-  }, [firestore, path, docId]);
-
   useEffect(() => {
-    // Do not proceed if the docRef could not be constructed.
-    if (!docRef) {
+    // Do not proceed if the ref could not be constructed.
+    if (!ref) {
       setLoading(true);
       setData(null);
       return;
@@ -39,7 +30,7 @@ export function useDoc<T = DocumentData>(
 
     setLoading(true); // Start loading only when we have a valid ref
     const unsubscribe = onSnapshot(
-      docRef,
+      ref,
       (snapshot) => {
         if (snapshot.exists()) {
           setData({ id: snapshot.id, ...snapshot.data() } as T);
@@ -50,9 +41,9 @@ export function useDoc<T = DocumentData>(
         setLoading(false);
       },
       (err) => {
-        console.error(`Error fetching document at ${docRef.path}:`, err);
+        console.error(`Error fetching document at ${ref.path}:`, err);
         const permissionError = new FirestorePermissionError({
-            path: docRef.path,
+            path: ref.path,
             operation: 'get',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -63,7 +54,7 @@ export function useDoc<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [docRef]);
+  }, [ref]);
 
   return { data, loading, error };
 }

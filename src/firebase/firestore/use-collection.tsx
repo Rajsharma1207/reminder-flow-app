@@ -18,31 +18,25 @@ import { FirestorePermissionError } from '@/firebase/errors';
  * A hook to fetch a collection from Firestore with real-time updates.
  *
  * @param firestore - The Firestore instance.
- * @param path - The path to the collection as a string.
- * @param queryConstraints - Optional array of Firestore query constraints.
+ * @param q - A memoized Firestore Query object, or null if the query is not ready.
  */
 export function useCollection<T = DocumentData>(
-  firestore?: Firestore,
-  path?: string | null,
-  ...queryConstraints: any[]
+  q: Query | null
 ) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
   useEffect(() => {
-    // Do not proceed if firestore or path are not available or invalid.
-    // This prevents crashes during initial render or when dependencies are not ready.
-    if (!firestore || !path || path.includes('undefined')) {
+    // Do not proceed if the query is not ready.
+    if (!q) {
       setLoading(true);
       setData(null);
       return;
     }
 
     setLoading(true);
-    const collectionRef = collection(firestore, path);
-    const q = query(collectionRef, ...queryConstraints.filter(Boolean));
-
+    
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
@@ -52,10 +46,10 @@ export function useCollection<T = DocumentData>(
         setError(null);
       },
       (err: FirestoreError) => {
-        console.error(`Error fetching collection at ${path}:`, err);
+        console.error(`Error fetching collection:`, err);
         
         const permissionError = new FirestorePermissionError({
-          path: path,
+          path: (q as any)._query.path.segments.join('/'),
           operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -68,7 +62,7 @@ export function useCollection<T = DocumentData>(
 
     // Cleanup subscription on unmount
     return () => unsubscribe();
-  }, [firestore, path, ...queryConstraints]); // Re-run effect if firestore or path changes
+  }, [q]); // Re-run effect only when the memoized query object changes.
 
   return { data, loading, error };
 }

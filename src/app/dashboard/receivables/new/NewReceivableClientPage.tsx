@@ -67,12 +67,15 @@ export default function NewReceivableClientPage() {
     
     const [isLoading, setIsLoading] = useState(false);
     
-    const { data: allInvoicesForVendor, loading: invoicesLoading } = useCollection<Receivable>(
-        firestore,
-        user && vendorId ? `receivables` : null,
-        where('ownerUid', '==', user?.uid),
-        where('vendorId', '==', vendorId)
-    );
+    const allInvoicesForVendorQuery = useMemo(() => {
+        if (!firestore || !user?.uid || !vendorId) return null;
+        return query(
+            collection(firestore, 'receivables'),
+            where('ownerUid', '==', user.uid),
+            where('vendorId', '==', vendorId)
+        );
+    }, [firestore, user?.uid, vendorId]);
+    const { data: allInvoicesForVendor, loading: invoicesLoading } = useCollection<Receivable>(allInvoicesForVendorQuery);
 
     const openInvoicesForVendor = useMemo(() => {
         if (!allInvoicesForVendor) return [];
@@ -345,7 +348,7 @@ export default function NewReceivableClientPage() {
                     <div className="space-y-2">
                         <Label htmlFor="vendor">{transactionType === 'RECEIVABLE' ? 'Client (Payer)' : 'Vendor (Payee)'}</Label>
                         <VendorSelector
-                            vendors={vendors}
+                            vendors={vendors || []}
                             selectedVendorId={vendorId}
                             onSelectVendor={(id) => { setVendorId(id); setLinkedInvoiceId(''); setSelectedInvoiceForPayment(null); }}
                             loading={isFormLoading}

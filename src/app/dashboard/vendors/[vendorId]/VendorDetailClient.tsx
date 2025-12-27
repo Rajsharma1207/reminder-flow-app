@@ -109,27 +109,33 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
 
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
-    firestore,
-    user ? `users/${user.uid}/vendors` : undefined,
-    vendorId
-  );
+  const vendorQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return doc(firestore, `users/${user.uid}/vendors`, vendorId);
+  }, [firestore, user?.uid, vendorId]);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorQuery);
   
-  const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(
-    firestore,
-    user && vendorId ? 'receivables' : null,
-    where('ownerUid', '==', user?.uid),
-    where('vendorId', '==', vendorId)
-  );
+  const allReceivablesQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(
+        collection(firestore, 'receivables'),
+        where('ownerUid', '==', user.uid),
+        where('vendorId', '==', vendorId)
+    );
+  }, [firestore, user?.uid, vendorId]);
+  const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(allReceivablesQuery);
 
   const receivableIds = useMemo(() => allReceivables?.map(r => r.id) || [], [allReceivables]);
   
-  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
-      firestore,
-      user && receivableIds.length > 0 ? 'payments' : null,
-      where('ownerUid', '==', user?.uid),
-      where('receivableId', 'in', receivableIds.slice(0, 30))
-  );
+  const allPaymentsQuery = useMemo(() => {
+    if (!firestore || !user?.uid || receivableIds.length === 0) return null;
+    return query(
+        collection(firestore, 'payments'),
+        where('ownerUid', '==', user.uid),
+        where('receivableId', 'in', receivableIds.slice(0, 30))
+    );
+  }, [firestore, user?.uid, receivableIds]);
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(allPaymentsQuery);
 
   const isLoading = userLoading || vendorLoading || receivablesLoading || paymentsLoading;
   

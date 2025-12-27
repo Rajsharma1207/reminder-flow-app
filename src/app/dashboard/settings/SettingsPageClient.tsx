@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useUserProfile, useCollection } from '@/firebase';
 import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X, Sun, Moon } from 'lucide-react';
-import { doc, updateDoc, where } from 'firebase/firestore';
+import { doc, updateDoc, where, query, collection } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -123,16 +123,17 @@ export default function SettingsPageClient() {
   const { firestore } = useFirebase();
   const { profile: initialProfile, loading: profileLoading } = useUserProfile();
 
-  const { data: activityLogs, loading: logsLoading } = useCollection<MessageLog>(
-    firestore,
-    user ? 'messageLogs' : null,
-    where('ownerUid', '==', user.uid)
-  );
+  const activityLogsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: activityLogs, loading: logsLoading } = useCollection<MessageLog>(activityLogsQuery);
 
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
-    firestore,
-    user ? `users/${user.uid}/vendors` : null
-  );
+  const vendorsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, `users/${user.uid}/vendors`));
+  }, [firestore, user?.uid]);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(vendorsQuery);
   
   const [profile, setProfile] = useState(initialProfile);
   const [language, setLanguage] = useState(initialProfile?.language || 'en');
@@ -170,7 +171,7 @@ export default function SettingsPageClient() {
     if (!activityLogs) return [];
     return activityLogs.map(log => ({
       ...log,
-      vendor: vendorsMap[log.vendorId] || { id: log.vendorId, name: 'Unknown Vendor', avatarUrl: '' }
+      vendor: vendorsMap[log.vendorId] || { id: log.vendorId, name: 'Unknown Vendor' }
     }))
   }, [activityLogs, vendorsMap]);
 

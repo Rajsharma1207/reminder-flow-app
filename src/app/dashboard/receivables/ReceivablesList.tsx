@@ -27,7 +27,7 @@ import { format, isPast, parseISO } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { useCollection, useFirebase, useUser } from '@/firebase';
 import { useVendor } from '@/contexts/VendorContext';
-import { where } from 'firebase/firestore';
+import { where, query, collection } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -80,11 +80,12 @@ export default function ReceivablesList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, loading: vendorsLoading } = useVendor();
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
-    firestore,
-    user ? 'receivables' : null,
-    where('ownerUid', '==', user?.uid)
-  );
+
+  const receivablesQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(receivablesQuery);
 
   const isLoading = vendorsLoading || receivablesLoading;
 
