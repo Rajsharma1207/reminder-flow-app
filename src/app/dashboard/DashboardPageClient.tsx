@@ -158,7 +158,7 @@ export default function DashboardPageClient() {
     return query(
         collection(firestore, `messageLogs`), 
         where('ownerUid', '==', user.uid), 
-        orderBy('sentAt', 'desc'), 
+        orderBy('__name__', 'desc'), 
         limit(5)
     );
   }, [user, firestore]);
@@ -465,3 +465,5 @@ export default function DashboardPageClient() {
     </>
   );
 }
+
+    
