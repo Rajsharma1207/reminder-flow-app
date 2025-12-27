@@ -51,7 +51,10 @@ export function useCollection<T = DocumentData>(
   useEffect(() => {
     // If the query is not ready (e.g., waiting for user), don't do anything.
     if (!memoizedQuery) {
-      setLoading(true); // Keep loading until query is ready
+      // It's crucial to set loading to false when the query isn't ready.
+      // This prevents the UI from showing a loading state indefinitely
+      // while authentication is still in progress.
+      setLoading(false);
       return;
     }
 
@@ -82,4 +85,3 @@ export function useCollection<T = DocumentData>(
 
   return { data, loading, error };
 }
-

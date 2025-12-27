@@ -35,6 +35,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { notFound } from 'next/navigation';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -226,37 +227,37 @@ function DetailPageSkeleton() {
     )
 }
 
-export default function ReceivableDetailClient({ initialReceivable }: { initialReceivable: Receivable; }) {
+export default function ReceivableDetailClient({ receivableId }: { receivableId: string; }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();
 
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', initialReceivable.id);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, receivable?.vendorId);
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
+  
+  // The vendor ID is dependent on the receivable being loaded first.
+  const vendorId = receivable?.vendorId;
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
 
   const paymentsQuery = useMemo(() => {
-    if (!initialReceivable.id || !user?.uid) return null;
+    if (!receivableId || !user?.uid) return null;
     return query(
       collection(firestore, 'payments'),
       where('ownerUid', '==', user.uid),
-      where('receivableId', '==', initialReceivable.id)
+      where('receivableId', '==', receivableId)
     )
-  }, [initialReceivable.id, firestore, user?.uid]);
+  }, [receivableId, firestore, user?.uid]);
 
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, initialReceivable.id);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, receivableId);
   
   const isLoading = paymentsLoading || receivableLoading || vendorLoading;
-  
-  // Use live data if available, otherwise fall back to initial props
-  const currentReceivable = receivable || initialReceivable;
 
   const sortedPayments = useMemo(() => {
     if (!payments) return [];
     return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
   }, [payments]);
-  
+
   const handlePayBill = async () => {
       if (!user || !firestore || !receivable) return;
       
@@ -285,14 +286,27 @@ export default function ReceivableDetailClient({ initialReceivable }: { initialR
           setIsPayingBill(false);
       }
   };
-
-  if (isLoading || !vendor) {
+  
+  // If data is still loading, show the skeleton.
+  if (isLoading) {
     return <DetailPageSkeleton />;
   }
 
-  const isPayable = currentReceivable.type === 'PAYABLE';
-  const progressValue = currentReceivable.amount > 0 ? ((currentReceivable.receivedAmount || 0) / currentReceivable.amount) * 100 : 0;
-  const displayStatus = isPast(parseISO(currentReceivable.dueDate)) && currentReceivable.status !== 'Received' && currentReceivable.status !== 'Paid' && currentReceivable.remainingAmount > 0 ? 'Overdue' : currentReceivable.status;
+  // After loading, if the receivable still isn't found (and it's not due to loading),
+  // then the document doesn't exist or the user doesn't have permission.
+  if (!receivable) {
+      notFound();
+  }
+
+  // We should also check for the vendor after loading is complete.
+  if (!vendor) {
+       return <DetailPageSkeleton />; // Or a more specific error/not-found state
+  }
+
+
+  const isPayable = receivable.type === 'PAYABLE';
+  const progressValue = receivable.amount > 0 ? ((receivable.receivedAmount || 0) / receivable.amount) * 100 : 0;
+  const displayStatus = isPast(parseISO(receivable.dueDate)) && receivable.status !== 'Received' && receivable.status !== 'Paid' && receivable.remainingAmount > 0 ? 'Overdue' : receivable.status;
 
 
   return (
@@ -305,34 +319,34 @@ export default function ReceivableDetailClient({ initialReceivable }: { initialR
                       <Badge variant="outline" className={cn("font-semibold", statusStyles[displayStatus])}>
                           {displayStatus}
                       </Badge>
-                      <Badge variant="secondary" className="font-mono">{isPayable ? 'BILL' : currentReceivable.invoiceId || 'N/A'}</Badge>
+                      <Badge variant="secondary" className="font-mono">{isPayable ? 'BILL' : receivable.invoiceId || 'N/A'}</Badge>
                   </div>
                   <CardTitle className="text-3xl font-headline tracking-tight">
-                      ${currentReceivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">{isPayable ? 'to' : 'from'} {vendor.name}</span>
+                      ${receivable.amount.toLocaleString()} <span className="text-muted-foreground font-normal">{isPayable ? 'to' : 'from'} {vendor.name}</span>
                   </CardTitle>
                   <CardDescription className='mt-2'>
-                      Due on {format(parseISO(currentReceivable.dueDate), 'PPP')} &bull; {currentReceivable.incomeType}
+                      Due on {format(parseISO(receivable.dueDate), 'PPP')} &bull; {receivable.incomeType}
                   </CardDescription>
               </div>
               {isPayable ? (
-                  <Button onClick={handlePayBill} disabled={isPayingBill || currentReceivable.status === 'Paid'}>
-                      {isPayingBill ? 'Processing...' : (currentReceivable.status === 'Paid' ? 'Paid' : 'Record Payment')}
+                  <Button onClick={handlePayBill} disabled={isPayingBill || receivable.status === 'Paid'}>
+                      {isPayingBill ? 'Processing...' : (receivable.status === 'Paid' ? 'Paid' : 'Record Payment')}
                   </Button>
               ) : (
                   <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
                       <DialogTrigger asChild>
-                          <Button disabled={currentReceivable.status === 'Received' || currentReceivable.status === 'Paid'}>
+                          <Button disabled={receivable.status === 'Received' || receivable.status === 'Paid'}>
                               <PlusCircle className="mr-2 h-4 w-4" /> Add Payment
                           </Button>
                       </DialogTrigger>
                       <DialogContent>
                           <DialogHeader>
-                              <DialogTitle>Add Payment for Invoice {currentReceivable.invoiceId}</DialogTitle>
+                              <DialogTitle>Add Payment for Invoice {receivable.invoiceId}</DialogTitle>
                               <DialogDescription>
                                   Record a new payment received for this invoice. The remaining balance will be updated automatically.
                               </DialogDescription>
                           </DialogHeader>
-                          <AddPaymentForm receivable={currentReceivable} onPaymentAdded={() => setIsAddPaymentOpen(false)} />
+                          <AddPaymentForm receivable={receivable} onPaymentAdded={() => setIsAddPaymentOpen(false)} />
                       </DialogContent>
                   </Dialog>
               )}
@@ -343,16 +357,16 @@ export default function ReceivableDetailClient({ initialReceivable }: { initialR
               <div className='space-y-2'>
                   <Progress value={progressValue} className="h-2" />
                   <div className="flex justify-between text-sm text-muted-foreground">
-                      <span>Received: ${currentReceivable.receivedAmount.toLocaleString()}</span>
-                      <span>Remaining: ${currentReceivable.remainingAmount.toLocaleString()}</span>
+                      <span>Received: ${receivable.receivedAmount.toLocaleString()}</span>
+                      <span>Remaining: ${receivable.remainingAmount.toLocaleString()}</span>
                   </div>
               </div>
             </CardContent>
         )}
-         {currentReceivable.notes && (
+         {receivable.notes && (
               <CardContent>
                   <div className="mt-4 text-sm text-muted-foreground border-l-2 pl-4 italic">
-                      {currentReceivable.notes}
+                      {receivable.notes}
                   </div>
               </CardContent>
           )}
@@ -365,7 +379,7 @@ export default function ReceivableDetailClient({ initialReceivable }: { initialR
                   <Wallet className='h-4 w-4 text-muted-foreground' />
               </CardHeader>
               <CardContent>
-                  <p className="text-2xl font-bold">${currentReceivable.amount.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">${receivable.amount.toLocaleString()}</p>
               </CardContent>
           </Card>
           <Card>
@@ -374,7 +388,7 @@ export default function ReceivableDetailClient({ initialReceivable }: { initialR
                   <TrendingUp className='h-4 w-4 text-green-500' />
               </CardHeader>
               <CardContent>
-                  <p className="text-2xl font-bold">${currentReceivable.receivedAmount.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">${receivable.receivedAmount.toLocaleString()}</p>
               </CardContent>
           </Card>
            <Card>
@@ -383,7 +397,7 @@ export default function ReceivableDetailClient({ initialReceivable }: { initialR
                   <TrendingDown className='h-4 w-4 text-red-500' />
               </CardHeader>
               <CardContent>
-                  <p className="text-2xl font-bold">${currentReceivable.remainingAmount.toLocaleString()}</p>
+                  <p className="text-2xl font-bold">${receivable.remainingAmount.toLocaleString()}</p>
               </CardContent>
           </Card>
       </div>

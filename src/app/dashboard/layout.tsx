@@ -32,13 +32,13 @@ function DashboardSkeleton() {
         </div>
         <div className="flex-1 sm:pl-64">
           <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm sm:hidden" />
-          <div className="p-4 sm:p-6 lg:p-8">
+          <main className="p-4 sm:p-6 lg:p-8">
             <div className="mb-8">
               <Skeleton className="h-8 w-1/2" />
               <Skeleton className="h-4 w-1/3 mt-2" />
             </div>
              <Skeleton className="h-[600px] w-full" />
-          </div>
+          </main>
         </div>
       </div>
     );
@@ -49,24 +49,33 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, loading } = useUser();
+  const { user, loading: authLoading } = useUser();
   const router = useRouter();
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    if (!loading) {
+    // This effect runs once on mount and whenever authLoading changes.
+    // When auth is no longer loading, we decide what to do.
+    if (!authLoading) {
       if (!user) {
+        // If no user is found after the check, redirect to login.
         router.push('/');
       } else {
+        // If a user is found, we mark authentication as checked.
+        // The UI can now proceed to render the actual dashboard content.
         setAuthChecked(true);
       }
     }
-  }, [user, loading, router]);
+  }, [user, authLoading, router]);
 
+  // While we are checking for an authenticated user for the first time,
+  // we show a full-page skeleton. This is the "auth loading" state.
   if (!authChecked) {
     return <DashboardSkeleton />;
   }
   
+  // Once authentication is confirmed, we render the real layout.
+  // Child components will now handle their own data-loading states.
   return (
     <VendorProvider>
       <div className="flex min-h-screen w-full bg-muted/40 font-body">

@@ -31,18 +31,24 @@ const statusStyles: { [key in Automation['status']]: string } = {
     Archived: 'bg-gray-100 text-gray-800 dark:bg-gray-900/50 dark:text-gray-300 border-gray-500/50',
 };
 
-interface FlowListProps {
-  initialAutomations: Automation[];
+
+function FlowSkeleton() {
+    return (
+        <div className="text-center py-12 text-muted-foreground">
+            <Workflow className="mx-auto h-12 w-12 mb-4 animate-pulse" />
+            <h3 className="text-lg font-semibold text-foreground">Loading Automations...</h3>
+            <p>Please wait while we fetch your templates.</p>
+        </div>
+    )
 }
 
-export default function FlowList({ initialAutomations }: FlowListProps) {
+export default function FlowList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const { data: liveAutomations, loading } = useCollection<Automation>(firestore, 'automations', user?.uid);
-
-  const automations = liveAutomations && liveAutomations.length > 0 ? liveAutomations : initialAutomations;
+  const { data: automations, loading } = useCollection<Automation>('automations', { ownerUid: user?.uid });
 
   const sortedAutomations = useMemo(() => {
+    if (!automations) return [];
     return [...automations].sort((a, b) => {
         if (a.createdAt && b.createdAt) {
             const timeA = a.createdAt.seconds ? a.createdAt.toMillis() : new Date(a.createdAt).getTime();
@@ -67,6 +73,9 @@ export default function FlowList({ initialAutomations }: FlowListProps) {
     await deleteAutomation(firestore, id);
   };
 
+  if (loading) {
+      return <FlowSkeleton />;
+  }
 
   return (
     <>

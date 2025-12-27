@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -79,7 +80,8 @@ export default function NewReceivableClientPage() {
         firestore,
         'receivables',
         user?.uid,
-        receivablesByVendorQuery
+        receivablesByVendorQuery,
+        `receivables-for-vendor-${vendorId}`
     );
 
     const openInvoicesForVendor = useMemo(() => {

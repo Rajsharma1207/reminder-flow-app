@@ -30,19 +30,22 @@ export function useDoc<T = DocumentData>(
   useEffect(() => {
     if (!docRef) {
       // If the path or docId is not available, we are not ready to fetch.
-      // Set loading to true, but don't set data to null immediately,
-      // which prevents premature 404s.
-      setLoading(true);
+      // Set loading to false and data to null. The parent component should
+      // handle this state (e.g. show a different skeleton or message).
+      // This prevents the hook from getting stuck in a loading state.
+      setLoading(false);
+      setData(null);
       return;
     }
 
-    setLoading(true); // Start loading when we have a valid ref
+    setLoading(true); // Start loading only when we have a valid ref
     const unsubscribe = onSnapshot(
       docRef,
       (snapshot) => {
         if (snapshot.exists()) {
           setData({ id: snapshot.id, ...snapshot.data() } as T);
         } else {
+          // The document does not exist.
           setData(null);
         }
         setLoading(false);

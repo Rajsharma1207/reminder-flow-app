@@ -34,11 +34,9 @@ function DetailPageSkeleton() {
 export default async function ReceivableDetailPage({ params }: { params: { receivableId: string } }) {
   const { receivableId } = params;
 
-  const receivable = await getReceivable(receivableId);
-  
-  if (!receivable) {
-      notFound();
-  }
+  // The client component will handle its own data fetching,
+  // including showing a skeleton while loading and a 404 if not found.
+  // The server component's only job is to render the client boundary.
 
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
@@ -50,7 +48,7 @@ export default async function ReceivableDetailPage({ params }: { params: { recei
         </Button>
       </header>
        <Suspense fallback={<DetailPageSkeleton />}>
-          <ReceivableDetailClient initialReceivable={receivable} />
+          <ReceivableDetailClient receivableId={receivableId} />
        </Suspense>
     </div>
   );

@@ -12,7 +12,6 @@ import {
 import Link from 'next/link';
 import { Suspense } from 'react';
 import FlowList from './FlowList';
-import { getAutomations } from './data-access';
 
 function FlowSkeleton() {
     return (
@@ -25,7 +24,6 @@ function FlowSkeleton() {
 }
 
 export default async function AutomationsPage() {
-  const automations = await getAutomations();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -52,7 +50,7 @@ export default async function AutomationsPage() {
             </CardHeader>
             <CardContent>
                 <Suspense fallback={<FlowSkeleton />}>
-                    <FlowList initialAutomations={automations} />
+                    <FlowList />
                 </Suspense>
             </CardContent>
         </Card>
