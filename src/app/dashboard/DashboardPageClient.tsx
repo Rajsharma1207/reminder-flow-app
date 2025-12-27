@@ -172,12 +172,12 @@ export default function DashboardPageClient() {
   // Data fetching hooks using memoized queries
   const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
   const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
-  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, user?.uid);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, recentActivityQuery);
 
-  const receivables = useMemo(() => receivablesData, [receivablesData]);
-  const allPayments = useMemo(() => allPaymentsData, [allPaymentsData]);
-  const vendors = useMemo(() => vendorsData, [vendorsData]);
+  const receivables = useMemo(() => receivablesData || [], [receivablesData]);
+  const allPayments = useMemo(() => allPaymentsData || [], [allPaymentsData]);
+  const vendors = useMemo(() => vendorsData || [], [vendorsData]);
 
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
@@ -203,6 +203,7 @@ export default function DashboardPageClient() {
 
   useEffect(() => {
     if (isLoading || !allPayments) return;
+    
     setIsForecastLoading(true);
     const historicalData = allPayments.map(p => ({
       date: p.paymentDate,
@@ -221,14 +222,14 @@ export default function DashboardPageClient() {
       
       setForecast({
         amount: todaysExpected,
-        reasoning: 'Fallback: Sum of expected receivables due today.',
+        reasoning: todaysExpected > 0 ? 'Fallback: Sum of expected receivables due today.' : 'Insufficient data to generate a forecast.',
       });
       setIsForecastLoading(false);
     }
   }, [allPayments, receivables, isLoading]);
 
   const stats = useMemo(() => {
-    if (!allPayments || !receivables) return { dailyCashFlow: 0, accountHealth: 100 };
+    if (isLoading || !allPayments || !receivables) return { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
     
     const dailyInflows = allPayments
       .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
@@ -238,13 +239,14 @@ export default function DashboardPageClient() {
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
       .reduce((sum, r) => sum + r.amount, 0);
 
+    const hasTodayTx = dailyInflows > 0 || dailyOutflows > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    const paidReceivables = receivables.filter(r => r.status === 'Received' || r.status === 'Paid');
-    if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100 };
+    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
+    if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100, hasTodayTx };
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
-        if (receivable.type === 'PAYABLE' || !receivable.dueDate) return sum;
+        if (!receivable.dueDate) return sum;
         const dueDate = parseISO(receivable.dueDate);
         const finalPayment = allPayments
             .filter(p => p.receivableId === receivable.id)
@@ -260,11 +262,11 @@ export default function DashboardPageClient() {
     const avgOverdueDays = paidReceivables.length > 0 ? totalDaysToPay / paidReceivables.length : 0;
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
-    return { dailyCashFlow, accountHealth };
-  }, [allPayments, receivables]);
+    return { dailyCashFlow, accountHealth, hasTodayTx };
+  }, [allPayments, receivables, isLoading]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (!vendors || !allPayments || !receivables) return [];
+    if (isLoading || !vendors || !allPayments || !receivables) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -303,7 +305,7 @@ export default function DashboardPageClient() {
         .filter(item => item.vendor)
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors]);
+  }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors, isLoading]);
 
   if (isLoading) {
       return <DashboardSkeleton />;
@@ -322,7 +324,7 @@ export default function DashboardPageClient() {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
-      description: 'Net inflow for today.',
+      description: stats.hasTodayTx ? 'Net inflow for today.' : 'No transactions today.',
       href: '/dashboard/activity?filter=today'
     },
     {
@@ -459,7 +461,7 @@ export default function DashboardPageClient() {
                               </Badge>
                           </TableCell>
                           <TableCell className="text-right text-muted-foreground">
-                              {log.sentAt ? format(parseISO(log.sentAt), 'h:mm a') : (log.timestamp ? format(parseISO(log.timestamp), 'h:mm a') : '')}
+                              {log.sentAt ? format(parseISO(log.sentAt), 'h:mm a') : ''}
                           </TableCell>
                           </TableRow>
                       );
@@ -492,5 +494,3 @@ export default function DashboardPageClient() {
     </>
   );
 }
-
-    
