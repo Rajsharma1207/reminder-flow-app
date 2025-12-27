@@ -145,18 +145,18 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
         notFound();
     }
   }, [isLoading, vendor]);
-  
+
+  // If we are loading, show a skeleton.
   if (isLoading) {
     return <VendorDetailSkeleton />;
   }
 
+  // If, after loading, the vendor is still not found, trigger a 404.
+  // This state is reached because the useEffect above will have run.
   if (!vendor) {
-    // This state is hit if loading is false but vendor is not found.
-    // The useEffect will trigger notFound(), but we can return a skeleton
-    // to prevent any render errors in the brief moment before the redirect.
-    return <VendorDetailSkeleton />;
+      notFound();
   }
-
+  
   const { totalInflow, totalOutflow, netPosition } = useMemo(() => {
       const inflow = allReceivables
           .filter(r => r.type === 'RECEIVABLE')
@@ -174,6 +174,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   }, [allReceivables]);
 
   const activityItems = useMemo<ActivityItem[]>(() => {
+    if (!allReceivables || !allPayments) return [];
     const receivableItems: ActivityItem[] = allReceivables.map(r => ({
         id: r.id,
         type: r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill',
@@ -203,6 +204,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   }, [allReceivables, allPayments])
   
   const chartData = useMemo(() => {
+    if (!allPayments || !allReceivables) return [];
     const salesByMonth: { [key: string]: number } = {};
     
     allPayments

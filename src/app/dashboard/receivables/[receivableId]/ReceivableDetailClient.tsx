@@ -294,15 +294,9 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
 
   // After loading, if the receivable still isn't found (and it's not due to loading),
   // then the document doesn't exist or the user doesn't have permission.
-  if (!receivable) {
+  if (!receivable || !vendor) {
       notFound();
   }
-
-  // We should also check for the vendor after loading is complete.
-  if (!vendor) {
-       return <DetailPageSkeleton />; // Or a more specific error/not-found state
-  }
-
 
   const isPayable = receivable.type === 'PAYABLE';
   const progressValue = receivable.amount > 0 ? ((receivable.receivedAmount || 0) / receivable.amount) * 100 : 0;
