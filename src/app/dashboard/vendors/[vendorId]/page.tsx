@@ -442,11 +442,12 @@ export default function VendorDetailPage() {
   const params = useParams();
   const vendorId = params.vendorId as string;
   const { firestore } = useFirebase();
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, vendorId);
-  
-  if (vendorLoading) {
+  const isLoading = vendorLoading || userLoading;
+
+  if (isLoading) {
       return (
         <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
             <header className="mb-8">
@@ -485,3 +486,4 @@ export default function VendorDetailPage() {
   );
 }
 
+    
