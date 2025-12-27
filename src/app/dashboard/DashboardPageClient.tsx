@@ -303,6 +303,12 @@ export default function DashboardPageClient() {
         .slice(0, 5);
   }, [receivables, vendorsMap, leaderboardPeriod, vendors]);
 
+  const handleLeaderboardPeriodChange = useCallback((value: string | undefined) => {
+    if (value) {
+      setLeaderboardPeriod(value as LeaderboardPeriod);
+    }
+  }, []);
+
 
   if (isLoading) {
       return <DashboardSkeleton />;
@@ -363,7 +369,7 @@ export default function DashboardPageClient() {
               <CardTitle className="text-sm font-medium">
                 Top Vendors
               </CardTitle>
-                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={(v) => v && setLeaderboardPeriod(v)}>
+                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={handleLeaderboardPeriodChange}>
                   <ToggleGroupItem value="day">D</ToggleGroupItem>
                   <ToggleGroupItem value="month">M</ToggleGroupItem>
                   <ToggleGroupItem value="year">Y</ToggleGroupItem>
