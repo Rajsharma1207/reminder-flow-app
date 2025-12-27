@@ -168,7 +168,9 @@ export default function DashboardPageClient() {
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
     user ? `messageLogs` : null,
-    where('ownerUid', '==', user?.uid)
+    where('ownerUid', '==', user?.uid),
+    orderBy('sentAt', 'desc'),
+    limit(5)
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
@@ -183,13 +185,7 @@ export default function DashboardPageClient() {
 
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
-    const sortedLogs = [...messageLogs].sort((a, b) => {
-        const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : 0;
-        const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : 0;
-        return timeB - timeA;
-    });
-
-    return sortedLogs.slice(0, 5).map(log => ({
+    return messageLogs.map(log => ({
       ...log,
       vendor: vendorsMap.get(log.vendorId)
     }));
@@ -201,28 +197,37 @@ export default function DashboardPageClient() {
     }
   }, []);
 
-  const stablePaymentsData = JSON.stringify(allPayments);
+  const getForecast = useCallback(async (payments: Payment[]) => {
+      setIsForecastLoading(true);
+      try {
+        if (!payments || payments.length === 0) {
+            setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
+            return;
+        }
+
+        const historicalData = payments.map(p => ({
+            date: p.paymentDate,
+            amount: p.amount,
+        }));
+
+        const result = await forecastRevenue({ historicalPayments: historicalData });
+        setForecast(result);
+
+      } catch (error) {
+        console.error(error);
+        setForecast({ amount: 0, reasoning: 'Could not generate forecast.'});
+      } finally {
+        setIsForecastLoading(false);
+      }
+
+  }, []); // Empty dependency array, this function is stable.
 
   useEffect(() => {
-    const payments = JSON.parse(stablePaymentsData);
-    if (paymentsLoading || !payments || payments.length === 0) {
-      setIsForecastLoading(false);
-      setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
-      return;
+    if (!paymentsLoading && allPayments) {
+        getForecast(allPayments);
     }
+  }, [allPayments, paymentsLoading, getForecast]);
 
-    setIsForecastLoading(true);
-
-    const historicalData = payments.map(p => ({
-      date: p.paymentDate,
-      amount: p.amount,
-    }));
-
-    forecastRevenue({ historicalPayments: historicalData })
-      .then(setForecast)
-      .catch(console.error)
-      .finally(() => setIsForecastLoading(false));
-  }, [stablePaymentsData, paymentsLoading]);
 
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100 };
