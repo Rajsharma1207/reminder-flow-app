@@ -434,19 +434,14 @@ export default function ReceivableDetailPage() {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
 
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
-  const vendorPath = useMemo(() => user?.uid && receivable ? `users/${user.uid}/vendors` : undefined, [user, receivable]);
+  // AUTHENTICATION-FIRST: Only define paths if user is loaded.
+  const receivablePath = user ? 'receivables' : undefined;
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, receivablePath, receivableId);
+  
+  const vendorPath = user && receivable ? `users/${user.uid}/vendors` : undefined;
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, receivable?.vendorId);
   
   const isLoading = userLoading || receivableLoading || vendorLoading;
-
-  // After loading is finished, check if the data is valid.
-  if (!isLoading) {
-    if (!receivable || receivable.ownerUid !== user?.uid || !vendor) {
-        notFound();
-        return null; // Ensure nothing else renders
-    }
-  }
 
   if (isLoading) {
     return (
@@ -463,7 +458,12 @@ export default function ReceivableDetailPage() {
     );
   }
 
-  // At this point, we know we have a valid receivable and vendor.
+  // POST-LOADING: Now we can safely check for existence and ownership.
+  if (!receivable || receivable.ownerUid !== user?.uid || !vendor) {
+      notFound();
+      return null;
+  }
+
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
@@ -473,7 +473,7 @@ export default function ReceivableDetailPage() {
           </Link>
         </Button>
       </header>
-      <ReceivableDetail receivable={receivable!} vendor={vendor!} />
+      <ReceivableDetail receivable={receivable} vendor={vendor} />
     </div>
   );
 }

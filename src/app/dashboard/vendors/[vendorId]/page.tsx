@@ -122,7 +122,7 @@ function VendorDetailSkeleton() {
                     <Skeleton className="h-4 w-64" />
                 </CardHeader>
                 <CardContent>
-                    <div className="min-h-[200px] w-full flex items-center justify-center text-muted-foreground">
+                    <div className="h-[200px] w-full flex items-center justify-center text-muted-foreground">
                         <Skeleton className="h-full w-full" />
                     </div>
                 </CardContent>
@@ -170,7 +170,9 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
     for (let i = 0; i < receivableIds.length; i += 30) {
         chunks.push(receivableIds.slice(i, i + 30));
     }
-    return query(collection(firestore, 'payments'), where('receivableId', 'in', chunks[0] || []));
+    // This example only supports querying the first 30 related invoices.
+    // For a full implementation, you would need to merge results from multiple queries.
+    return receivableIds.length > 0 ? query(collection(firestore, 'payments'), where('receivableId', 'in', chunks[0])) : null;
   }, [firestore, user, receivableIds]);
   
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, vendor.id);
@@ -179,16 +181,18 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
   const { totalInflow, totalOutflow, netPosition } = useMemo(() => {
       const inflow = receivables
           .filter(r => r.type === 'RECEIVABLE')
-          .reduce((acc, item) => acc + item.amount, 0);
+          .reduce((acc, item) => acc + item.receivedAmount, 0);
 
-      const outflow = payments.reduce((acc, item) => acc + item.amount, 0);
+      const outflow = receivables
+            .filter(r => r.type === 'PAYABLE' && r.status === 'Paid')
+            .reduce((acc, item) => acc + item.amount, 0);
 
       return {
           totalInflow: inflow,
           totalOutflow: outflow,
           netPosition: inflow - outflow
       };
-  }, [receivables, payments]);
+  }, [receivables]);
 
   const activityItems = useMemo<ActivityItem[]>(() => {
     const receivableItems: ActivityItem[] = receivables.map(r => ({
@@ -226,12 +230,12 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
 
     return months.map(month => {
         const monthStr = format(month, 'MMM');
-        const monthlySales = receivables
-            .filter(r => r.type === 'RECEIVABLE' && format(parseISO(r.dueDate), 'MMM') === monthStr)
-            .reduce((sum, r) => sum + r.amount, 0);
+        const monthlySales = payments
+            .filter(p => format(parseISO(p.paymentDate), 'MMM') === monthStr)
+            .reduce((sum, p) => sum + p.amount, 0);
         return { month: monthStr, sales: monthlySales };
     });
-  }, [receivables]);
+  }, [payments]);
   
   const chartConfig = {
     sales: {
@@ -336,7 +340,7 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
               <div>
                 <CardTitle>Sales Activity (YTD)</CardTitle>
                 <CardDescription>
-                  A summary of total deal amounts over time for {vendor.name}.
+                  A summary of total payments received over time for {vendor.name}.
                 </CardDescription>
               </div>
             </div>
@@ -444,18 +448,31 @@ export default function VendorDetailPage() {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
+  // AUTHENTICATION-FIRST: Only define path if user is loaded.
   const vendorPath = useMemo(() => user?.uid ? `users/${user.uid}/vendors` : undefined, [user]);
-
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
-    firestore,
-    vendorPath,
-    vendorId
-  );
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorPath, vendorId);
   
   const isLoading = userLoading || vendorLoading;
 
-  // This check is now robust. It only runs *after* loading is complete.
-  if (!isLoading && !vendor) {
+  if (isLoading) {
+      return (
+        <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
+            <header className="mb-8">
+                <Button variant="ghost" asChild>
+                <Link href="/dashboard/receivables">
+                    <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
+                </Link>
+                </Button>
+            </header>
+            <main className="flex flex-col gap-8">
+                <VendorDetailSkeleton />
+            </main>
+        </div>
+      )
+  }
+
+  // POST-LOADING: Now we can safely check for existence.
+  if (!vendor) {
       notFound();
       return null;
   }
@@ -470,7 +487,7 @@ export default function VendorDetailPage() {
         </Button>
       </header>
       <main className="flex flex-col gap-8">
-        {isLoading || !vendor ? <VendorDetailSkeleton /> : <VendorDetail vendor={vendor} />}
+        <VendorDetail vendor={vendor} />
       </main>
     </div>
   );
