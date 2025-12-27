@@ -52,7 +52,7 @@ export default function NewReceivablePage() {
     // State for PAYABLE flow
     const [linkedInvoiceId, setLinkedInvoiceId] = useState('');
     const [paymentAmount, setPaymentAmount] = useState<number | ''>('');
-    const [invoiceBeingPaid, setInvoiceBeingPaid] = useState<Receivable | null>(null);
+    const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState<Receivable | null>(null);
 
 
     // State for RECEIVABLE flow
@@ -95,23 +95,12 @@ export default function NewReceivablePage() {
     }, [totalAmount, amountPaid, isPartial]);
 
     const nextInvoiceNumberFormatted = useMemo(() => {
-        if (profile) {
-            const nextNumber = (profile.lastInvoiceNumber || 0) + 1;
+        if (profile && profile.lastInvoiceNumber !== undefined) {
+            const nextNumber = profile.lastInvoiceNumber + 1;
             return `INV-${String(nextNumber).padStart(3, '0')}`;
         }
         return 'INV-...'
     }, [profile]);
-    
-    useEffect(() => {
-        const selectedInvoice = openInvoicesForVendor.find(inv => inv.id === linkedInvoiceId);
-        if (selectedInvoice) {
-             setInvoiceBeingPaid(selectedInvoice);
-             setPaymentAmount(selectedInvoice.remainingAmount);
-        } else {
-            setInvoiceBeingPaid(null);
-            setPaymentAmount('');
-        }
-    }, [linkedInvoiceId, openInvoicesForVendor]);
 
 
     useEffect(() => {
@@ -133,6 +122,7 @@ export default function NewReceivablePage() {
         setAmountPaid('');
         setInvoiceIdFromBill('');
         setPaymentAmount('');
+        setSelectedInvoiceForPayment(null);
     }, [transactionType]);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -151,7 +141,7 @@ export default function NewReceivablePage() {
                  setIsLoading(false);
                  return;
             }
-            if(linkedInvoiceId && invoiceBeingPaid) {
+            if(linkedInvoiceId && selectedInvoiceForPayment) {
                 // Handle payment against a linked invoice
                 const finalPaymentAmount = Number(paymentAmount);
                 if (!finalPaymentAmount || finalPaymentAmount <= 0) {
@@ -159,8 +149,8 @@ export default function NewReceivablePage() {
                     setIsLoading(false);
                     return;
                 }
-                if (finalPaymentAmount > invoiceBeingPaid.remainingAmount) {
-                     toast({ title: 'Invalid Payment Amount', description: `Payment cannot exceed the remaining balance of $${invoiceBeingPaid.remainingAmount.toLocaleString()}.`, variant: 'destructive' });
+                if (finalPaymentAmount > selectedInvoiceForPayment.remainingAmount) {
+                     toast({ title: 'Invalid Payment Amount', description: `Payment cannot exceed the remaining balance of $${selectedInvoiceForPayment.remainingAmount.toLocaleString()}.`, variant: 'destructive' });
                     setIsLoading(false);
                     return;
                 }
@@ -170,17 +160,17 @@ export default function NewReceivablePage() {
                     
                     const paymentRef = doc(collection(firestore, 'payments'));
                     batch.set(paymentRef, {
-                        receivableId: invoiceBeingPaid.id,
+                        receivableId: selectedInvoiceForPayment.id,
                         ownerUid: user.uid,
                         amount: finalPaymentAmount,
                         paymentDate: new Date().toISOString(),
-                        notes: `Payment for invoice ${invoiceBeingPaid.invoiceId}`,
+                        notes: `Payment for invoice ${selectedInvoiceForPayment.invoiceId}`,
                         createdAt: serverTimestamp()
                     });
 
-                    const invoiceRef = doc(firestore, 'receivables', invoiceBeingPaid.id);
-                    const newReceivedAmount = (invoiceBeingPaid.receivedAmount || 0) + finalPaymentAmount;
-                    const newRemainingAmount = invoiceBeingPaid.amount - newReceivedAmount;
+                    const invoiceRef = doc(firestore, 'receivables', selectedInvoiceForPayment.id);
+                    const newReceivedAmount = (selectedInvoiceForPayment.receivedAmount || 0) + finalPaymentAmount;
+                    const newRemainingAmount = selectedInvoiceForPayment.amount - newReceivedAmount;
 
                     batch.update(invoiceRef, {
                         receivedAmount: newReceivedAmount,
@@ -190,8 +180,8 @@ export default function NewReceivablePage() {
                     
                     await batch.commit();
 
-                    toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} for ${invoiceBeingPaid.invoiceId} has been recorded.` });
-                    router.push(`/dashboard/receivables/${invoiceBeingPaid.id}`);
+                    toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} for ${selectedInvoiceForPayment.invoiceId} has been recorded.` });
+                    router.push(`/dashboard/receivables/${selectedInvoiceForPayment.id}`);
 
                 } catch (error: any) {
                      console.error("Payment failed: ", error);
@@ -261,10 +251,11 @@ export default function NewReceivablePage() {
                     
                     const userProfileRef = doc(firestore, 'users', user.uid);
                     const userProfileSnap = await transaction.get(userProfileRef);
-                    if (!userProfileSnap.exists()) {
-                        throw new Error("User profile not found. Cannot generate invoice number.");
+                    const userProfileData = userProfileSnap.data() as UserProfile | undefined;
+                    if (!userProfileSnap.exists() || userProfileData?.lastInvoiceNumber === undefined) {
+                        throw new Error("User profile not found or is missing 'lastInvoiceNumber'. Cannot generate invoice number.");
                     }
-                    const lastInvoiceNumber = (userProfileSnap.data() as UserProfile).lastInvoiceNumber || 0;
+                    const lastInvoiceNumber = userProfileData.lastInvoiceNumber;
                     const nextInvoiceNumber = lastInvoiceNumber + 1;
                     const newInvoiceId = `INV-${String(nextInvoiceNumber).padStart(3, '0')}`;
                     
@@ -374,7 +365,7 @@ export default function NewReceivablePage() {
                                 <VendorSelector
                                     vendors={vendors}
                                     selectedVendorId={vendorId}
-                                    onSelectVendor={(id) => { setVendorId(id); setLinkedInvoiceId(''); }}
+                                    onSelectVendor={(id) => { setVendorId(id); setLinkedInvoiceId(''); setSelectedInvoiceForPayment(null); }}
                                     loading={isFormLoading}
                                 />
                             </div>
@@ -476,7 +467,17 @@ export default function NewReceivablePage() {
                                     <div className="space-y-2">
                                         <Label htmlFor="linked-invoice">Link Payment to Open Invoice (Optional)</Label>
                                         <Select 
-                                            onValueChange={setLinkedInvoiceId} 
+                                            onValueChange={(invoiceId) => {
+                                                setLinkedInvoiceId(invoiceId);
+                                                const inv = openInvoicesForVendor.find(i => i.id === invoiceId);
+                                                if (inv) {
+                                                    setSelectedInvoiceForPayment(inv);
+                                                    setPaymentAmount(inv.remainingAmount);
+                                                } else {
+                                                    setSelectedInvoiceForPayment(null);
+                                                    setPaymentAmount('');
+                                                }
+                                            }}
                                             value={linkedInvoiceId}
                                             disabled={!vendorId || invoicesLoading || openInvoicesForVendor.length === 0}
                                         >
@@ -494,7 +495,7 @@ export default function NewReceivablePage() {
                                         <p className="text-xs text-muted-foreground">If you're paying a specific invoice you've received from this vendor, select it here.</p>
                                     </div>
                                     
-                                     {invoiceBeingPaid && (
+                                     {selectedInvoiceForPayment && (
                                         <div className="space-y-2">
                                             <Label htmlFor="paymentAmount">Payment Amount</Label>
                                             <Input 
@@ -502,7 +503,7 @@ export default function NewReceivablePage() {
                                                 type="number"
                                                 value={paymentAmount}
                                                 onChange={e => setPaymentAmount(parseFloat(e.target.value) || '')}
-                                                placeholder={`Max: $${invoiceBeingPaid.remainingAmount.toLocaleString()}`}
+                                                placeholder={`Max: $${selectedInvoiceForPayment.remainingAmount.toLocaleString()}`}
                                             />
                                         </div>
                                     )}
@@ -590,5 +591,3 @@ export default function NewReceivablePage() {
         </div>
     );
 }
-
-    
