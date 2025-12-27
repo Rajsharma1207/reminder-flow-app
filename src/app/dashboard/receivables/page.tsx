@@ -72,19 +72,19 @@ type VendorLedgerEntry = {
 function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void }) {
   const router = useRouter();
 
-  const handleRowClick = (vendorId: string) => {
+  const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
+    // Stop propagation if the click is on the dropdown trigger or its content
+    if ((e.target as HTMLElement).closest('[data-radix-dropdown-menu-trigger]') || (e.target as HTMLElement).closest('[data-radix-dropdown-menu-content]')) {
+      return;
+    }
     router.push(`/dashboard/vendors/${vendorId}`);
-  };
-
-  const handleDropdownClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
   };
 
   const { vendor, netPosition, totalInflow, totalOutflow } = ledgerEntry;
 
   return (
     <TableRow
-      onClick={() => handleRowClick(vendor.id)}
+      onClick={(e) => handleRowClick(e, vendor.id)}
       className="cursor-pointer hover:bg-muted/50"
     >
       <TableCell className="font-medium">{vendor.name}</TableCell>
@@ -103,7 +103,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
       >
         {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
       </TableCell>
-      <TableCell className="text-right" onClick={handleDropdownClick}>
+      <TableCell className="text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="h-8 w-8">
@@ -111,7 +111,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => handleRowClick(vendor.id)}>
+            <DropdownMenuItem onClick={() => router.push(`/dashboard/vendors/${vendor.id}`)}>
               <Eye className="mr-2 h-4 w-4" /> View Details
             </DropdownMenuItem>
             <DropdownMenuItem disabled>
@@ -120,7 +120,10 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive focus:bg-destructive/10"
-              onClick={() => onDelete(vendor.id, vendor.name)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(vendor.id, vendor.name);
+              }}
             >
               <Trash2 className="mr-2 h-4 w-4" /> Delete Vendor
             </DropdownMenuItem>
