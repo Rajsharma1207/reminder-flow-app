@@ -236,7 +236,7 @@ function ReceivableDetail({ receivable }: { receivable: Receivable }) {
   const { toast } = useToast();
 
   const vendorQuery = useMemo(() => user ? doc(firestore, `users/${user.uid}/vendors`, receivable.vendorId) : null, [user, firestore, receivable.vendorId]);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, vendorQuery?.path);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorQuery?.path);
 
   const paymentsQuery = useMemo(() => 
     query(
@@ -438,11 +438,6 @@ export default function ReceivableDetailPage() {
   const { user } = useUser();
 
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', receivableId);
-
-  // After loading is finished, check if the data is valid.
-  if (!receivableLoading && (!receivable || receivable.ownerUid !== user?.uid)) {
-    notFound();
-  }
   
   if (receivableLoading) {
     return (
@@ -459,6 +454,11 @@ export default function ReceivableDetailPage() {
     );
   }
 
+  // After loading is finished, check if the data is valid.
+  if (!receivable || receivable.ownerUid !== user?.uid) {
+    notFound();
+  }
+
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
@@ -468,7 +468,7 @@ export default function ReceivableDetailPage() {
           </Link>
         </Button>
       </header>
-      {receivable && <ReceivableDetail receivable={receivable} />}
+      <ReceivableDetail receivable={receivable} />
     </div>
   );
 }
