@@ -446,14 +446,13 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
 
 export default function VendorDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const vendorId = params.vendorId as string;
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
   const isLoading = vendorLoading || userLoading;
-  
+
   if (isLoading) {
     return (
       <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
@@ -472,8 +471,8 @@ export default function VendorDetailPage() {
   }
 
   if (!vendor) {
-      notFound();
-      return null;
+    notFound();
+    return null;
   }
 
   return (
@@ -491,4 +490,3 @@ export default function VendorDetailPage() {
     </div>
   );
 }
-
