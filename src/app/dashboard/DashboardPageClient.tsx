@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
 import { isToday, format, parseISO, subDays } from 'date-fns';
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
