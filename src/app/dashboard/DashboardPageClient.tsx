@@ -44,7 +44,7 @@ import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 import { useFirebase, useUser, useCollection } from '@/firebase';
-import { collection, query, where, limit, orderBy } from 'firebase/firestore';
+import { collection, query, where, limit } from 'firebase/firestore';
 
 type LeaderboardPeriod = 'day' | 'month' | 'year';
 
@@ -194,7 +194,7 @@ export default function DashboardPageClient() {
       };
       fetchForecast();
     }
-  }, [paymentsLoading]);
+  }, [paymentsLoading, JSON.stringify(allPayments)]);
 
 
   const vendorsMap = useMemo(() => {
@@ -216,7 +216,7 @@ export default function DashboardPageClient() {
         ...log,
         vendor: vendorsMap.get(log.vendorId)
       }));
-  }, [messageLogs, vendorsMap]);
+  }, [JSON.stringify(messageLogs), vendorsMap]);
 
   const handleLeaderboardPeriodChange = useCallback((v: LeaderboardPeriod) => {
     if (v) {
@@ -268,7 +268,7 @@ export default function DashboardPageClient() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth };
-  }, [allPayments, receivables]);
+  }, [JSON.stringify(allPayments), JSON.stringify(receivables)]);
 
   const vendorLeaderboard = useMemo(() => {
     if (!vendors || !receivables) {
@@ -305,7 +305,7 @@ export default function DashboardPageClient() {
         .filter(item => item.vendor && item.total > 0) // Show only vendors with a positive net value
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [receivables, vendorsMap, leaderboardPeriod, vendors]);
+  }, [JSON.stringify(receivables), vendorsMap, leaderboardPeriod, JSON.stringify(vendors)]);
 
 
   if (isLoading) {
@@ -496,5 +496,3 @@ export default function DashboardPageClient() {
   );
 
 }
-
-    
