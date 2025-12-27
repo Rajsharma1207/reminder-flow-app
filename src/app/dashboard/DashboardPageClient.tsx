@@ -170,7 +170,10 @@ export default function DashboardPageClient() {
 
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
-  const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
+  const vendorsMap = useMemo(() => {
+    if (!vendors) return {};
+    return vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>)
+  }, [vendors]);
 
   const recentActivity = useMemo(() => {
     return messageLogs.map(log => ({
@@ -247,7 +250,7 @@ export default function DashboardPageClient() {
   }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (!vendors.length || !allPayments.length) return [];
+    if (!vendors || !allPayments) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -286,7 +289,7 @@ export default function DashboardPageClient() {
         .filter(item => item.vendor)
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [allPayments, receivables, vendorsMap, leaderboardPeriod]);
+  }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors]);
 
   if (isLoading) {
       return <DashboardSkeleton />;
