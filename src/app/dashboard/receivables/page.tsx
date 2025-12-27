@@ -97,7 +97,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
       <TableCell
         className={cn(
           'font-mono font-semibold',
-          netPosition > 0 && 'text-green-600 dark:text-green-400',
+          netPosition >= 0 && 'text-green-600 dark:text-green-400',
           netPosition < 0 && 'text-red-600 dark:text-red-400'
         )}
       >
@@ -164,7 +164,7 @@ export default function ReceivablesPage() {
   const receivablesMap = useMemo(() => receivables.reduce((acc, r) => ({...acc, [r.id]: r}), {} as Record<string, Receivable>), [receivables]);
 
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (!receivables || !vendors.length || !payments) return [];
+    if (receivablesLoading || vendorsLoading || paymentsLoading || !vendors.length) return [];
     
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
@@ -181,33 +181,23 @@ export default function ReceivablesPage() {
     receivables.forEach(item => {
         if (!ledgerMap[item.vendorId]) return;
         const ledgerEntry = ledgerMap[item.vendorId];
-        ledgerEntry.transactions.push(item);
         
         if (item.type === 'RECEIVABLE') {
             ledgerEntry.totalInflow += item.amount;
         } else { // PAYABLE
-             // This is now handled by payments, but we can keep it for bills not yet paid
             ledgerEntry.totalOutflow += item.amount;
         }
     });
-
+    
+    // Add payments to outflow
     payments.forEach(payment => {
         const receivable = receivablesMap[payment.receivableId];
         if (receivable && ledgerMap[receivable.vendorId]) {
             const ledgerEntry = ledgerMap[receivable.vendorId];
-             // We only add to outflow if it's not already accounted for by a PAYABLE type
-            const isPayableBill = receivable.type === 'PAYABLE';
-            if (!isPayableBill) {
-               // This logic assumes payments are outflows.
-               // For a receivable, a payment is an inflow to the user,
-               // but in the context of a vendor statement, a payment recorded *by the user*
-               // against an invoice *from the vendor* is an outflow.
-               // The logic gets tricky. Let's simplify.
-               // totalInflow = sum of all RECEIVABLE amounts
-               // totalOutflow = sum of all PAYABLE amounts (bills) + all PAYMENT amounts
-            }
+            ledgerEntry.totalOutflow += payment.amount;
         }
     });
+
 
     return Object.values(ledgerMap).map(entry => {
         const vendorReceivables = receivables.filter(r => r.vendorId === entry.vendor.id);
@@ -230,7 +220,7 @@ export default function ReceivablesPage() {
     }).sort((a,b) => b.netPosition - a.netPosition);
 
 
-  }, [receivables, vendors, payments, receivablesMap]);
+  }, [receivables, vendors, payments, receivablesMap, receivablesLoading, vendorsLoading, paymentsLoading]);
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
@@ -291,7 +281,10 @@ export default function ReceivablesPage() {
                             {isLoading ? (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
-                                        Loading vendor statements...
+                                        <div className="flex items-center justify-center">
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Loading vendor statements...
+                                        </div>
                                     </TableCell>
                             </TableRow>
                             ) : vendorLedger.length > 0 ? (
