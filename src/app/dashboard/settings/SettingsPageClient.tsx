@@ -8,15 +8,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser, useUserProfile, useCollection } from '@/firebase';
+import { useFirebase, useUser, useUserProfile } from '@/firebase';
 import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X, Sun, Moon } from 'lucide-react';
-import { doc, updateDoc, query, collection, where } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
-import type { MessageLog, Vendor } from '@/lib/types';
+import type { MessageLog, Vendor, UserProfile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { addDays, format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
@@ -35,6 +35,12 @@ const statusStyles: { [key: string]: string } = {
 };
 
 const statusOptions = ['Sent', 'Scheduled', 'Delivered', 'Read', 'Failed'];
+
+interface SettingsPageClientProps {
+  initialProfile: UserProfile | null;
+  activityLogs: MessageLog[];
+  vendors: Vendor[];
+}
 
 export function SettingsSkeleton() {
   return (
@@ -117,16 +123,16 @@ function ActivitySkeleton() {
 }
 
 
-export default function SettingsPageClient() {
+export default function SettingsPageClient({ initialProfile, activityLogs, vendors }: SettingsPageClientProps) {
   const { toast } = useToast();
   const { user } = useUser();
   const { firestore } = useFirebase();
-  const { profile, loading: profileLoading } = useUserProfile();
-
-  const [language, setLanguage] = useState('');
-  const [workingHoursStart, setWorkingHoursStart] = useState('');
-  const [workingHoursEnd, setWorkingHoursEnd] = useState('');
-  const [allowWeekendReminders, setAllowWeekendReminders] = useState(true);
+  
+  const [profile, setProfile] = useState(initialProfile);
+  const [language, setLanguage] = useState(initialProfile?.language || 'en');
+  const [workingHoursStart, setWorkingHoursStart] = useState(initialProfile?.workingHoursStart || '09:00');
+  const [workingHoursEnd, setWorkingHoursEnd] = useState(initialProfile?.workingHoursEnd || '17:00');
+  const [allowWeekendReminders, setAllowWeekendReminders] = useState(initialProfile?.allowWeekendReminders === undefined ? true : initialProfile.allowWeekendReminders);
 
   // Activity Log State
   const [searchTerm, setSearchTerm] = useState('');
@@ -136,34 +142,8 @@ export default function SettingsPageClient() {
     to: new Date(),
   });
 
-  useEffect(() => {
-    if (profile) {
-      setLanguage(profile.language || 'en');
-      setWorkingHoursStart(profile.workingHoursStart || '09:00');
-      setWorkingHoursEnd(profile.workingHoursEnd || '17:00');
-      setAllowWeekendReminders(profile.allowWeekendReminders === undefined ? true : profile.allowWeekendReminders);
-    }
-  }, [profile]);
-  
-  // Activity Log Data
-  const messageLogsQuery = useMemo(() => {
-    if (!user) return null;
-    return query(
-      collection(firestore, `messageLogs`),
-      where('ownerUid', '==', user.uid)
-    );
-  }, [firestore, user]);
-
-  const {
-    data: activityLogs,
-    loading: logsLoading,
-    error: logsError,
-  } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined);
-
   const vendorsMap = useMemo(() => {
-    if (!vendors) return [];
+    if (!vendors) return {};
     return vendors.reduce((acc, vendor) => {
         acc[vendor.id] = vendor;
         return acc;
@@ -296,13 +276,6 @@ export default function SettingsPageClient() {
     setStatusFilter('all');
     setDateRange({ from: addDays(new Date(), -30), to: new Date() });
   }
-
-  const isLoading = profileLoading || logsLoading || vendorsLoading;
-
-  if (isLoading) {
-      return <SettingsSkeleton />
-  }
-
 
   return (
     <div className="grid gap-8">
@@ -461,9 +434,7 @@ export default function SettingsPageClient() {
             </div>
           </div>
 
-          {logsLoading && <ActivitySkeleton />}
-          {logsError && <p className="text-destructive text-center py-10">Error loading activity logs: {logsError.message}</p>}
-          {!logsLoading && filteredLogs.length > 0 ? (
+          {filteredLogs.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -527,7 +498,6 @@ export default function SettingsPageClient() {
               </TableBody>
             </Table>
           ) : (
-            !logsLoading && (
               <div className="text-center py-20 text-muted-foreground">
                 <History className="mx-auto h-12 w-12 mb-4" />
                 <h3 className="text-lg font-semibold text-foreground">
@@ -536,7 +506,6 @@ export default function SettingsPageClient() {
                 <p>Messages will appear here once automations are running.</p>
                 {activityLogs.length > 0 && <p className="mt-2 text-sm">Try adjusting or clearing your filters.</p>}
               </div>
-            )
           )}
         </CardContent>
       </Card>

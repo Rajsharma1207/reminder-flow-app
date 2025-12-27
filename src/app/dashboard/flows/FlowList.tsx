@@ -1,6 +1,6 @@
 
 'use client';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { PlusCircle, MoreVertical, Play, Archive, Trash2, Workflow } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -22,9 +22,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
-import { useCollection, useUser, useFirebase } from '@/firebase';
+import { useUser, useFirebase } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
-import { query, collection, where } from 'firebase/firestore';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -32,55 +31,40 @@ const statusStyles: { [key in Automation['status']]: string } = {
     Archived: 'bg-gray-100 text-gray-800 dark:bg-gray-900/50 dark:text-gray-300 border-gray-500/50',
 };
 
+interface FlowListProps {
+  initialAutomations: Automation[];
+}
 
-export default function FlowList() {
+export default function FlowList({ initialAutomations }: FlowListProps) {
   const { firestore } = useFirebase();
   const { user } = useUser();
-
-  const automationsQuery = useMemo(() => {
-    if (!user) return null;
-    return query(
-      collection(firestore, `automations`),
-      where('ownerUid', '==', user.uid)
-    );
-  }, [firestore, user]);
-
-  const { data: automations, loading, error } = useCollection<Automation>(firestore, `automations`, user?.uid, automationsQuery);
+  const [automations, setAutomations] = useState<Automation[]>(initialAutomations);
 
   const sortedAutomations = useMemo(() => {
     return [...automations].sort((a, b) => {
         if (a.createdAt && b.createdAt) {
-            return b.createdAt.toMillis() - a.createdAt.toMillis();
+            const timeA = a.createdAt.seconds ? a.createdAt.toMillis() : new Date(a.createdAt).getTime();
+            const timeB = b.createdAt.seconds ? b.createdAt.toMillis() : new Date(b.createdAt).getTime();
+            return timeB - timeA;
         }
         return 0;
     });
   }, [automations]);
 
 
-  const toggleStatus = (id: string, currentStatus: Automation['status']) => {
+  const toggleStatus = async (id: string, currentStatus: Automation['status']) => {
     if (!user) return;
     const newStatus = currentStatus === 'Active' ? 'Archived' : 'Active';
-    updateAutomationStatus(firestore, id, newStatus);
+    await updateAutomationStatus(firestore, id, newStatus);
+    setAutomations(prev => prev.map(a => a.id === id ? { ...a, status: newStatus } : a));
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (!user) return;
-    deleteAutomation(firestore, id);
+    await deleteAutomation(firestore, id);
+    setAutomations(prev => prev.filter(a => a.id !== id));
   };
 
-  if (loading) {
-    return (
-         <div className="text-center py-12 text-muted-foreground">
-            <Workflow className="mx-auto h-12 w-12 mb-4 animate-pulse" />
-            <h3 className="text-lg font-semibold text-foreground">Loading Automations...</h3>
-            <p>Please wait while we fetch your templates.</p>
-        </div>
-    )
-  }
-
-  if (error) {
-    return <p className='text-destructive text-center py-12'>Error loading templates: {error.message}</p>
-  }
 
   return (
     <>

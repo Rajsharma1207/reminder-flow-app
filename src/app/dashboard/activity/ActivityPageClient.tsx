@@ -1,10 +1,8 @@
 
 'use client';
 import { useState, useMemo, useEffect } from 'react';
-import { useUser, useFirebase, useCollection } from '@/firebase';
 import type { Receivable, Payment, Vendor, MessageLog } from '@/lib/types';
-import { collection, query, where, orderBy } from 'firebase/firestore';
-import { format, parseISO, isPast, isToday, startOfDay, endOfDay } from 'date-fns';
+import { format, parseISO, isToday } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -46,6 +44,13 @@ type ActivityItem = {
     original: Receivable | Payment | MessageLog;
 };
 
+interface ActivityPageClientProps {
+    receivables: Receivable[];
+    allPayments: Payment[];
+    messageLogs: MessageLog[];
+    vendors: Vendor[];
+}
+
 export function ActivitySkeleton() {
     return (
         <Card>
@@ -86,9 +91,7 @@ export function ActivitySkeleton() {
     );
 }
 
-export default function ActivityPageClient() {
-    const { firestore } = useFirebase();
-    const { user } = useUser();
+export default function ActivityPageClient({ receivables, allPayments, messageLogs, vendors }: ActivityPageClientProps) {
     const searchParams = useSearchParams();
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -102,37 +105,20 @@ export default function ActivityPageClient() {
         }
     }, [searchParams]);
 
-    const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-    const paymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-    const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-    const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
-    
-    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
-    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
-    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery);
-    const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery);
-
-    const isLoading = receivablesLoading || paymentsLoading || logsLoading || vendorsLoading;
-
     const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
     const receivablesMap = useMemo(() => receivables.reduce((acc, r) => ({ ...acc, [r.id]: r }), {} as Record<string, Receivable>), [receivables]);
 
     const combinedActivity = useMemo<ActivityItem[]>(() => {
-        if (isLoading) return [];
-
-        const receivableItems: ActivityItem[] = receivables.map(r => {
-            const isOverdue = isPast(parseISO(r.dueDate)) && (r.remainingAmount > 0);
-            return {
-                id: r.id,
-                type: 'Receivable',
-                date: r.createdAt?.toDate?.() ? r.createdAt.toDate().toISOString() : r.dueDate,
-                vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
-                description: r.type === 'PAYABLE' ? `Payable of $${r.amount.toLocaleString()} created.` : `Receivable of $${r.amount.toLocaleString()} created.`,
-                amount: r.amount,
-                status: isOverdue ? 'Overdue' : r.status,
-                original: r,
-            }
-        });
+        const receivableItems: ActivityItem[] = receivables.map(r => ({
+            id: r.id,
+            type: 'Receivable',
+            date: r.createdAt?.toDate?.() ? r.createdAt.toDate().toISOString() : r.dueDate,
+            vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
+            description: r.type === 'PAYABLE' ? `Payable of $${r.amount.toLocaleString()} created.` : `Receivable of $${r.amount.toLocaleString()} created.`,
+            amount: r.amount,
+            status: r.status,
+            original: r,
+        }));
         
         const paymentItems: ActivityItem[] = allPayments.map(p => ({
             id: p.id,
@@ -158,7 +144,7 @@ export default function ActivityPageClient() {
         return [...receivableItems, ...paymentItems, ...messageItems]
             .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
 
-    }, [isLoading, receivables, allPayments, messageLogs, vendorsMap, receivablesMap]);
+    }, [receivables, allPayments, messageLogs, vendorsMap, receivablesMap]);
 
     const filteredActivity = useMemo(() => {
         return combinedActivity.filter(item => {
@@ -176,10 +162,6 @@ export default function ActivityPageClient() {
             return matchesType && matchesSearch && matchesDate;
         });
     }, [combinedActivity, searchTerm, typeFilter, dateFilter]);
-
-    if (isLoading) {
-        return <ActivitySkeleton />
-    }
 
     return (
         <Card>
