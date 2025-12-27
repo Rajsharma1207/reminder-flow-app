@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
 import { isToday, format, isPast, parseISO, subDays } from 'date-fns';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -178,6 +178,12 @@ export default function DashboardPageClient() {
       vendor: vendorsMap[log.vendorId]
     }));
   }, [messageLogs, vendorsMap]);
+
+  const handleLeaderboardPeriodChange = useCallback((v: LeaderboardPeriod) => {
+    if (v) {
+      setLeaderboardPeriod(v);
+    }
+  }, []);
 
 
   useEffect(() => {
@@ -341,7 +347,7 @@ export default function DashboardPageClient() {
               <CardTitle className="text-sm font-medium">
                 Top Vendors
               </CardTitle>
-                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={(v: LeaderboardPeriod) => v && setLeaderboardPeriod(v)}>
+                <ToggleGroup type="single" size="sm" value={leaderboardPeriod} onValueChange={handleLeaderboardPeriodChange}>
                   <ToggleGroupItem value="day">D</ToggleGroupItem>
                   <ToggleGroupItem value="month">M</ToggleGroupItem>
                   <ToggleGroupItem value="year">Y</ToggleGroupItem>
