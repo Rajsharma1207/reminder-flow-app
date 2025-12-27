@@ -148,14 +148,16 @@ export default function DashboardPageClient() {
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
   
-  // Data fetching hooks
-  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null);
-  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null);
-  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  // Memoized queries
+  const receivablesQuery = useMemo(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
+  }, [user, firestore]);
   
-  const receivables = useMemo(() => receivablesData, [receivablesData]);
-  const allPayments = useMemo(() => allPaymentsData, [allPaymentsData]);
-  const vendors = useMemo(() => vendorsData, [vendorsData]);
+  const paymentsQuery = useMemo(() => {
+    if (!user) return null;
+    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
+  }, [user, firestore]);
 
   const recentActivityQuery = useMemo(() => {
     if (!user) return null;
@@ -166,7 +168,16 @@ export default function DashboardPageClient() {
         limit(5)
     );
   }, [user, firestore]);
+
+  // Data fetching hooks using memoized queries
+  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
+  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
+  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, recentActivityQuery);
+
+  const receivables = useMemo(() => receivablesData, [receivablesData]);
+  const allPayments = useMemo(() => allPaymentsData, [allPaymentsData]);
+  const vendors = useMemo(() => vendorsData, [vendorsData]);
 
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
@@ -176,6 +187,7 @@ export default function DashboardPageClient() {
   }, [vendors]);
 
   const recentActivity = useMemo(() => {
+    if (!messageLogs) return [];
     return messageLogs.map(log => ({
       ...log,
       vendor: vendorsMap[log.vendorId]
@@ -190,7 +202,7 @@ export default function DashboardPageClient() {
 
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !allPayments) return;
     setIsForecastLoading(true);
     const historicalData = allPayments.map(p => ({
       date: p.paymentDate,
@@ -216,6 +228,8 @@ export default function DashboardPageClient() {
   }, [allPayments, receivables, isLoading]);
 
   const stats = useMemo(() => {
+    if (!allPayments || !receivables) return { dailyCashFlow: 0, accountHealth: 100 };
+    
     const dailyInflows = allPayments
       .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
@@ -250,7 +264,7 @@ export default function DashboardPageClient() {
   }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (!vendors || !allPayments) return [];
+    if (!vendors || !allPayments || !receivables) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -478,3 +492,5 @@ export default function DashboardPageClient() {
     </>
   );
 }
+
+    
