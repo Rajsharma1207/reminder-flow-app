@@ -1,10 +1,21 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import type { Payment, Receivable, Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp, doc, deleteDoc, writeBatch, query, where, getDocs } from 'firebase/firestore';
+import {
+  collection,
+  addDoc,
+  serverTimestamp,
+  doc,
+  deleteDoc,
+  writeBatch,
+  query,
+  where,
+  getDocs,
+  onSnapshot,
+} from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -23,12 +34,45 @@ const VendorContext = createContext<VendorContextType | undefined>(undefined);
 export function VendorProvider({ children }: { children: ReactNode }) {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [vendorsLoading, setVendorsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
-  
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user ? `users/${user.uid}/vendors` : undefined);
+
+  useEffect(() => {
+    // Wait until both user and firestore are available.
+    if (!user || !firestore) {
+      // If the user logs out, clear the vendors and stay in a loading state
+      // until the user state is confirmed.
+      setVendors([]);
+      setVendorsLoading(true);
+      return;
+    }
+
+    const vendorsPath = `users/${user.uid}/vendors`;
+    const q = query(collection(firestore, vendorsPath));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const vendorDocs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vendor));
+        setVendors(vendorDocs);
+        setVendorsLoading(false);
+      },
+      (err) => {
+        console.error(`Error fetching vendors at ${vendorsPath}:`, err);
+        const permissionError = new FirestorePermissionError({ path: vendorsPath, operation: 'list' });
+        errorEmitter.emit('permission-error', permissionError);
+        setVendors([]);
+        setVendorsLoading(false);
+      }
+    );
+
+    // Cleanup subscription on unmount
+    return () => unsubscribe();
+  }, [user, firestore]);
 
   const addVendor = async (vendorData: NewVendorData): Promise<string | null> => {
-    if (!user) {
+    if (!user || !firestore) {
         throw new Error('User must be logged in to add a vendor.');
     }
     const vendorsRef = collection(firestore, 'users', user.uid, 'vendors');
@@ -63,7 +107,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   };
   
   const deleteVendor = async (vendorId: string) => {
-    if (!user) throw new Error('User must be logged in to delete a vendor.');
+    if (!user || !firestore) throw new Error('User must be logged in to delete a vendor.');
     
     setIsDeleting(true);
     const batch = writeBatch(firestore);

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -21,7 +22,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
  */
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
-  pathOrQuery?: string | Query<DocumentData> | null
+  pathOrQuery?: string | Query<DocumentData> | null,
 ) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
