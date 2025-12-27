@@ -168,10 +168,10 @@ export default function DashboardPageClient() {
     );
   }, [user, firestore]);
 
-  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, 'receivables');
-  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, 'payments');
-  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, user?.uid, null, 'vendors');
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, recentActivityQuery, 'messageLogs');
+  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery);
+  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
+  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, recentActivityQuery);
 
   const receivables = useMemo(() => receivablesData || [], [receivablesData]);
   const allPayments = useMemo(() => allPaymentsData || [], [allPaymentsData]);

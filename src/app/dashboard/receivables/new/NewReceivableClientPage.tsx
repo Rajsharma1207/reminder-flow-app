@@ -81,7 +81,6 @@ export default function NewReceivableClientPage() {
         'receivables',
         user?.uid,
         receivablesByVendorQuery,
-        `receivables-for-vendor-${vendorId}`
     );
 
     const openInvoicesForVendor = useMemo(() => {

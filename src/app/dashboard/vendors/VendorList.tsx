@@ -229,7 +229,7 @@ export default function VendorList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, deleteVendor, loading: vendorContextLoading } = useVendor();
-  const { data: automations, loading: automationsLoading } = useCollection<Automation>('automations', { ownerUid: user?.uid });
+  const { data: automations, loading: automationsLoading } = useCollection<Automation>('automations', user?.uid);
   const { toast } = useToast();
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
