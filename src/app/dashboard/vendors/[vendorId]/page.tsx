@@ -75,6 +75,7 @@ const statusStyles: { [key: string]: string } = {
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
     Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Payment: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
 };
 
 const processChartData = (
@@ -118,6 +119,18 @@ const channelIcons = {
     'SMS': MessageCircle,
     'Email': Mail,
 }
+
+type ActivityItem = {
+    id: string;
+    type: 'Invoice' | 'Payment' | 'Bill';
+    date: string;
+    description: string;
+    amount: number;
+    status: string;
+    notes?: string;
+    receivableId: string; // The parent receivable/invoice ID
+};
+
 
 function VendorDetailSkeleton() {
     return (
@@ -222,9 +235,36 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
           netPosition: inflow - outflow
       };
   }, [receivables, payments]);
-  
-  const totalTransactions = receivables.length;
 
+  const activityItems = useMemo<ActivityItem[]>(() => {
+    const receivableItems: ActivityItem[] = receivables.map(r => ({
+        id: r.id,
+        type: r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill',
+        date: r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : r.dueDate,
+        description: `${r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill'} #${r.invoiceId}`,
+        amount: r.amount,
+        status: r.status,
+        notes: r.notes,
+        receivableId: r.id,
+    }));
+
+    const paymentItems: ActivityItem[] = payments.map(p => {
+        const parentReceivable = receivables.find(r => r.id === p.receivableId);
+        return {
+            id: p.id,
+            type: 'Payment',
+            date: p.paymentDate,
+            description: `Payment for Invoice #${parentReceivable?.invoiceId || 'N/A'}`,
+            amount: p.amount,
+            status: 'Payment',
+            notes: p.notes,
+            receivableId: p.receivableId,
+        };
+    });
+
+    return [...receivableItems, ...paymentItems].sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+  }, [receivables, payments])
+  
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
 
   const vendorInfo = [
@@ -391,22 +431,23 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Invoice ID</TableHead>
+                  <TableHead>Date</TableHead>
                   <TableHead>Type</TableHead>
+                  <TableHead>Description</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead className="text-right">Due Date</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {receivables.length > 0 ? receivables.map(item => (
-                  <TableRow key={item.id} onClick={() => window.location.href = `/dashboard/receivables/${item.id}`} className="cursor-pointer">
-                    <TableCell className="font-medium">{item.invoiceId}</TableCell>
+                {activityItems.length > 0 ? activityItems.map(item => (
+                  <TableRow key={item.id} onClick={() => window.location.href = `/dashboard/receivables/${item.receivableId}`} className="cursor-pointer">
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
                     <TableCell>
-                        <Badge variant={item.type === 'RECEIVABLE' ? 'default' : 'destructive'} className="capitalize border-none">
-                            {item.type.toLowerCase()}
+                        <Badge variant={item.type === 'Payment' ? 'secondary' : (item.type === 'Invoice' ? 'default' : 'destructive')} className="capitalize border-none">
+                            {item.type}
                         </Badge>
                     </TableCell>
+                    <TableCell className="font-medium max-w-xs truncate">{item.description}</TableCell>
                     <TableCell>
                       <Badge
                         variant="outline"
@@ -415,11 +456,8 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
                         {item.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-medium">
-                      {item.amount ? `$${item.amount.toLocaleString()}` : '-'}
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
-                      {item.dueDate ? format(parseISO(item.dueDate), 'PP') : ''}
+                    <TableCell className={cn("text-right font-mono font-medium", item.type === 'Payment' && 'text-green-600 dark:text-green-400')}>
+                      {item.type === 'Payment' ? '+' : ''}${item.amount.toLocaleString()}
                     </TableCell>
                   </TableRow>
                 )) : (
@@ -485,5 +523,3 @@ export default function VendorDetailPage() {
     </div>
   );
 }
-
-    
