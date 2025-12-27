@@ -2,10 +2,8 @@
 'use server';
 import { Suspense } from 'react';
 import ActivityPageClient, { ActivitySkeleton } from './ActivityPageClient';
-import { getActivityData } from './data-access';
 
 export default async function ActivityPage() {
-    const { receivables, allPayments, messageLogs, vendors } = await getActivityData();
     
     return (
         <div className="flex w-full flex-col">
@@ -15,12 +13,7 @@ export default async function ActivityPage() {
             </header>
             <main>
                 <Suspense fallback={<ActivitySkeleton />}>
-                    <ActivityPageClient 
-                        receivables={receivables}
-                        allPayments={allPayments}
-                        messageLogs={messageLogs}
-                        vendors={vendors}
-                    />
+                    <ActivityPageClient />
                 </Suspense>
             </main>
         </div>

@@ -12,6 +12,8 @@ import { Search, DollarSign, MessageSquare, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearchParams } from 'next/navigation';
+import { useFirebase, useUser, useCollection } from '@/firebase';
+import { useVendor } from '@/contexts/VendorContext';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -44,13 +46,6 @@ type ActivityItem = {
     status: string;
     original: Receivable | Payment | MessageLog;
 };
-
-interface ActivityPageClientProps {
-    receivables: Receivable[];
-    allPayments: Payment[];
-    messageLogs: MessageLog[];
-    vendors: Vendor[];
-}
 
 export function ActivitySkeleton() {
     return (
@@ -92,12 +87,21 @@ export function ActivitySkeleton() {
     );
 }
 
-export default function ActivityPageClient({ receivables, allPayments, messageLogs, vendors }: ActivityPageClientProps) {
+export default function ActivityPageClient() {
     const searchParams = useSearchParams();
+    const { firestore } = useFirebase();
+    const { user, loading: userLoading } = useUser();
+    const { vendors, loading: vendorsLoading } = useVendor();
+    
+    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid);
+    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid);
+    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');
     const [dateFilter, setDateFilter] = useState('');
+    
+    const isLoading = userLoading || vendorsLoading || receivablesLoading || paymentsLoading || logsLoading;
 
     useEffect(() => {
         const filter = searchParams.get('filter');
@@ -106,16 +110,18 @@ export default function ActivityPageClient({ receivables, allPayments, messageLo
         }
     }, [searchParams]);
 
-    const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
-    const receivablesMap = useMemo(() => receivables.reduce((acc, r) => ({ ...acc, [r.id]: r }), {} as Record<string, Receivable>), [receivables]);
+    const vendorsMap = useMemo(() => vendors?.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>) || {}, [vendors]);
+    const receivablesMap = useMemo(() => receivables?.reduce((acc, r) => ({ ...acc, [r.id]: r }), {} as Record<string, Receivable>) || {}, [receivables]);
 
     const combinedActivity = useMemo<ActivityItem[]>(() => {
+        if (!receivables || !allPayments || !messageLogs) return [];
+        
         const receivableItems: ActivityItem[] = receivables.map(r => ({
             id: r.id,
             type: r.type === 'PAYABLE' ? 'Payable' : 'Receivable',
             date: r.dueDate,
             vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
-            description: `${r.type === 'PAYABLE' ? 'Payable' : 'Receivable'} for $${r.amount.toLocaleString()} created.`,
+            description: `${r.type === 'PAYABLE' ? 'Payable to' : 'Receivable from'} ${vendorsMap[r.vendorId]?.name || 'Unknown'} for $${r.amount.toLocaleString()}.`,
             amount: r.amount,
             status: r.status,
             original: r,
@@ -166,6 +172,10 @@ export default function ActivityPageClient({ receivables, allPayments, messageLo
             return matchesType && matchesSearch && matchesDate;
         });
     }, [combinedActivity, searchTerm, typeFilter, dateFilter]);
+    
+    if (isLoading) {
+        return <ActivitySkeleton />;
+    }
 
     return (
         <Card>
