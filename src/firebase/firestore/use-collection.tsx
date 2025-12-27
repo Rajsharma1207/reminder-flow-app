@@ -22,7 +22,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
  *
  * @param firestore - The Firestore instance.
  * @param path - The path to the collection. If undefined, the hook will wait.
- * @param uid - The user's UID to ensure data is fetched only for the logged-in user. If not provided, the hook will not fetch data.
+ * @param uid - Optional. The user's UID. If provided, the hook will wait for it. If not, it assumes the path is ready.
  * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
  * @param hookId - A unique ID for this hook instance to manage listeners.
  * @returns An object containing the collection data, loading state, and any errors.
@@ -38,25 +38,32 @@ export function useCollection<T = DocumentData>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
+  const isReadyToFetch = useMemo(() => {
+    // Path must be defined.
+    if (!path) return false;
+    // If a uid is provided as a dependency, it must not be null/undefined.
+    if (uid !== undefined && uid === null) return false;
+    // If the path itself is waiting on a uid, it must be present.
+    if (path.includes('undefined')) return false;
+    
+    return true;
+  }, [path, uid]);
+
   // Memoize the query to prevent re-renders unless the path or query itself changes.
   const memoizedQuery = useMemo(() => {
-    // If the path is not ready or user is not available, don't create a query.
-    if (!path || !uid) return null;
-    // If a custom query is passed, use it.
+    if (!isReadyToFetch || !path) return null;
     if (q) return q;
-    // Otherwise, create a default query for the given path.
     return firestoreQuery(collection(firestore, path));
-  }, [firestore, path, uid, q]);
+  }, [firestore, path, q, isReadyToFetch]);
 
 
   useEffect(() => {
-    // If the query is not ready (e.g., waiting for path/user), keep loading and don't do anything.
     if (!memoizedQuery) {
       setLoading(true);
       return;
     }
 
-    setLoading(true); // Start loading when query is valid.
+    setLoading(true);
     const unsubscribe = onSnapshot(
       memoizedQuery,
       (snapshot) => {
@@ -79,7 +86,7 @@ export function useCollection<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [memoizedQuery, path, hookId]); // dependency array includes memoized query
+  }, [memoizedQuery, path, hookId]);
 
-  return { data, loading, error };
+  return { data, loading: !isReadyToFetch || loading, error };
 }
