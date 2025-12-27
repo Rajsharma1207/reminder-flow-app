@@ -82,6 +82,7 @@ export default function NewReceivablePage() {
     );
 
     const openInvoicesForVendor = useMemo(() => {
+        if (!allInvoicesForVendor) return [];
         return allInvoicesForVendor.filter(inv => inv.type === 'RECEIVABLE' && inv.remainingAmount > 0);
     }, [allInvoicesForVendor]);
 
@@ -178,7 +179,7 @@ export default function NewReceivablePage() {
                     });
 
                     const invoiceRef = doc(firestore, 'receivables', selectedInvoiceForPayment.id);
-                    const newReceivedAmount = selectedInvoiceForPayment.receivedAmount + finalPaymentAmount;
+                    const newReceivedAmount = (selectedInvoiceForPayment.receivedAmount || 0) + finalPaymentAmount;
                     const newRemainingAmount = selectedInvoiceForPayment.amount - newReceivedAmount;
 
                     batch.update(invoiceRef, {
