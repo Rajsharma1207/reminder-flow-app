@@ -203,7 +203,7 @@ export default function DashboardPageClient() {
 
   useEffect(() => {
     // Only run forecast if payments data exists and is not empty
-    if (allPayments && allPayments.length > 0) {
+    if (!paymentsLoading && allPayments && allPayments.length > 0) {
       setIsForecastLoading(true);
       const historicalData = allPayments.map(p => ({
         date: p.paymentDate,
@@ -214,12 +214,12 @@ export default function DashboardPageClient() {
         .then(setForecast)
         .catch(console.error)
         .finally(() => setIsForecastLoading(false));
-    } else {
+    } else if (!paymentsLoading) {
       // If there's no data, don't run the forecast and set a clear default state.
       setIsForecastLoading(false);
-      setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
+      setForecast({ amount: 0, reasoning: 'Insufficient historical data to generate a forecast.'});
     }
-  }, [allPayments]);
+  }, [allPayments, paymentsLoading]);
 
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
@@ -233,7 +233,7 @@ export default function DashboardPageClient() {
     const dailyInflows = todayPayments.reduce((sum, p) => sum + p.amount, 0);
 
     // Only include outflows if receivables data is available
-    const dailyOutflows = receivables
+    const dailyOutflows = (receivables || [])
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
       .reduce((sum, r) => sum + r.amount, 0);
 
@@ -271,7 +271,10 @@ export default function DashboardPageClient() {
   }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (!vendors || vendors.length === 0 || !allPayments || allPayments.length === 0 || !receivables) return [];
+    // Ensure all required data is available before calculating
+    if (!vendors || vendors.length === 0 || !allPayments || allPayments.length === 0 || !receivables) {
+        return [];
+    }
 
     const now = new Date();
     let startDate: Date;
@@ -499,5 +502,3 @@ export default function DashboardPageClient() {
     </>
   );
 }
-
-    
