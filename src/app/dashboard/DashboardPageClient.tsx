@@ -148,19 +148,19 @@ export default function DashboardPageClient() {
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
   
-  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
     firestore,
     user ? `receivables` : null,
     where('ownerUid', '==', user?.uid)
   );
 
-  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
     firestore,
     user ? `payments` : null,
     where('ownerUid', '==', user?.uid)
   );
 
-  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(
     firestore,
     user ? `users/${user.uid}/vendors` : null
   );
@@ -171,15 +171,14 @@ export default function DashboardPageClient() {
     where('ownerUid', '==', user?.uid)
   );
   
-  const receivables = useMemo(() => receivablesData || [], [receivablesData]);
-  const allPayments = useMemo(() => allPaymentsData || [], [allPaymentsData]);
-  const vendors = useMemo(() => vendorsData || [], [vendorsData]);
-
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
   const vendorsMap = useMemo(() => {
-    if (!vendors || vendors.length === 0) return {};
-    return vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>)
+    if (!vendors) return new Map<string, Vendor>();
+    return vendors.reduce((acc, v) => {
+        acc.set(v.id, v);
+        return acc;
+    }, new Map<string, Vendor>());
   }, [vendors]);
 
   const recentActivity = useMemo(() => {
@@ -192,7 +191,7 @@ export default function DashboardPageClient() {
 
     return sortedLogs.slice(0, 5).map(log => ({
       ...log,
-      vendor: vendorsMap[log.vendorId]
+      vendor: vendorsMap.get(log.vendorId)
     }));
   }, [messageLogs, vendorsMap]);
 
@@ -244,6 +243,8 @@ export default function DashboardPageClient() {
 
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
+    if (!allPayments) return { dailyCashFlow, accountHealth: 100 };
+
     const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE' && r.dueDate);
     
     if (paidReceivables.length === 0) {
@@ -270,7 +271,7 @@ export default function DashboardPageClient() {
   }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (!vendors || vendors.length === 0 || !receivables || receivables.length === 0) {
+    if (!vendors || !receivables) {
         return [];
     }
 
@@ -286,6 +287,7 @@ export default function DashboardPageClient() {
     }
 
     const netValueByVendor = receivables.reduce((acc, transaction) => {
+        if (!transaction.dueDate) return acc;
         const transactionDate = parseISO(transaction.dueDate);
         if (transactionDate >= startDate && transactionDate <= now) {
             const vendorId = transaction.vendorId;
@@ -297,7 +299,7 @@ export default function DashboardPageClient() {
 
     return Object.entries(netValueByVendor)
         .map(([vendorId, total]) => ({
-            vendor: vendorsMap[vendorId],
+            vendor: vendorsMap.get(vendorId),
             total,
         }))
         .filter(item => item.vendor && item.total > 0) // Show only vendors with a positive net value
@@ -323,7 +325,7 @@ export default function DashboardPageClient() {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
-      description: receivables.filter(r => r.dueDate && isToday(parseISO(r.dueDate))).length > 0 ? 'Net of receivables & payables due today.' : 'No transactions due today.',
+      description: receivables?.filter(r => r.dueDate && isToday(parseISO(r.dueDate))).length ?? 0 > 0 ? 'Net of receivables & payables due today.' : 'No transactions due today.',
       href: '/dashboard/activity?filter=today'
     },
     {
@@ -428,8 +430,8 @@ export default function DashboardPageClient() {
                   </TableHeader>
                   <TableBody>
                   {recentActivity.map(log => {
-                      const StatusIcon = statusIcons[log.status];
-                      const ChannelIcon = channelIcons[log.channel];
+                      const StatusIcon = log.status ? statusIcons[log.status] : null;
+                      const ChannelIcon = log.channel ? channelIcons[log.channel] : null;
                       return (
                           <TableRow key={log.id} className="cursor-pointer" onClick={() => router.push('/dashboard/activity')}>
                           <TableCell>
@@ -453,7 +455,7 @@ export default function DashboardPageClient() {
                           </TableCell>
                           <TableCell>
                               <Badge
-                              className={cn('border-none flex items-center gap-1.5', statusStyles[log.status])}
+                              className={cn('border-none flex items-center gap-1.5', log.status && statusStyles[log.status])}
                               >
                               {StatusIcon && <StatusIcon className="h-3 w-3" />}
                               {log.status}
