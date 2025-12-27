@@ -1,20 +1,12 @@
 
 'use server';
 import React, { Suspense } from 'react';
-import LedgerPageClient from './LedgerPageClient';
+import LedgerPageClient, { LedgerSkeleton } from './LedgerPageClient';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { PlusCircle } from 'lucide-react';
-import { getLedgerData } from './data-access';
-
-function LedgerSkeleton() {
-    // A more detailed skeleton can be defined in the client component
-    // and exported if needed, but a simple one is fine here.
-    return <div>Loading ledger...</div>
-}
 
 export default async function LedgerPage() {
-    const { receivables, payments, vendors } = await getLedgerData();
     
     return (
         <div className="flex min-h-screen w-full flex-col">
@@ -33,10 +25,9 @@ export default async function LedgerPage() {
             </header>
             <main>
                 <Suspense fallback={<LedgerSkeleton />}>
-                    <LedgerPageClient receivables={receivables} vendors={vendors} payments={payments} />
+                    <LedgerPageClient />
                 </Suspense>
             </main>
         </div>
     );
 }
-

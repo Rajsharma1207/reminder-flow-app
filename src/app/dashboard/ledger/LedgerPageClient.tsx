@@ -39,7 +39,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor, Payment } from '@/lib/types';
-import { useUser, useFirebase } from '@/firebase';
+import { useUser, useFirebase, useCollection } from '@/firebase';
 import { parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
@@ -158,13 +158,20 @@ export function LedgerSkeleton() {
     )
 }
 
-export default function LedgerPageClient({ receivables, vendors, payments }: { receivables: Receivable[], vendors: Vendor[], payments: Payment[] }) {
+export default function LedgerPageClient() {
   const { toast } = useToast();
-  const { deleteVendor, loading: isDeleting } = useVendor();
+  const { firestore } = useFirebase();
+  const { user } = useUser();
+  const { vendors, deleteVendor, loading: vendorContextLoading } = useVendor();
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid);
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
+
+  const isLoading = vendorContextLoading || receivablesLoading;
   
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
+    if (!receivables || !vendors) return [];
+    
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
     vendors.forEach(vendor => {
@@ -192,7 +199,10 @@ export default function LedgerPageClient({ receivables, vendors, payments }: { r
         netPosition: entry.totalInflow - entry.totalOutflow,
         transactions: receivables
             .filter(r => r.vendorId === entry.vendor.id)
-            .sort((a, b) => parseISO(b.createdAt).getTime() - parseISO(a.createdAt).getTime())
+            .sort((a, b) => {
+                if (!a.dueDate || !b.dueDate) return 0;
+                return parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime()
+            })
     })).sort((a,b) => b.netPosition - a.netPosition);
 
   }, [receivables, vendors]);
@@ -214,6 +224,11 @@ export default function LedgerPageClient({ receivables, vendors, payments }: { r
         setVendorToDelete(null);
     }
   };
+
+  if (isLoading) {
+    return <LedgerSkeleton />;
+  }
+
 
   return (
     <>
@@ -265,9 +280,9 @@ export default function LedgerPageClient({ receivables, vendors, payments }: { r
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
-                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isDeleting ? 'Deleting...' : 'Delete Vendor'}
+                <AlertDialogAction onClick={handleConfirmDelete} disabled={vendorContextLoading} className="bg-destructive hover:bg-destructive/90">
+                    {vendorContextLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {vendorContextLoading ? 'Deleting...' : 'Delete Vendor'}
                 </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
