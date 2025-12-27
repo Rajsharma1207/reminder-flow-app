@@ -215,29 +215,29 @@ export default function DashboardPageClient() {
         .finally(() => setIsForecastLoading(false));
     } else {
         setIsForecastLoading(false);
-        setForecast(null);
+        setForecast({ amount: 0, reasoning: 'Not enough data.'});
     }
   }, [allPayments]);
 
   const stats = useMemo(() => {
-    const dailyInflows = allPayments
+    const dailyInflows = (allPayments || [])
       .filter(p => p.paymentDate && isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
       
-    const dailyOutflows = receivables
+    const dailyOutflows = (receivables || [])
       .filter(r => r.type === 'PAYABLE' && r.status === 'Paid' && r.dueDate && isToday(parseISO(r.dueDate)))
       .reduce((sum, r) => sum + r.amount, 0);
 
     const hasTodayTx = dailyInflows > 0 || dailyOutflows > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
+    const paidReceivables = (receivables || []).filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE');
     if (paidReceivables.length === 0) return { dailyCashFlow, accountHealth: 100, hasTodayTx };
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
         if (!receivable.dueDate) return sum;
         const dueDate = parseISO(receivable.dueDate);
-        const finalPayment = allPayments
+        const finalPayment = (allPayments || [])
             .filter(p => p.receivableId === receivable.id)
             .sort((a,b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime())[0];
 
@@ -291,7 +291,7 @@ export default function DashboardPageClient() {
             vendor: vendorsMap[vendorId],
             total,
         }))
-        .filter(item => item.vendor)
+        .filter(item => item.vendor && item.total > 0)
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
   }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors]);
@@ -306,7 +306,7 @@ export default function DashboardPageClient() {
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
-      badge: forecast ? "AI Predicted" : null,
+      badge: forecast && forecast.amount > 0 ? "AI Predicted" : null,
       href: '/dashboard/activity'
     },
     {
@@ -483,7 +483,3 @@ export default function DashboardPageClient() {
     </>
   );
 }
-
-    
-
-    
