@@ -1,3 +1,4 @@
+
 'use client';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useFirebase } from '../hooks/useFirebase';
@@ -7,13 +8,13 @@ import type { UserProfile } from '@/lib/types';
 
 export const useUserProfile = () => {
   const { firestore } = useFirebase();
-  const { user } = useUser();
+  const { user, loading: userLoading } = useUser();
   
-  const { data: profile, loading, error } = useDoc<UserProfile>(
+  const { data: profile, loading: profileLoading, error } = useDoc<UserProfile>(
     firestore,
-    'users',
+    user?.uid ? 'users' : undefined, // Only provide path if UID exists
     user?.uid
   );
 
-  return { profile, loading, error };
+  return { profile, loading: userLoading || profileLoading, error };
 };

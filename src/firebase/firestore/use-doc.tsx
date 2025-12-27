@@ -23,13 +23,12 @@ export function useDoc<T = DocumentData>(
   const [error, setError] = useState<Error | null>(null);
   
   const docRef = useMemo(() => {
-      if (!path) return null;
+      // Do not create a ref if the path or docId is missing.
+      if (!path || !docId) return null;
+      
       // If docId is explicitly provided, use it to construct the path.
-      if (docId) {
-        return doc(firestore, path, docId);
-      }
-      // If docId is not provided, assume path is the full path to the document.
-      return doc(firestore, path);
+      return doc(firestore, path, docId);
+
   }, [firestore, path, docId]);
 
   useEffect(() => {
@@ -39,6 +38,7 @@ export function useDoc<T = DocumentData>(
       return;
     }
 
+    setLoading(true); // Start loading when we have a valid ref
     const unsubscribe = onSnapshot(
       docRef,
       (snapshot) => {
