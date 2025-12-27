@@ -168,8 +168,7 @@ export default function DashboardPageClient() {
   const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
     firestore,
     user ? `messageLogs` : null,
-    where('ownerUid', '==', user?.uid),
-    limit(25) // Fetch more to ensure we have the latest 5 after sorting
+    where('ownerUid', '==', user?.uid)
   );
   
   const receivables = useMemo(() => receivablesData || [], [receivablesData]);
@@ -203,9 +202,11 @@ export default function DashboardPageClient() {
     }
   }, []);
 
+  const stablePaymentsData = JSON.stringify(allPayments);
 
   useEffect(() => {
-    if (paymentsLoading || !allPayments || allPayments.length === 0) {
+    const payments = JSON.parse(stablePaymentsData);
+    if (paymentsLoading || !payments || payments.length === 0) {
       setIsForecastLoading(false);
       setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
       return;
@@ -213,7 +214,7 @@ export default function DashboardPageClient() {
 
     setIsForecastLoading(true);
 
-    const historicalData = allPayments.map(p => ({
+    const historicalData = payments.map(p => ({
       date: p.paymentDate,
       amount: p.amount,
     }));
@@ -222,7 +223,7 @@ export default function DashboardPageClient() {
       .then(setForecast)
       .catch(console.error)
       .finally(() => setIsForecastLoading(false));
-  }, [allPayments, paymentsLoading]);
+  }, [stablePaymentsData, paymentsLoading]);
 
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100 };
