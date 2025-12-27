@@ -240,7 +240,7 @@ export default function ActivityPageClient() {
                             : null;
 
                         const isOutflow = item.type === 'Payable' || (item.type === 'Payment' && parentReceivable?.type === 'PAYABLE');
-                        const isInflow = item.type === 'Receivable' || (item.type === 'Payment' && (!parentReceivable || parentReceivable.type === 'RECEIVABLE'));
+                        const isInflow = item.type === 'Receivable' || (item.type === 'Payment' && parentReceivable?.type === 'RECEIVABLE');
 
                         return (
                             <TableRow key={`${item.type}-${item.id}`}>
@@ -254,7 +254,7 @@ export default function ActivityPageClient() {
                                 <TableCell className="text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
                                 <TableCell className="text-right font-mono">
                                     {item.amount !== undefined ? (
-                                        <span className={cn(isInflow ? 'text-green-600' : '', isOutflow ? 'text-red-600' : '')}>
+                                        <span className={cn(isInflow && 'text-green-600', isOutflow && 'text-red-600')}>
                                             {isInflow ? '+' : (isOutflow ? '-' : '')}${item.amount.toLocaleString()}
                                         </span>
                                     ) : '-'}
