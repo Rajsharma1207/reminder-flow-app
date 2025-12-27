@@ -200,9 +200,9 @@ export default function DashboardPageClient() {
 
 
   useEffect(() => {
-    if (paymentsLoading || allPayments.length === 0) {
+    if (paymentsLoading || !allPayments || allPayments.length === 0) {
       setIsForecastLoading(false);
-      setForecast({ amount: 0, reasoning: 'Insufficient historical data to generate a forecast.'});
+      setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.'});
       return;
     }
 
@@ -220,7 +220,7 @@ export default function DashboardPageClient() {
   }, [allPayments, paymentsLoading]);
 
   const stats = useMemo(() => {
-    const defaultStats = { dailyCashFlow: 0, accountHealth: 100, hasTodayTx: false };
+    const defaultStats = { dailyCashFlow: 0, accountHealth: 100 };
     
     if (!receivables || receivables.length === 0) {
         return defaultStats;
@@ -236,13 +236,12 @@ export default function DashboardPageClient() {
       .filter(r => r.type === 'PAYABLE')
       .reduce((sum, r) => sum + r.amount, 0);
 
-    const hasTodayTx = todayReceivables.length > 0;
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
     const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE' && r.dueDate);
     
     if (paidReceivables.length === 0) {
-        return { dailyCashFlow, accountHealth: 100, hasTodayTx };
+        return { dailyCashFlow, accountHealth: 100 };
     }
 
     const totalDaysToPay = paidReceivables.reduce((sum, receivable) => {
@@ -261,11 +260,11 @@ export default function DashboardPageClient() {
     const avgOverdueDays = totalDaysToPay / paidReceivables.length;
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
-    return { dailyCashFlow, accountHealth, hasTodayTx };
+    return { dailyCashFlow, accountHealth };
   }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (!vendors || vendors.length === 0 || !allPayments || allPayments.length === 0 || !receivables) {
+    if (!vendors || vendors.length === 0 || !receivables || receivables.length === 0) {
         return [];
     }
 
@@ -279,34 +278,27 @@ export default function DashboardPageClient() {
     } else { // year
         startDate = subDays(now, 365);
     }
-    
-    const receivablesById = receivables.reduce((acc, r) => {
-      acc[r.id] = r;
-      return acc;
-    }, {} as Record<string, Receivable>);
 
-    const salesByVendor = allPayments.reduce((acc, payment) => {
-      if (!payment.paymentDate) return acc;
-      const paymentDate = parseISO(payment.paymentDate);
-      if (paymentDate >= startDate && paymentDate <= now) {
-        const receivable = receivablesById[payment.receivableId];
-        if (receivable) {
-          const vendorId = receivable.vendorId;
-          acc[vendorId] = (acc[vendorId] || 0) + payment.amount;
+    const netValueByVendor = receivables.reduce((acc, transaction) => {
+        const transactionDate = parseISO(transaction.dueDate);
+        if (transactionDate >= startDate && transactionDate <= now) {
+            const vendorId = transaction.vendorId;
+            const amount = transaction.type === 'RECEIVABLE' ? transaction.amount : -transaction.amount;
+            acc[vendorId] = (acc[vendorId] || 0) + amount;
         }
-      }
-      return acc;
+        return acc;
     }, {} as Record<string, number>);
 
-    return Object.entries(salesByVendor)
+    return Object.entries(netValueByVendor)
         .map(([vendorId, total]) => ({
             vendor: vendorsMap[vendorId],
             total,
         }))
-        .filter(item => item.vendor && item.total > 0)
+        .filter(item => item.vendor && item.total > 0) // Show only vendors with a positive net value
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [allPayments, receivables, vendorsMap, leaderboardPeriod, vendors]);
+  }, [receivables, vendorsMap, leaderboardPeriod, vendors]);
+
 
   if (isLoading) {
       return <DashboardSkeleton />;
@@ -325,7 +317,7 @@ export default function DashboardPageClient() {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
-      description: stats.hasTodayTx ? 'Net of receivables & payables due today.' : 'No receivables or payables due today.',
+      description: receivables.filter(r => r.dueDate && isToday(parseISO(r.dueDate))).length > 0 ? 'Net of receivables & payables due today.' : 'No transactions due today.',
       href: '/dashboard/activity?filter=today'
     },
     {
