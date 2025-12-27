@@ -43,28 +43,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
-
-const statusStyles: { [key: string]: string } = {
-  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
-  Scheduled: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-  Delivered: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
-  Read: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
-  Failed: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
-};
-
-const statusIcons: { [key: string]: React.ElementType } = {
-    Sent: Send,
-    Scheduled: Clock3,
-    Delivered: CheckCircle2,
-    Read: CheckCircle2,
-    Failed: XCircle,
-};
-
-const channelIcons: { [key: string]: React.ElementType } = {
-    Email: Mail,
-    SMS: MessageCircle,
-    WhatsApp: MessageCircle,
-}
+import { useFirebase, useUser, useCollection } from '@/firebase';
+import { collection, query, where, limit, orderBy } from 'firebase/firestore';
 
 type LeaderboardPeriod = 'day' | 'month' | 'year';
 
@@ -136,23 +116,68 @@ export function DashboardSkeleton() {
   );
 }
 
-interface DashboardPageClientProps {
-    receivables: Receivable[];
-    allPayments: Payment[];
-    vendors: Vendor[];
-    recentActivity: MessageLog[];
+const statusStyles: { [key: string]: string } = {
+  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+  Scheduled: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+  Delivered: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+  Read: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
+  Failed: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
+
+const statusIcons: { [key: string]: React.ElementType } = {
+    Sent: Send,
+    Scheduled: Clock3,
+    Delivered: CheckCircle2,
+    Read: CheckCircle2,
+    Failed: XCircle,
+};
+
+const channelIcons: { [key: string]: React.ElementType } = {
+    Email: Mail,
+    SMS: MessageCircle,
+    WhatsApp: MessageCircle,
 }
 
-export default function DashboardPageClient({ receivables, allPayments, vendors, recentActivity }: DashboardPageClientProps) {
+
+export default function DashboardPageClient() {
   const router = useRouter();
+  const { firestore } = useFirebase();
+  const { user, loading: userLoading } = useUser();
 
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<LeaderboardPeriod>('month');
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
   
+  // Data fetching hooks
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null);
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null);
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+  
+  const recentActivityQuery = useMemo(() => {
+    if (!user) return null;
+    return query(
+        collection(firestore, `messageLogs`), 
+        where('ownerUid', '==', user.uid), 
+        orderBy('sentAt', 'desc'), 
+        limit(5)
+    );
+  }, [user, firestore]);
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, recentActivityQuery);
+
+  const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
+
   const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
 
+  const recentActivity = useMemo(() => {
+    return messageLogs.map(log => ({
+      ...log,
+      vendor: vendorsMap[log.vendorId]
+    }));
+  }, [messageLogs, vendorsMap]);
+
+
   useEffect(() => {
+    if (isLoading) return;
     setIsForecastLoading(true);
     const historicalData = allPayments.map(p => ({
       date: p.paymentDate,
@@ -175,7 +200,7 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
       });
       setIsForecastLoading(false);
     }
-  }, [allPayments, receivables]);
+  }, [allPayments, receivables, isLoading]);
 
   const stats = useMemo(() => {
     const dailyInflows = allPayments
@@ -252,6 +277,10 @@ export default function DashboardPageClient({ receivables, allPayments, vendors,
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
   }, [allPayments, receivables, vendorsMap, leaderboardPeriod]);
+
+  if (isLoading) {
+      return <DashboardSkeleton />;
+  }
 
   const summaryCards = [
     {
