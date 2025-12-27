@@ -176,11 +176,7 @@ export default function DashboardPageClient() {
 
   useEffect(() => {
     const fetchForecast = async () => {
-      if (!allPayments || allPayments.length === 0) {
-        setForecast({ amount: 0, reasoning: 'Not enough data to generate a forecast.' });
-        setIsForecastLoading(false);
-        return;
-      }
+      if (!allPayments) return;
       
       setIsForecastLoading(true);
       try {
@@ -191,14 +187,14 @@ export default function DashboardPageClient() {
         const result = await forecastRevenue({ historicalPayments: historicalData });
         setForecast(result);
       } catch (error) {
-        console.error(error);
+        console.error("Error fetching revenue forecast:", error);
         setForecast({ amount: 0, reasoning: 'Could not generate forecast.' });
       } finally {
         setIsForecastLoading(false);
       }
     };
-
-    if (!paymentsLoading) {
+    
+    if (!paymentsLoading && allPayments) {
       fetchForecast();
     }
   }, [paymentsLoading, allPayments]);
