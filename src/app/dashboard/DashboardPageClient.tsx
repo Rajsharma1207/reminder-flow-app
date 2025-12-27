@@ -169,7 +169,6 @@ export default function DashboardPageClient() {
     firestore,
     user ? `messageLogs` : null,
     where('ownerUid', '==', user?.uid),
-    orderBy('sentAt', 'desc'),
     limit(5)
   );
   
@@ -185,10 +184,15 @@ export default function DashboardPageClient() {
 
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
-    return messageLogs.map(log => ({
-      ...log,
-      vendor: vendorsMap.get(log.vendorId)
-    }));
+    return messageLogs
+      .sort((a, b) => {
+        if (!a.sentAt || !b.sentAt) return 0;
+        return parseISO(b.sentAt).getTime() - parseISO(a.sentAt).getTime();
+      })
+      .map(log => ({
+        ...log,
+        vendor: vendorsMap.get(log.vendorId)
+      }));
   }, [messageLogs, vendorsMap]);
 
   const handleLeaderboardPeriodChange = useCallback((v: LeaderboardPeriod) => {
