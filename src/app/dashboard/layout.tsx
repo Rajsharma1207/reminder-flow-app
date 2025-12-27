@@ -53,10 +53,9 @@ export default function DashboardLayout({
     }
   }, [user, loading, router]);
 
-  if (loading || !user) {
-    return <DashboardSkeleton />;
-  }
-
+  // Render the layout shell immediately.
+  // The actual pages will suspend and show skeletons while waiting for data.
+  // This prevents the entire UI from being blocked by the auth check.
   return (
     <VendorProvider>
       <div className="flex min-h-screen w-full bg-muted/40 font-body">
@@ -64,7 +63,9 @@ export default function DashboardLayout({
         <div className="flex flex-col flex-1 sm:pl-64">
             <MobileNav />
             <main className="flex-1 pb-16 sm:pb-0">
-                <div className="p-4 sm:p-6 lg:p-8">{children}</div>
+                <div className="p-4 sm:p-6 lg:p-8">
+                  {loading ? <DashboardSkeleton /> : children}
+                </div>
             </main>
         </div>
       </div>

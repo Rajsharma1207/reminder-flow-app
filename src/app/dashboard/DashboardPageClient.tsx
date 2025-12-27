@@ -17,9 +17,8 @@ import {
   HeartPulse,
   Trophy,
 } from 'lucide-react';
-import { useCollection, useUser, useFirebase } from '@/firebase';
 import type { MessageLog, Vendor, Receivable, Payment } from '@/lib/types';
-import { isToday, format, isPast, parseISO, startOfDay, endOfDay, subDays, startOfMonth, startOfYear } from 'date-fns';
+import { isToday, format, isPast, parseISO, subDays } from 'date-fns';
 import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -41,7 +40,6 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { collection, query, where } from 'firebase/firestore';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 
@@ -137,59 +135,48 @@ export function DashboardSkeleton() {
   );
 }
 
-export default function DashboardPageClient() {
-  const { firestore } = useFirebase();
-  const { user } = useUser();
+interface DashboardPageClientProps {
+    receivables: Receivable[];
+    allPayments: Payment[];
+    vendors: Vendor[];
+    recentActivity: MessageLog[];
+}
+
+export default function DashboardPageClient({ receivables, allPayments, vendors, recentActivity }: DashboardPageClientProps) {
   const router = useRouter();
 
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<LeaderboardPeriod>('month');
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
-
-  const receivablesQuery = useMemo(() => user ? query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-  const allPaymentsQuery = useMemo(() => user ? query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-  const messageLogsQuery = useMemo(() => user ? query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid)) : null, [user, firestore]);
-  const vendorsQuery = useMemo(() => user ? query(collection(firestore, `users/${user.uid}/vendors`)) : null, [user, firestore]);
-
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, 'dashboard-receivables');
-  const { data: allPayments, loading: allPaymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, allPaymentsQuery, 'dashboard-payments');
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, 'messageLogs', user?.uid, messageLogsQuery, 'dashboard-logs');
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : '', user?.uid, vendorsQuery, 'dashboard-vendors');
   
-  const isLoading = receivablesLoading || allPaymentsLoading || logsLoading || vendorsLoading;
-
   const vendorsMap = useMemo(() => vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>), [vendors]);
 
   useEffect(() => {
-    if (!isLoading && user) {
-      setIsForecastLoading(true);
-      const historicalData = allPayments.map(p => ({
-        date: p.paymentDate,
-        amount: p.amount,
-      }));
+    setIsForecastLoading(true);
+    const historicalData = allPayments.map(p => ({
+      date: p.paymentDate,
+      amount: p.amount,
+    }));
 
-      if (historicalData.length >= 3) {
-        forecastRevenue({ historicalPayments: historicalData })
-          .then(setForecast)
-          .catch(console.error)
-          .finally(() => setIsForecastLoading(false));
-      } else {
-        const todaysExpected = receivables
-          .filter(r => r.type === 'RECEIVABLE' && isToday(parseISO(r.dueDate)) && r.status !== 'Received')
-          .reduce((sum, r) => sum + r.remainingAmount, 0);
-        
-        setForecast({
-          amount: todaysExpected,
-          reasoning: 'Fallback: Sum of expected receivables due today.',
-        });
-        setIsForecastLoading(false);
-      }
+    if (historicalData.length >= 3) {
+      forecastRevenue({ historicalPayments: historicalData })
+        .then(setForecast)
+        .catch(console.error)
+        .finally(() => setIsForecastLoading(false));
+    } else {
+      const todaysExpected = receivables
+        .filter(r => r.type === 'RECEIVABLE' && isToday(parseISO(r.dueDate)) && r.status !== 'Received')
+        .reduce((sum, r) => sum + r.remainingAmount, 0);
+      
+      setForecast({
+        amount: todaysExpected,
+        reasoning: 'Fallback: Sum of expected receivables due today.',
+      });
+      setIsForecastLoading(false);
     }
-  }, [isLoading, allPayments, receivables, user]);
+  }, [allPayments, receivables]);
 
   const stats = useMemo(() => {
-    if (isLoading) return { dailyCashFlow: 0, accountHealth: 100 };
-    
     const dailyInflows = allPayments
       .filter(p => isToday(parseISO(p.paymentDate)))
       .reduce((sum, p) => sum + p.amount, 0);
@@ -221,10 +208,10 @@ export default function DashboardPageClient() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth };
-  }, [isLoading, allPayments, receivables]);
+  }, [allPayments, receivables]);
 
   const vendorLeaderboard = useMemo(() => {
-    if (isLoading || !vendors.length || !allPayments.length) return [];
+    if (!vendors.length || !allPayments.length) return [];
 
     const now = new Date();
     let startDate: Date;
@@ -262,22 +249,7 @@ export default function DashboardPageClient() {
         .filter(item => item.vendor)
         .sort((a, b) => b.total - a.total)
         .slice(0, 5);
-  }, [isLoading, allPayments, receivables, vendorsMap, leaderboardPeriod]);
-
-  const recentActivity = useMemo(() => {
-    if (isLoading) return [];
-    return messageLogs
-      .sort((a, b) => {
-          const timeA = a.sentAt ? parseISO(a.sentAt).getTime() : (a.timestamp ? parseISO(a.timestamp).getTime() : 0);
-          const timeB = b.sentAt ? parseISO(b.sentAt).getTime() : (b.timestamp ? parseISO(b.timestamp).getTime() : 0);
-          return timeB - timeA;
-      })
-      .slice(0, 5)
-      .map(log => ({
-          ...log,
-          vendor: vendorsMap[log.vendorId]
-      }))
-  }, [messageLogs, vendorsMap, isLoading]);
+  }, [allPayments, receivables, vendorsMap, leaderboardPeriod]);
 
   const summaryCards = [
     {
@@ -303,10 +275,6 @@ export default function DashboardPageClient() {
       href: '/dashboard/activity'
     },
   ];
-
-  if (isLoading) {
-    return <DashboardSkeleton />;
-  }
 
   return (
     <>

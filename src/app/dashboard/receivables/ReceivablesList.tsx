@@ -22,8 +22,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
-import { useCollection, useUser, useFirebase } from '@/firebase';
-import { query, collection, where } from 'firebase/firestore';
 import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
@@ -74,22 +72,13 @@ export function ReceivablesSkeleton() {
     )
 }
 
-export default function ReceivablesList() {
-  const { firestore } = useFirebase();
-  const { user } = useUser();
-  const { toast } = useToast();
+interface ReceivablesListProps {
+  receivables: Receivable[];
+  vendors: Vendor[];
+}
+
+export default function ReceivablesList({ receivables, vendors }: ReceivablesListProps) {
   const router = useRouter();
-
-  const receivablesQuery = useMemo(() => {
-    if (!user) return null;
-    return query(
-      collection(firestore, `receivables`),
-      where('ownerUid', '==', user.uid)
-    );
-  }, [firestore, user]);
-
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
-  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, user?.uid);
 
   const vendorsMap = useMemo(() => {
     if (!vendors) return {};
@@ -100,16 +89,10 @@ export default function ReceivablesList() {
     if (!receivables) return [];
     return [...receivables].sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
   }, [receivables]);
-  
-  const isLoading = receivablesLoading || vendorsLoading;
-
-  if (isLoading) {
-      return <ReceivablesSkeleton />
-  }
 
   return (
     <>
-        {!isLoading && sortedReceivables.length > 0 ? (
+        {sortedReceivables.length > 0 ? (
             <Table>
                 <TableHeader>
                     <TableRow>
