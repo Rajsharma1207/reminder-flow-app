@@ -235,12 +235,9 @@ export default function ActivityPageClient() {
                     <TableBody>
                     {filteredActivity.length > 0 ? filteredActivity.map(item => {
                         const TypeIcon = typeIcons[item.type];
-                        const parentReceivable = (item.type === 'Payment' && item.original)
-                            ? receivablesMap[(item.original as Payment).receivableId] 
-                            : null;
-
-                        const isOutflow = item.type === 'Payable' || (item.type === 'Payment' && parentReceivable?.type === 'PAYABLE');
-                        const isInflow = item.type === 'Receivable' || (item.type === 'Payment' && parentReceivable?.type === 'RECEIVABLE');
+                        
+                        const isInflow = item.type === 'Receivable';
+                        const isOutflow = item.type === 'Payable' || item.type === 'Payment';
 
                         return (
                             <TableRow key={`${item.type}-${item.id}`}>
@@ -279,5 +276,3 @@ export default function ActivityPageClient() {
         </Card>
     )
 }
-
-    
