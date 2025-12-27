@@ -78,7 +78,7 @@ export function useCollection<T = DocumentData>(
     );
 
     return () => unsubscribe();
-  }, [memoizedQuery, path, hookId]);
+  }, [memoizedQuery, path, hookId, uid]); // Added uid to dependency array
 
   return { data, loading, error };
 }
