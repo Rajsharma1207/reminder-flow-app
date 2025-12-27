@@ -4,42 +4,11 @@
 import { Suspense } from "react";
 import SettingsPageClient, { SettingsSkeleton } from "./SettingsPageClient";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { getFirestore, collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import type { UserProfile, MessageLog, Vendor } from '@/lib/types';
-import { unstable_noStore as noStore } from 'next/cache';
+import { getSettingsData } from "./data-access";
 
-async function getSettingsData(uid: string) {
-    noStore();
-    const firestore = getFirestore(firebaseApp);
-    
-    const profileRef = doc(firestore, 'users', uid);
-    const logsQuery = query(collection(firestore, 'messageLogs'), where('ownerUid', '==', uid));
-    const vendorsQuery = query(collection(firestore, `users/${uid}/vendors`));
-
-    const [profileSnap, logsSnap, vendorsSnap] = await Promise.all([
-        getDoc(profileRef),
-        getDocs(logsQuery),
-        getDocs(vendorsQuery),
-    ]);
-
-    const initialProfile = profileSnap.exists() ? (profileSnap.data() as UserProfile) : null;
-    const activityLogs = logsSnap.docs.map(d => ({ id: d.id, ...d.data() } as MessageLog));
-    const vendors = vendorsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Vendor));
-
-    return { initialProfile, activityLogs, vendors };
-}
 
 export default async function SettingsPage() {
-    const auth = getAuth(firebaseApp);
-    const user = auth.currentUser;
-
-    if (!user) {
-        return <SettingsSkeleton />;
-    }
-
-    const { initialProfile, activityLogs, vendors } = await getSettingsData(user.uid);
+    const { initialProfile, activityLogs, vendors } = await getSettingsData();
 
     return (
         <div className="w-full max-w-4xl mx-auto pb-24">

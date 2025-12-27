@@ -1,69 +1,32 @@
+
 'use server';
 import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import {
-  ChevronLeft
-} from 'lucide-react';
-import type { Vendor, Receivable, Payment } from '@/lib/types';
+import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getFirestore, doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import { unstable_noStore as noStore } from 'next/cache';
+import { getVendorDetailPageData } from './data-access';
 import VendorDetailClient from './VendorDetailClient';
+import { Skeleton } from '@/components/ui/skeleton';
 
-async function getVendorData(uid: string, vendorId: string) {
-  noStore();
-  const firestore = getFirestore(firebaseApp);
-  
-  const vendorRef = doc(firestore, `users/${uid}/vendors`, vendorId);
-  const vendorSnap = await getDoc(vendorRef);
-
-  if (!vendorSnap.exists()) {
-    return null;
-  }
-  
-  const vendor = { id: vendorSnap.id, ...vendorSnap.data() } as Vendor;
-  
-  const receivablesQuery = query(
-    collection(firestore, 'receivables'),
-    where('ownerUid', '==', uid),
-    where('vendorId', '==', vendorId)
-  );
-  
-  const receivablesSnap = await getDocs(receivablesQuery);
-  const allReceivables = receivablesSnap.docs.map(d => ({ id: d.id, ...d.data() } as Receivable));
-
-  const receivableIds = allReceivables.map(r => r.id);
-  let allPayments: Payment[] = [];
-
-  if (receivableIds.length > 0) {
-    const chunks = [];
-    for (let i = 0; i < receivableIds.length; i += 30) {
-      chunks.push(receivableIds.slice(i, i + 30));
-    }
-    const paymentPromises = chunks.map(chunk => 
-      getDocs(query(collection(firestore, 'payments'), where('receivableId', 'in', chunk)))
-    );
-    const paymentSnaps = await Promise.all(paymentPromises);
-    allPayments = paymentSnaps.flatMap(snap => snap.docs.map(d => ({ id: d.id, ...d.data() } as Payment)));
-  }
-
-  return { vendor, allReceivables, allPayments };
+function VendorDetailSkeleton() {
+    return (
+        <div className="flex flex-col gap-8">
+            <Skeleton className="h-40 w-full" />
+            <div className="grid md:grid-cols-3 gap-8">
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-24 w-full" />
+            </div>
+            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-96 w-full" />
+        </div>
+    )
 }
-
 
 export default async function VendorDetailPage({ params }: { params: { vendorId: string } }) {
   const { vendorId } = params;
-  const auth = getAuth(firebaseApp);
-  const user = auth.currentUser;
-
-  if (!user) {
-    notFound();
-  }
-
-  const data = await getVendorData(user.uid, vendorId);
+  const data = await getVendorDetailPageData(vendorId);
   
   if (!data) {
     notFound();
@@ -81,7 +44,7 @@ export default async function VendorDetailPage({ params }: { params: { vendorId:
         </Button>
       </header>
       <main className="flex flex-col gap-8">
-        <Suspense fallback={<div>Loading...</div>}>
+        <Suspense fallback={<VendorDetailSkeleton />}>
             <VendorDetailClient 
                 vendor={vendor} 
                 allReceivables={allReceivables} 

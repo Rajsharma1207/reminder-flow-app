@@ -1,66 +1,17 @@
 
 'use server';
-import { PlusCircle, Upload, Users, Workflow } from 'lucide-react';
+import { PlusCircle, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
 import { Suspense } from 'react';
-import VendorList from './VendorList';
+import VendorList, { VendorPageSkeleton } from './VendorList';
 import { AddVendorButton } from './AddVendorButton';
-import { getFirestore, collection, query, where, getDocs } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import type { Vendor, Automation } from '@/lib/types';
-import { unstable_noStore as noStore } from 'next/cache';
+import { getVendorData } from './data-access';
 
-function VendorPageSkeleton() {
-    return (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {[...Array(8)].map((_, i) => (
-                 <Card key={i} className="shadow-sm">
-                    <CardContent className="pt-6">
-                        <div className="flex items-center gap-4">
-                           <div className="h-12 w-12 rounded-full bg-muted animate-pulse" />
-                            <div className="flex-1 space-y-2">
-                                <div className="h-5 w-3/4 rounded-md bg-muted animate-pulse" />
-                                <div className="h-4 w-1/2 rounded-md bg-muted animate-pulse" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            ))}
-        </div>
-    )
-}
-
-async function getVendorData(uid: string) {
-    noStore();
-    const firestore = getFirestore(firebaseApp);
-    const vendorsQuery = query(collection(firestore, `users/${uid}/vendors`));
-    const automationsQuery = query(collection(firestore, 'automations'), where('ownerUid', '==', uid));
-
-    const [vendorsSnap, automationsSnap] = await Promise.all([
-        getDocs(vendorsQuery),
-        getDocs(automationsQuery)
-    ]);
-
-    const vendors = vendorsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Vendor[];
-    const automations = automationsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Automation[];
-
-    return { vendors, automations };
-}
 
 export default async function VendorsPage() {
-  const auth = getAuth(firebaseApp);
-  const user = auth.currentUser;
-
-  // This check is mainly for type-safety. The layout should protect the route.
-  if (!user) {
-    return <VendorPageSkeleton />;
-  }
-
-  const { vendors, automations } = await getVendorData(user.uid);
+  const { vendors, automations } = await getVendorData();
 
   return (
     <div className="flex min-h-screen w-full flex-col">

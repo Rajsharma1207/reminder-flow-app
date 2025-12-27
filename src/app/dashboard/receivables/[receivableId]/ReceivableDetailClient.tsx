@@ -1,6 +1,6 @@
+
 'use client';
-import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useMemo, useEffect } from 'react';
 import { DollarSign, Wallet, TrendingUp, TrendingDown, PlusCircle } from 'lucide-react';
 import type { Receivable, Payment, Vendor } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -226,7 +226,7 @@ function DetailPageSkeleton() {
     )
 }
 
-export default function ReceivableDetailClient({ receivable: initialReceivable }: { receivable: Receivable; }) {
+export default function ReceivableDetailClient({ initialReceivable }: { initialReceivable: Receivable; }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
@@ -234,19 +234,22 @@ export default function ReceivableDetailClient({ receivable: initialReceivable }
   const { toast } = useToast();
 
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(firestore, 'receivables', initialReceivable.id);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, `users/${user?.uid}/vendors`, receivable?.vendorId);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, receivable?.vendorId);
 
-  const paymentsQuery = useMemo(() => 
-    query(
-      collection(firestore, `payments`),
+  const paymentsQuery = useMemo(() => {
+    if (!initialReceivable.id || !user?.uid) return null;
+    return query(
+      collection(firestore, 'payments'),
+      where('ownerUid', '==', user.uid),
       where('receivableId', '==', initialReceivable.id)
-    ), 
-    [initialReceivable.id, firestore]
-  );
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, initialReceivable.id);
+    )
+  }, [initialReceivable.id, firestore, user?.uid]);
+
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, initialReceivable.id);
   
   const isLoading = paymentsLoading || receivableLoading || vendorLoading;
-
+  
+  // Use live data if available, otherwise fall back to initial props
   const currentReceivable = receivable || initialReceivable;
 
   const sortedPayments = useMemo(() => {
@@ -264,7 +267,6 @@ export default function ReceivableDetailClient({ receivable: initialReceivable }
           status: 'Paid' as const,
           receivedAmount: receivable.amount, // Mark as fully paid
           remainingAmount: 0,
-          // We could also set a `paidDate` field here if needed
           dueDate: new Date().toISOString() // Set due date to today as it's paid
       };
 

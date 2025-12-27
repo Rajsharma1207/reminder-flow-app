@@ -1,5 +1,6 @@
+
 'use client';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SideNav from '@/components/layout/SideNav';
 import MobileNav from '@/components/layout/MobileNav';
@@ -30,14 +31,18 @@ function DashboardSkeleton() {
           </div>
         </div>
         <div className="flex-1 sm:pl-64">
+          <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm sm:hidden" />
           <div className="p-4 sm:p-6 lg:p-8">
-            <Skeleton className="h-screen w-full" />
+            <div className="mb-8">
+              <Skeleton className="h-8 w-1/2" />
+              <Skeleton className="h-4 w-1/3 mt-2" />
+            </div>
+             <Skeleton className="h-[600px] w-full" />
           </div>
         </div>
       </div>
     );
 }
-
 
 export default function DashboardLayout({
   children,
@@ -46,16 +51,22 @@ export default function DashboardLayout({
 }) {
   const { user, loading } = useUser();
   const router = useRouter();
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/');
+    if (!loading) {
+      if (!user) {
+        router.push('/');
+      } else {
+        setAuthChecked(true);
+      }
     }
   }, [user, loading, router]);
 
-  // Render the layout shell immediately.
-  // The actual pages will suspend and show skeletons while waiting for data.
-  // This prevents the entire UI from being blocked by the auth check.
+  if (!authChecked) {
+    return <DashboardSkeleton />;
+  }
+  
   return (
     <VendorProvider>
       <div className="flex min-h-screen w-full bg-muted/40 font-body">
@@ -64,7 +75,7 @@ export default function DashboardLayout({
             <MobileNav />
             <main className="flex-1 pb-16 sm:pb-0">
                 <div className="p-4 sm:p-6 lg:p-8">
-                  {loading ? <DashboardSkeleton /> : children}
+                  {children}
                 </div>
             </main>
         </div>

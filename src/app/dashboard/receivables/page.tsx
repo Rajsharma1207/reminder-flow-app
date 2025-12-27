@@ -13,40 +13,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import ReceivablesList, { ReceivablesSkeleton } from './ReceivablesList';
-import { getFirestore, collection, query, where, getDocs } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import type { Receivable, Vendor } from '@/lib/types';
-import { unstable_noStore as noStore } from 'next/cache';
-
-async function getReceivablesData(uid: string) {
-    noStore();
-    const firestore = getFirestore(firebaseApp);
-    
-    const receivablesQuery = query(collection(firestore, `receivables`), where('ownerUid', '==', uid));
-    const vendorsQuery = query(collection(firestore, `users/${uid}/vendors`));
-
-    const [receivablesSnap, vendorsSnap] = await Promise.all([
-        getDocs(receivablesQuery),
-        getDocs(vendorsQuery)
-    ]);
-    
-    const receivables = receivablesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Receivable[];
-    const vendors = vendorsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Vendor[];
-
-    return { receivables, vendors };
-}
+import { getReceivablesData } from './data-access';
 
 export default async function ReceivablesPage() {
-  const auth = getAuth(firebaseApp);
-  const user = auth.currentUser;
-
-  if (!user) {
-    // This should be handled by layout protection, but as a safeguard.
-    return <ReceivablesSkeleton />;
-  }
-
-  const { receivables, vendors } = await getReceivablesData(user.uid);
+  const { receivables, vendors } = await getReceivablesData();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -81,5 +51,3 @@ export default async function ReceivablesPage() {
     </div>
   );
 }
-
-    

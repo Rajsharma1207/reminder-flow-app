@@ -5,36 +5,36 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { firebaseApp } from '@/firebase/config';
-import { getFirestore, doc, getDoc } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
 import type { Receivable } from '@/lib/types';
 import ReceivableDetailClient from './ReceivableDetailClient';
+import { getReceivable } from './data-access';
+import { Skeleton } from '@/components/ui/skeleton';
 
-async function getReceivable(receivableId: string, uid: string): Promise<Receivable | null> {
-    const firestore = getFirestore(firebaseApp);
-    const receivableRef = doc(firestore, 'receivables', receivableId);
-    const receivableSnap = await getDoc(receivableRef);
 
-    if (!receivableSnap.exists() || receivableSnap.data().ownerUid !== uid) {
-        return null;
-    }
-
-    return { id: receivableSnap.id, ...receivableSnap.data() } as Receivable;
+function DetailPageSkeleton() {
+    return (
+        <div className="flex w-full flex-col max-w-4xl mx-auto">
+            <header className="mb-8">
+                <Skeleton className="h-8 w-48" />
+            </header>
+            <main className="flex flex-col gap-8">
+                <Skeleton className="h-48 w-full" />
+                <div className="grid md:grid-cols-3 gap-8">
+                    {[...Array(3)].map((_, i) => (
+                        <Skeleton key={i} className="h-24 w-full" />
+                    ))}
+                </div>
+                 <Skeleton className="h-64 w-full" />
+            </main>
+        </div>
+    )
 }
 
 
 export default async function ReceivableDetailPage({ params }: { params: { receivableId: string } }) {
   const { receivableId } = params;
-  const auth = getAuth(firebaseApp);
-  const user = auth.currentUser;
 
-  if (!user) {
-    // This case should be handled by middleware or layout, but as a safeguard:
-    return notFound();
-  }
-
-  const receivable = await getReceivable(receivableId, user.uid);
+  const receivable = await getReceivable(receivableId);
   
   if (!receivable) {
       notFound();
@@ -49,8 +49,8 @@ export default async function ReceivableDetailPage({ params }: { params: { recei
           </Link>
         </Button>
       </header>
-       <Suspense fallback={<div>Loading details...</div>}>
-          <ReceivableDetailClient receivable={receivable} />
+       <Suspense fallback={<DetailPageSkeleton />}>
+          <ReceivableDetailClient initialReceivable={receivable} />
        </Suspense>
     </div>
   );

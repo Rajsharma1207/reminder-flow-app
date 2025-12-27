@@ -1,6 +1,6 @@
 
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PlusCircle, MoreVertical, Play, Archive, Trash2, Workflow } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
-import { useUser, useFirebase } from '@/firebase';
+import { useUser, useFirebase, useCollection } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
 
 
@@ -38,7 +38,9 @@ interface FlowListProps {
 export default function FlowList({ initialAutomations }: FlowListProps) {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const [automations, setAutomations] = useState<Automation[]>(initialAutomations);
+  const { data: liveAutomations, loading } = useCollection<Automation>(firestore, 'automations', user?.uid);
+
+  const automations = liveAutomations && liveAutomations.length > 0 ? liveAutomations : initialAutomations;
 
   const sortedAutomations = useMemo(() => {
     return [...automations].sort((a, b) => {
@@ -55,14 +57,14 @@ export default function FlowList({ initialAutomations }: FlowListProps) {
   const toggleStatus = async (id: string, currentStatus: Automation['status']) => {
     if (!user) return;
     const newStatus = currentStatus === 'Active' ? 'Archived' : 'Active';
+    // The useCollection hook will update the UI automatically
     await updateAutomationStatus(firestore, id, newStatus);
-    setAutomations(prev => prev.map(a => a.id === id ? { ...a, status: newStatus } : a));
   };
 
   const handleDelete = async (id: string) => {
     if (!user) return;
+     // The useCollection hook will update the UI automatically
     await deleteAutomation(firestore, id);
-    setAutomations(prev => prev.filter(a => a.id !== id));
   };
 
 

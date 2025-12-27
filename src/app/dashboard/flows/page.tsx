@@ -12,11 +12,7 @@ import {
 import Link from 'next/link';
 import { Suspense } from 'react';
 import FlowList from './FlowList';
-import { getFirestore, collection, query, where, getDocs } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import type { Automation } from '@/lib/types';
-import { unstable_noStore as noStore } from 'next/cache';
+import { getAutomations } from './data-access';
 
 function FlowSkeleton() {
     return (
@@ -28,25 +24,8 @@ function FlowSkeleton() {
     )
 }
 
-async function getAutomations(uid: string) {
-    noStore();
-    const firestore = getFirestore(firebaseApp);
-    const automationsQuery = query(collection(firestore, 'automations'), where('ownerUid', '==', uid));
-    const automationsSnap = await getDocs(automationsQuery);
-    const automations = automationsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Automation[];
-    return automations;
-}
-
-
 export default async function AutomationsPage() {
-  const auth = getAuth(firebaseApp);
-  const user = auth.currentUser;
-
-  if (!user) {
-      return <FlowSkeleton />;
-  }
-
-  const automations = await getAutomations(user.uid);
+  const automations = await getAutomations();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
