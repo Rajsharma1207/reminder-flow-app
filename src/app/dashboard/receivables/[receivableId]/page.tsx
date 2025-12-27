@@ -444,6 +444,21 @@ export default function ReceivableDetailPage() {
     notFound();
   }
   
+  if (receivableLoading) {
+    return (
+      <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
+        <header className="mb-8">
+          <Button variant="ghost" asChild>
+            <Link href="/dashboard/receivables">
+              <ChevronLeft className="mr-2 h-4 w-4" /> Back to Accounting Hub
+            </Link>
+          </Button>
+        </header>
+        <DetailPageSkeleton />
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
@@ -453,7 +468,7 @@ export default function ReceivableDetailPage() {
           </Link>
         </Button>
       </header>
-      {receivableLoading || !receivable ? <DetailPageSkeleton /> : <ReceivableDetail receivable={receivable} />}
+      {receivable && <ReceivableDetail receivable={receivable} />}
     </div>
   );
 }

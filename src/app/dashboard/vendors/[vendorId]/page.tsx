@@ -78,7 +78,7 @@ const processChartData = (
   receivables
     .forEach(item => {
       if (item.type === 'RECEIVABLE') {
-        const date = parseISO(item.createdAt.toDate().toISOString());
+        const date = item.createdAt?.toDate ? item.createdAt.toDate() : new Date();
         let key: string;
 
         if (filter === 'day') {
@@ -405,6 +405,23 @@ export default function VendorDetailPage() {
     notFound();
   }
 
+  if (vendorLoading) {
+      return (
+        <div className="flex w-full flex-col">
+            <header className="mb-8">
+                <Button variant="ghost" asChild>
+                <Link href="/dashboard/vendors">
+                    <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendors
+                </Link>
+                </Button>
+            </header>
+            <main className="flex flex-col gap-8">
+                <VendorDetailSkeleton />
+            </main>
+        </div>
+      );
+  }
+
   return (
     <div className="flex w-full flex-col">
       <header className="mb-8">
@@ -415,7 +432,7 @@ export default function VendorDetailPage() {
         </Button>
       </header>
       <main className="flex flex-col gap-8">
-        {vendorLoading || !vendor ? <VendorDetailSkeleton /> : <VendorDetail vendor={vendor} />}
+        {vendor && <VendorDetail vendor={vendor} />}
       </main>
     </div>
   );
