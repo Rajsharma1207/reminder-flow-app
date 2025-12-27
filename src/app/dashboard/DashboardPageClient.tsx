@@ -44,7 +44,7 @@ import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 import { useFirebase, useUser, useCollection } from '@/firebase';
-import { collection, query, where, limit } from 'firebase/firestore';
+import { collection, query, where, limit, orderBy } from 'firebase/firestore';
 
 type LeaderboardPeriod = 'day' | 'month' | 'year';
 
