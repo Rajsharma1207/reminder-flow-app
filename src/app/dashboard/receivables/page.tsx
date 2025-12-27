@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,24 +28,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
-import type { Receivable, Vendor, Payment } from '@/lib/types';
+import type { Receivable, Vendor } from '@/lib/types';
 import { useCollection, useUser, useFirebase } from '@/firebase';
 import { query, collection, where } from 'firebase/firestore';
 import { format, isPast, parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
-import { useVendor } from '@/contexts/VendorContext';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -61,88 +50,11 @@ const typeStyles: { [key: string]: string } = {
 }
 
 
-type VendorLedgerEntry = {
-    vendor: Vendor;
-    transactions: Receivable[];
-    netPosition: number;
-    totalInflow: number;
-    totalOutflow: number;
-};
-
-function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void }) {
-  const router = useRouter();
-
-  const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
-    // Stop propagation if the click is on the dropdown trigger or its content
-    if ((e.target as HTMLElement).closest('[data-radix-dropdown-menu-trigger]') || (e.target as HTMLElement).closest('[data-radix-dropdown-menu-content]')) {
-      return;
-    }
-    router.push(`/dashboard/vendors/${vendorId}`);
-  };
-
-  const { vendor, netPosition, totalInflow, totalOutflow } = ledgerEntry;
-
-  return (
-    <TableRow
-      onClick={(e) => handleRowClick(e, vendor.id)}
-      className="cursor-pointer hover:bg-muted/50"
-    >
-      <TableCell className="font-medium">{vendor.name}</TableCell>
-      <TableCell className="font-mono text-green-600 dark:text-green-400">
-        ${totalInflow.toLocaleString()}
-      </TableCell>
-      <TableCell className="font-mono text-red-600 dark:text-red-400">
-        ${totalOutflow.toLocaleString()}
-      </TableCell>
-      <TableCell
-        className={cn(
-          'font-mono font-semibold',
-          netPosition >= 0 && 'text-green-600 dark:text-green-400',
-          netPosition < 0 && 'text-red-600 dark:text-red-400'
-        )}
-      >
-        {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
-      </TableCell>
-      <TableCell className="text-right">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
-              <MoreVertical className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => router.push(`/dashboard/vendors/${vendor.id}`)}>
-              <Eye className="mr-2 h-4 w-4" /> View Details
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled>
-              <Edit className="mr-2 h-4 w-4" /> Edit Vendor
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive focus:bg-destructive/10"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(vendor.id, vendor.name);
-              }}
-            >
-              <Trash2 className="mr-2 h-4 w-4" /> Delete Vendor
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </TableCell>
-    </TableRow>
-  );
-}
-
-
 export default function ReceivablesPage() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { toast } = useToast();
   const router = useRouter();
-  const { deleteVendor, loading: isDeleting } = useVendor();
-
-  const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
 
   const receivablesQuery = useMemo(() => {
     if (!user) return null;
@@ -152,179 +64,128 @@ export default function ReceivablesPage() {
     );
   }, [firestore, user]);
 
-  const paymentsQuery = useMemo(() => {
-    if (!user) return null;
-    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
-  }, [firestore, user]);
-
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, `receivables`, user?.uid, receivablesQuery);
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery);
   const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(firestore, `users/${user?.uid}/vendors`, user?.uid);
+
+  const vendorsMap = useMemo(() => {
+    if (!vendors) return {};
+    return vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>);
+  }, [vendors]);
+
+  const sortedReceivables = useMemo(() => {
+    if (!receivables) return [];
+    return [...receivables].sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
+  }, [receivables]);
   
-  const receivablesMap = useMemo(() => receivables.reduce((acc, r) => ({...acc, [r.id]: r}), {} as Record<string, Receivable>), [receivables]);
-
-  const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (receivablesLoading || vendorsLoading || paymentsLoading || !vendors.length) return [];
-    
-    const ledgerMap: Record<string, VendorLedgerEntry> = {};
-
-    vendors.forEach(vendor => {
-        ledgerMap[vendor.id] = {
-            vendor,
-            transactions: [],
-            netPosition: 0,
-            totalInflow: 0,
-            totalOutflow: 0
-        };
-    });
-
-    receivables.forEach(item => {
-        if (!ledgerMap[item.vendorId]) return;
-        const ledgerEntry = ledgerMap[item.vendorId];
-        
-        if (item.type === 'RECEIVABLE') {
-            ledgerEntry.totalInflow += item.amount;
-        } else { // PAYABLE
-            ledgerEntry.totalOutflow += item.amount;
-        }
-    });
-    
-    // Add payments to outflow
-    payments.forEach(payment => {
-        const receivable = receivablesMap[payment.receivableId];
-        if (receivable && ledgerMap[receivable.vendorId]) {
-            const ledgerEntry = ledgerMap[receivable.vendorId];
-            ledgerEntry.totalOutflow += payment.amount;
-        }
-    });
-
-
-    return Object.values(ledgerMap).map(entry => {
-        const vendorReceivables = receivables.filter(r => r.vendorId === entry.vendor.id);
-        const vendorReceivableIds = vendorReceivables.map(r => r.id);
-        const vendorPayments = payments.filter(p => vendorReceivableIds.includes(p.receivableId));
-
-        const totalInflow = vendorReceivables
-            .filter(r => r.type === 'RECEIVABLE')
-            .reduce((sum, r) => sum + r.amount, 0);
-
-        const totalOutflow = vendorPayments.reduce((sum, p) => sum + p.amount, 0);
-
-        return {
-            ...entry,
-            totalInflow,
-            totalOutflow,
-            netPosition: totalInflow - totalOutflow,
-            transactions: vendorReceivables.sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime())
-        }
-    }).sort((a,b) => b.netPosition - a.netPosition);
-
-
-  }, [receivables, vendors, payments, receivablesMap, receivablesLoading, vendorsLoading, paymentsLoading]);
-
-  const handleDeleteRequest = (vendorId: string, vendorName: string) => {
-    setVendorToDelete({ id: vendorId, name: vendorName });
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!user || !firestore || !vendorToDelete) return;
-
-    try {
-        await deleteVendor(vendorToDelete.id);
-        toast({ title: 'Vendor Deleted', description: `Vendor "${vendorToDelete.name}" and all their transactions have been removed.`})
-    } catch(error) {
-      console.error("Error deleting vendor and transactions:", error);
-      toast({ title: 'Error', description: 'Failed to delete vendor. Check permissions and try again.', variant: 'destructive'});
-    } finally {
-        setVendorToDelete(null);
-    }
-  };
-
-  const isLoading = receivablesLoading || vendorsLoading || paymentsLoading;
+  const isLoading = receivablesLoading || vendorsLoading;
 
   return (
-    <>
-        <div className="flex min-h-screen w-full flex-col">
-        <header className="mb-8 flex items-center justify-between">
-            <div>
-                <h1 className="text-3xl font-bold font-headline tracking-tight">
-                Vendor Ledger
-                </h1>
-                <p className="text-muted-foreground">
-                A vendor-wise breakdown of all your inflows and outflows.
-                </p>
-            </div>
-            <Button asChild>
-                <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
-            </Button>
-        </header>
-        <main>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Vendor Statements</CardTitle>
-                    <CardDescription>
-                    Click on a vendor to see their detailed transaction history.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Vendor</TableHead>
-                                <TableHead>Total Inflow</TableHead>
-                                <TableHead>Total Outflow</TableHead>
-                                <TableHead>Net Position</TableHead>
-                                <TableHead className="w-[80px] text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {isLoading ? (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
-                                        <div className="flex items-center justify-center">
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            Loading vendor statements...
+    <div className="flex min-h-screen w-full flex-col">
+      <header className="mb-8 flex items-center justify-between">
+        <div>
+            <h1 className="text-3xl font-bold font-headline tracking-tight">
+            Accounting Hub
+            </h1>
+            <p className="text-muted-foreground">
+            A unified view of all your receivables and payables.
+            </p>
+        </div>
+        <Button asChild>
+            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
+        </Button>
+      </header>
+      <main>
+        <Card>
+            <CardHeader>
+                <CardTitle>All Transactions</CardTitle>
+                <CardDescription>
+                Browse, search, and manage every receivable and payable.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+            {isLoading && <p>Loading transactions...</p>}
+            {!isLoading && sortedReceivables.length > 0 ? (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Vendor</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Due Date</TableHead>
+                        <TableHead>Progress</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead>
+                            <span className="sr-only">Actions</span>
+                        </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sortedReceivables.map(item => {
+                            const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
+                            const status = isOverdue ? 'Overdue' : item.status;
+                             const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+                            return (
+                                <TableRow key={item.id} className="cursor-pointer" onClick={() => router.push(`/dashboard/receivables/${item.id}`)}>
+                                    <TableCell>
+                                        <div className={cn("flex items-center gap-2 font-medium", typeStyles[item.type])}>
+                                            {item.type === 'RECEIVABLE' ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownLeft className="h-4 w-4" />}
+                                            {item.type === 'RECEIVABLE' ? 'Receivable' : 'Payable'}
                                         </div>
                                     </TableCell>
-                            </TableRow>
-                            ) : vendorLedger.length > 0 ? (
-                                vendorLedger.map((entry) => (
-                                <VendorLedgerRow key={entry.vendor.id} ledgerEntry={entry} onDelete={handleDeleteRequest} />
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="py-20 text-center text-muted-foreground">
-                                        <h3 className="text-lg font-semibold text-foreground">No Transactions Yet</h3>
-                                        <p className="mb-4">Get started by recording your first transaction.</p>
-                                        <Button asChild>
-                                            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
-                                        </Button>
+                                    <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
+                                    <TableCell>
+                                        <Badge variant="outline" className={cn("font-semibold", statusStyles[status])}>
+                                            {status === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
+                                            {status}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>{format(parseISO(item.dueDate), 'PP')}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <Progress value={progress} className="h-2 w-24" />
+                                            <span className="text-xs text-muted-foreground">{Math.round(progress)}%</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono">${item.amount.toLocaleString()}</TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                            <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()}>
+                                                <MoreVertical className="h-4 w-4" />
+                                                <span className="sr-only">Toggle menu</span>
+                                            </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => router.push(`/dashboard/receivables/${item.id}`)}>
+                                                    <Eye className="mr-2 h-4 w-4" /> View Details
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem disabled><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" disabled>
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     </TableCell>
                                 </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </main>
-        </div>
-        <AlertDialog open={!!vendorToDelete} onOpenChange={(open) => !open && setVendorToDelete(null)}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete <span className="font-semibold text-foreground">{vendorToDelete?.name}</span> and all of their associated receivables and payables.
-                </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
-                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isDeleting ? 'Deleting...' : 'Delete Vendor'}
-                </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-    </>
+                            )
+                        })}
+                    </TableBody>
+                </Table>
+            ) : (
+                !isLoading && (
+                     <div className="text-center py-20 text-muted-foreground">
+                        <h3 className="text-lg font-semibold text-foreground">No Transactions Yet</h3>
+                        <p className="mb-4">Get started by recording your first transaction.</p>
+                        <Button asChild>
+                            <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
+                        </Button>
+                    </div>
+                )
+            )}
+            </CardContent>
+        </Card>
+      </main>
+    </div>
   );
 }
