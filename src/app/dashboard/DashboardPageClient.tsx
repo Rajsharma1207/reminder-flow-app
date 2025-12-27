@@ -44,7 +44,7 @@ import { cn } from '@/lib/utils';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { forecastRevenue } from '@/ai/flows/forecast-revenue';
 import { useFirebase, useUser, useCollection } from '@/firebase';
-import { collection, query, where, limit } from 'firebase/firestore';
+import { collection, query, where, limit, orderBy } from 'firebase/firestore';
 
 type LeaderboardPeriod = 'day' | 'month' | 'year';
 
@@ -169,12 +169,10 @@ export default function DashboardPageClient() {
     firestore,
     user ? `messageLogs` : null,
     user ? where('ownerUid', '==', user.uid) : null,
-    limit(5)
+    user ? limit(5) : null
   );
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
-  
-  const stablePaymentsData = useMemo(() => JSON.stringify(allPayments), [allPayments]);
 
   useEffect(() => {
     const fetchForecast = async () => {
@@ -203,7 +201,7 @@ export default function DashboardPageClient() {
     if (!paymentsLoading) {
       fetchForecast();
     }
-  }, [paymentsLoading, stablePaymentsData]);
+  }, [paymentsLoading, allPayments]);
 
 
   const vendorsMap = useMemo(() => {
