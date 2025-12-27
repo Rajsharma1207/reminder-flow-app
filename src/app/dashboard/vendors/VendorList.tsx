@@ -47,6 +47,7 @@ import { useVendor } from '@/contexts/VendorContext';
 import { useToast } from '@/hooks/use-toast';
 import { AddVendorButton } from './AddVendorButton';
 import { useUser, useFirebase, useCollection } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -229,7 +230,13 @@ export default function VendorList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, deleteVendor, loading: vendorContextLoading } = useVendor();
-  const { data: automations, loading: automationsLoading } = useCollection<Automation>(firestore, user ? 'automations' : null);
+
+  const automationsQuery = useMemo(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'automations'));
+  }, [firestore, user]);
+  const { data: automations, loading: automationsLoading } = useCollection<Automation>(automationsQuery);
+
   const { toast } = useToast();
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);

@@ -43,7 +43,7 @@ import { useUser, useFirebase, useCollection } from '@/firebase';
 import { parseISO } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import { where } from 'firebase/firestore';
+import { where, collection, query } from 'firebase/firestore';
 
 const typeStyles: { [key: string]: string } = {
     RECEIVABLE: 'text-green-600 dark:text-green-400',
@@ -164,11 +164,12 @@ export default function LedgerPageClient() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, deleteVendor, loading: vendorContextLoading } = useVendor();
-  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
-    firestore,
-    user ? 'receivables' : null,
-    where('ownerUid', '==', user?.uid)
-  );
+
+  const receivablesQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(receivablesQuery);
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
 

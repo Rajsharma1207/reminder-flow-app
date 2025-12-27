@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
 import { useUser, useFirebase, useCollection } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
+import { collection, query } from 'firebase/firestore';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -45,7 +46,11 @@ function FlowSkeleton() {
 export default function FlowList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const { data: automations, loading } = useCollection<Automation>(firestore, user ? 'automations' : null);
+  const automationsQuery = useMemo(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'automations'));
+  }, [firestore, user]);
+  const { data: automations, loading } = useCollection<Automation>(automationsQuery);
 
   const sortedAutomations = useMemo(() => {
     if (!automations) return [];
