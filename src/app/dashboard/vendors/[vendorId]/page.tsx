@@ -1,8 +1,8 @@
 
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter, notFound, useParams } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 import {
   ChevronLeft,
   Mail,
@@ -16,12 +16,10 @@ import {
   AlarmClock,
   Edit,
   DollarSign,
-  Receipt,
   TrendingUp,
   TrendingDown,
-  Wallet,
 } from 'lucide-react';
-import type { Vendor, MessageLog, Receivable, Payment } from '@/lib/types';
+import type { Vendor, Receivable, Payment } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,15 +39,6 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -76,42 +65,6 @@ const statusStyles: { [key: string]: string } = {
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
     Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Payment: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
-};
-
-const processChartData = (
-  receivables: Receivable[],
-  filter: 'day' | 'month' | 'year'
-) => {
-  const dataMap = new Map<string, number>();
-
-  receivables
-    .forEach(item => {
-      if (item.type === 'RECEIVABLE') {
-        const date = item.createdAt?.toDate ? item.createdAt.toDate() : new Date();
-        let key: string;
-
-        if (filter === 'day') {
-          key = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        } else if (filter === 'month') {
-          key = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
-        } else {
-          key = date.getFullYear().toString();
-        }
-
-        dataMap.set(key, (dataMap.get(key) || 0) + item.amount);
-      }
-    });
-
-  return Array.from(dataMap.entries())
-    .map(([date, total]) => ({ date, total }))
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-};
-
-const chartConfig = {
-  total: {
-    label: 'Total Amount',
-    color: 'hsl(var(--primary))',
-  },
 };
 
 const channelIcons = {
@@ -189,7 +142,6 @@ function VendorDetailSkeleton() {
 function VendorDetail({ vendor }: { vendor: Vendor }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const [filter, setFilter] = useState<'day' | 'month' | 'year'>('month');
 
   const receivablesQuery = useMemo(() => {
     if (!user) return null;
@@ -222,7 +174,6 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
   
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, `payments`, user?.uid, paymentsQuery, vendor.id);
 
-  const chartData = useMemo(() => processChartData(receivables, filter), [receivables, filter]);
   
   const { totalInflow, totalOutflow, netPosition } = useMemo(() => {
       const inflow = receivables
@@ -366,21 +317,6 @@ function VendorDetail({ vendor }: { vendor: Vendor }) {
                   A summary of total deal amounts over time for {vendor.name}.
                 </CardDescription>
               </div>
-              <Select
-                value={filter}
-                onValueChange={(value: 'day' | 'month' | 'year') =>
-                  setFilter(value)
-                }
-              >
-                <SelectTrigger className="w-[120px]">
-                  <SelectValue placeholder="Filter by" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">Day</SelectItem>
-                  <SelectItem value="month">Month</SelectItem>
-                  <SelectItem value="year">Year</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
           </CardHeader>
           <CardContent>
@@ -453,6 +389,7 @@ export default function VendorDetailPage() {
   const { user, loading: userLoading } = useUser();
   
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
+  
   const isLoading = vendorLoading || userLoading;
 
   if (isLoading) {
@@ -472,9 +409,10 @@ export default function VendorDetailPage() {
     );
   }
 
+  // After loading is finished, check if the data is valid.
   if (!vendor) {
     notFound();
-    return null;
+    return null; // Ensure nothing else renders
   }
 
   return (
@@ -492,3 +430,4 @@ export default function VendorDetailPage() {
     </div>
   );
 }
+
