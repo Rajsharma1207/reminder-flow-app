@@ -148,31 +148,31 @@ export default function DashboardPageClient() {
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
   
-  const receivablesQuery = useMemo(() => {
-    if (!user) return null;
-    return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
-  }, [user, firestore]);
+  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(
+    firestore,
+    user ? `receivables` : null,
+    where('ownerUid', '==', user?.uid)
+  );
+
+  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(
+    firestore,
+    user ? `payments` : null,
+    where('ownerUid', '==', user?.uid)
+  );
+
+  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(
+    firestore,
+    user ? `users/${user.uid}/vendors` : null
+  );
+
+  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
+    firestore,
+    user ? `messageLogs` : null,
+    where('ownerUid', '==', user?.uid),
+    orderBy('sentAt', 'desc'),
+    limit(5)
+  );
   
-  const paymentsQuery = useMemo(() => {
-    if (!user) return null;
-    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
-  }, [user, firestore]);
-
-  const recentActivityQuery = useMemo(() => {
-    if (!user) return null;
-    return query(
-        collection(firestore, `messageLogs`), 
-        where('ownerUid', '==', user.uid), 
-        orderBy('__name__', 'desc'), 
-        limit(5)
-    );
-  }, [user, firestore]);
-
-  const { data: receivablesData, loading: receivablesLoading } = useCollection<Receivable>(firestore, receivablesQuery);
-  const { data: allPaymentsData, loading: paymentsLoading } = useCollection<Payment>(firestore, paymentsQuery);
-  const { data: vendorsData, loading: vendorsLoading } = useCollection<Vendor>(firestore, user ? `users/${user.uid}/vendors` : undefined);
-  const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, recentActivityQuery);
-
   const receivables = useMemo(() => receivablesData || [], [receivablesData]);
   const allPayments = useMemo(() => allPaymentsData || [], [allPaymentsData]);
   const vendors = useMemo(() => vendorsData || [], [vendorsData]);

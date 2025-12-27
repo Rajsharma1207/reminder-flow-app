@@ -45,7 +45,7 @@ function FlowSkeleton() {
 export default function FlowList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const { data: automations, loading } = useCollection<Automation>('automations', user?.uid);
+  const { data: automations, loading } = useCollection<Automation>(firestore, user ? 'automations' : null);
 
   const sortedAutomations = useMemo(() => {
     if (!automations) return [];

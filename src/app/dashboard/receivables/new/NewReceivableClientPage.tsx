@@ -67,20 +67,11 @@ export default function NewReceivableClientPage() {
     
     const [isLoading, setIsLoading] = useState(false);
     
-    const receivablesByVendorQuery = useMemo(() => {
-        if (!user || !vendorId) return null;
-        return query(
-            collection(firestore, 'receivables'),
-            where('ownerUid', '==', user.uid),
-            where('vendorId', '==', vendorId),
-        );
-    }, [firestore, user, vendorId]);
-    
     const { data: allInvoicesForVendor, loading: invoicesLoading } = useCollection<Receivable>(
         firestore,
-        'receivables',
-        user?.uid,
-        receivablesByVendorQuery,
+        user && vendorId ? `receivables` : null,
+        where('ownerUid', '==', user?.uid),
+        where('vendorId', '==', vendorId)
     );
 
     const openInvoicesForVendor = useMemo(() => {

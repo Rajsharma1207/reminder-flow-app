@@ -238,18 +238,19 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   
   // The vendor ID is dependent on the receivable being loaded first.
   const vendorId = receivable?.vendorId;
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
+    firestore,
+    user?.uid ? `users/${user.uid}/vendors` : undefined,
+    vendorId
+  );
 
-  const paymentsQuery = useMemo(() => {
-    if (!receivableId || !user?.uid) return null;
-    return query(
-      collection(firestore, 'payments'),
-      where('ownerUid', '==', user.uid),
-      where('receivableId', '==', receivableId)
-    )
-  }, [receivableId, firestore, user?.uid]);
+  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(
+    firestore,
+    receivableId && user?.uid ? `payments` : null,
+    where('ownerUid', '==', user?.uid),
+    where('receivableId', '==', receivableId)
+  );
 
-  const { data: payments, loading: paymentsLoading } = useCollection<Payment>(firestore, paymentsQuery);
   
   const isLoading = paymentsLoading || receivableLoading || vendorLoading;
 

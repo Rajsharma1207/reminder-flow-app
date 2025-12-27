@@ -18,40 +18,33 @@ import { FirestorePermissionError } from '@/firebase/errors';
  * A hook to fetch a collection from Firestore with real-time updates.
  *
  * @param firestore - The Firestore instance.
- * @param pathOrQuery - The path to the collection as a string, or a full Firestore Query object.
+ * @param path - The path to the collection as a string.
+ * @param queryConstraints - Optional array of Firestore query constraints.
  */
 export function useCollection<T = DocumentData>(
-  firestore: Firestore,
-  pathOrQuery?: string | Query<DocumentData> | null,
+  firestore?: Firestore,
+  path?: string | null,
+  ...queryConstraints: any[]
 ) {
   const [data, setData] = useState<T[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
-  const finalQuery = useMemo(() => {
-    // Critical Guard: Ensure firestore and a valid path exist before creating a query.
-    if (!firestore || !pathOrQuery || (typeof pathOrQuery === 'string' && pathOrQuery.includes('undefined'))) {
-      return null;
-    }
-
-    if (typeof pathOrQuery === 'string') {
-      return query(collection(firestore, pathOrQuery));
-    }
-    return pathOrQuery;
-  }, [firestore, pathOrQuery]);
-
-
   useEffect(() => {
-    // Do not proceed if the query could not be constructed.
-    if (!finalQuery) {
+    // Do not proceed if firestore or path are not available or invalid.
+    // This prevents crashes during initial render or when dependencies are not ready.
+    if (!firestore || !path || path.includes('undefined')) {
       setLoading(true);
       setData(null);
       return;
     }
 
     setLoading(true);
+    const collectionRef = collection(firestore, path);
+    const q = query(collectionRef, ...queryConstraints.filter(Boolean));
+
     const unsubscribe = onSnapshot(
-      finalQuery,
+      q,
       (snapshot) => {
         const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as T));
         setData(docs);
@@ -59,7 +52,6 @@ export function useCollection<T = DocumentData>(
         setError(null);
       },
       (err: FirestoreError) => {
-        const path = (finalQuery as any)._query?.path?.segments.join('/') || 'unknown path';
         console.error(`Error fetching collection at ${path}:`, err);
         
         const permissionError = new FirestorePermissionError({
@@ -74,8 +66,9 @@ export function useCollection<T = DocumentData>(
       }
     );
 
+    // Cleanup subscription on unmount
     return () => unsubscribe();
-  }, [finalQuery]);
+  }, [firestore, path, ...queryConstraints]); // Re-run effect if firestore or path changes
 
   return { data, loading, error };
 }

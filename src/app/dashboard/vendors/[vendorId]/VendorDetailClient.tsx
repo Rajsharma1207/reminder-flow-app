@@ -109,34 +109,28 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
 
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(firestore, user?.uid ? `users/${user.uid}/vendors` : undefined, vendorId);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
+    firestore,
+    user ? `users/${user.uid}/vendors` : undefined,
+    vendorId
+  );
   
-  const receivablesQuery = useMemo(() => {
-    if (!user || !vendorId) return null;
-    return query(
-      collection(firestore, 'receivables'),
-      where('ownerUid', '==', user.uid),
-      where('vendorId', '==', vendorId)
-    );
-  }, [firestore, user, vendorId]);
-  
-  const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, 'receivables', user?.uid, receivablesQuery, `receivables-for-${vendorId}`);
-  
-  const receivableIds = useMemo(() => allReceivables?.map(r => r.id) || [], [allReceivables]);
+  const { data: allReceivables, loading: receivablesLoading } = useCollection<Receivable>(
+    firestore,
+    user && vendorId ? 'receivables' : null,
+    where('ownerUid', '==', user?.uid),
+    where('vendorId', '==', vendorId)
+  );
 
-  // This second query for payments is dependent on the first query for receivables.
-  const paymentsQuery = useMemo(() => {
-    if (!user || receivableIds.length === 0) return null;
-    // Firestore 'in' queries can handle up to 30 items. If more are needed, batching would be required here.
-    return query(
-        collection(firestore, 'payments'), 
-        where('ownerUid', '==', user.uid), 
-        where('receivableId', 'in', receivableIds.slice(0, 30))
-    );
-  }, [firestore, user, receivableIds]);
+  const receivableIds = useMemo(() => allReceivables?.map(r => r.id) || [], [allReceivables]);
   
-  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, 'payments', user?.uid, paymentsQuery, `payments-for-${vendorId}`);
-  
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
+      firestore,
+      user && receivableIds.length > 0 ? 'payments' : null,
+      where('ownerUid', '==', user?.uid),
+      where('receivableId', 'in', receivableIds.slice(0, 30))
+  );
+
   const isLoading = userLoading || vendorLoading || receivablesLoading || paymentsLoading;
   
   // If we are loading, show a skeleton.
@@ -151,12 +145,14 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   }
   
   const { totalInflow, totalOutflow, netPosition } = (() => {
-      const inflow = allReceivables
-          .filter(r => r.type === 'RECEIVABLE')
-          .reduce((acc, item) => acc + item.receivedAmount, 0);
+      if (!allReceivables || !allPayments) return { totalInflow: 0, totalOutflow: 0, netPosition: 0 };
+      
+      const inflow = allPayments
+          .filter(p => allReceivables.find(r => r.id === p.receivableId)?.type === 'RECEIVABLE')
+          .reduce((acc, item) => acc + item.amount, 0);
 
-      const outflow = allReceivables
-            .filter(r => r.type === 'PAYABLE' && r.status === 'Paid')
+      const outflow = allPayments
+            .filter(p => allReceivables.find(r => r.id === p.receivableId)?.type === 'PAYABLE')
             .reduce((acc, item) => acc + item.amount, 0);
 
       return {
@@ -167,8 +163,11 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   })();
 
   const activityItems = ((): ActivityItem[] => {
-    if (!allReceivables || !allPayments) return [];
-    const receivableItems: ActivityItem[] = allReceivables.map(r => ({
+    if (!allReceivables) return [];
+    const receivables = allReceivables || [];
+    const payments = allPayments || [];
+
+    const receivableItems: ActivityItem[] = receivables.map(r => ({
         id: r.id,
         type: r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill',
         date: r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : r.dueDate,
@@ -179,8 +178,8 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
         receivableId: r.id,
     }));
 
-    const paymentItems: ActivityItem[] = allPayments.map(p => {
-        const parentReceivable = allReceivables.find(r => r.id === p.receivableId);
+    const paymentItems: ActivityItem[] = payments.map(p => {
+        const parentReceivable = receivables.find(r => r.id === p.receivableId);
         return {
             id: p.id,
             type: 'Payment',

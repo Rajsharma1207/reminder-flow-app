@@ -3,7 +3,7 @@
 
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import type { Payment, Receivable, Vendor } from '@/lib/types';
-import { useCollection, useUser, useFirebase } from '@/firebase';
+import { useUser, useFirebase } from '@/firebase';
 import {
   collection,
   addDoc,
@@ -41,8 +41,8 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Wait until both user and firestore are available.
     if (!user || !firestore) {
-      // If the user logs out, clear the vendors and stay in a loading state
-      // until the user state is confirmed.
+      // If the user logs out or firestore isn't ready,
+      // reset state and wait.
       setVendors([]);
       setVendorsLoading(true);
       return;

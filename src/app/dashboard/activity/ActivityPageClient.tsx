@@ -94,22 +94,22 @@ export default function ActivityPageClient() {
     const { user, loading: userLoading } = useUser();
     const { vendors, loading: vendorsLoading } = useVendor();
     
-    const receivablesQuery = useMemo(() => {
-        if (!user) return null;
-        return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
-    }, [user, firestore]);
-    const paymentsQuery = useMemo(() => {
-        if (!user) return null;
-        return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
-    }, [user, firestore]);
-    const messageLogsQuery = useMemo(() => {
-        if (!user) return null;
-        return query(collection(firestore, 'messageLogs'), where('ownerUid', '==', user.uid));
-    }, [user, firestore]);
+    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(
+        firestore,
+        user ? 'receivables' : null,
+        where('ownerUid', '==', user?.uid)
+    );
+    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(
+        firestore,
+        user ? 'payments' : null,
+        where('ownerUid', '==', user?.uid)
+    );
+    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(
+        firestore,
+        user ? 'messageLogs' : null,
+        where('ownerUid', '==', user?.uid)
+    );
 
-    const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(firestore, receivablesQuery);
-    const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(firestore, paymentsQuery);
-    const { data: messageLogs, loading: logsLoading } = useCollection<MessageLog>(firestore, messageLogsQuery);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');
