@@ -23,14 +23,16 @@ export function useDoc<T = DocumentData>(
   const [error, setError] = useState<Error | null>(null);
   
   const docRef = useMemo(() => {
-      if (!path || !docId) return null;
+      // A path and docId must be valid strings to proceed.
+      if (typeof path !== 'string' || typeof docId !== 'string' || path.includes('undefined')) {
+        return null;
+      }
       return doc(firestore, path, docId);
   }, [firestore, path, docId]);
 
   useEffect(() => {
-    // If the docRef is not ready (e.g., waiting for path or docId),
-    // we keep the loading state as true and do nothing.
-    // This prevents the hook from returning loading: false prematurely.
+    // If the docRef isn't ready (because path/docId are invalid),
+    // we keep loading and do nothing.
     if (!docRef) {
       setLoading(true);
       return;

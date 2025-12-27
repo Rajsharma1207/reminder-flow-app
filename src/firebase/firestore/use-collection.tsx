@@ -25,7 +25,6 @@ import { FirestorePermissionError } from '@/firebase/errors';
  * @param uid - Optional. If provided, the hook will wait for it before fetching if it's null.
  * @param q - An optional Firestore Query object. If not provided, a default query for the entire collection is used.
  * @param hookId - A unique ID for this hook instance to manage listeners.
- * @returns An object containing the collection data, loading state, and any errors.
  */
 export function useCollection<T = DocumentData>(
   firestore: Firestore,
@@ -38,34 +37,20 @@ export function useCollection<T = DocumentData>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
-  const isReadyToFetch = useMemo(() => {
-    // 1. The path must be defined.
-    if (!path) {
-        return false;
-    }
-    // 2. If a uid is explicitly passed as a dependency, wait for it to be non-null.
-    if (uid !== undefined && uid === null) {
-        return false;
-    }
-    // 3. The path string itself cannot contain 'undefined', which indicates it's still being constructed.
-    if (path.includes('undefined')) {
-        return false;
-    }
-    
-    return true;
-  }, [path, uid]);
-
-  // Memoize the query to prevent re-renders unless the path or query itself changes.
   const memoizedQuery = useMemo(() => {
-    if (!isReadyToFetch || !path) return null;
+    // A path must be a valid string to proceed.
+    if (typeof path !== 'string' || path.includes('undefined')) {
+      return null;
+    }
     if (q) return q;
     return firestoreQuery(collection(firestore, path));
-  }, [firestore, path, q, isReadyToFetch]);
+  }, [firestore, path, q]);
 
 
   useEffect(() => {
+    // If the query isn't ready (because the path is invalid),
+    // we keep loading and do nothing.
     if (!memoizedQuery) {
-      // If we aren't ready to fetch, ensure loading state is true and wait.
       setLoading(true);
       return;
     }
@@ -82,7 +67,7 @@ export function useCollection<T = DocumentData>(
         console.error(`Error fetching collection at ${path} (Hook ID: ${hookId}):`, err);
         
         const permissionError = new FirestorePermissionError({
-          path: (memoizedQuery as any)._path?.toString() ?? path,
+          path: (memoizedQuery as any)._path?.toString() ?? path ?? 'unknown path',
           operation: 'list',
         });
         errorEmitter.emit('permission-error', permissionError);
@@ -95,5 +80,5 @@ export function useCollection<T = DocumentData>(
     return () => unsubscribe();
   }, [memoizedQuery, path, hookId]);
 
-  return { data, loading: !isReadyToFetch || loading, error };
+  return { data, loading, error };
 }
