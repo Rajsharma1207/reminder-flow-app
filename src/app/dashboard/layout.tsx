@@ -59,7 +59,7 @@ export default function DashboardLayout({
     if (!authLoading) {
       if (!user) {
         // If no user is found after the check, redirect to login.
-        router.push('/');
+        router.push('/login');
       } else {
         // If a user is found, we mark authentication as checked.
         // The UI can now proceed to render the actual dashboard content.

@@ -92,7 +92,7 @@ function ProfileMenuContent() {
         title: 'Logged Out',
         description: 'You have been successfully logged out.',
       });
-      router.push('/');
+      router.push('/login');
     } catch (error: any) {
       toast({
         title: 'Logout Failed',
@@ -182,7 +182,7 @@ function ProfileMenuContent() {
             <span>Log Out</span>
           </button>
         ) : (
-          <Button onClick={() => router.push('/')} className="w-full">
+          <Button onClick={() => router.push('/login')} className="w-full">
             Sign In
           </Button>
         )}
