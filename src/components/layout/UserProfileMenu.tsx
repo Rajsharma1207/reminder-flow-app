@@ -24,6 +24,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
   Sheet,
@@ -82,7 +84,7 @@ const menuItems = [
   },
 ];
 
-function ProfileMenuContent() {
+function MobileProfileMenuContent() {
   const { user } = useUser();
   const router = useRouter();
   const { toast } = useToast();
@@ -195,6 +197,66 @@ function ProfileMenuContent() {
   );
 }
 
+function DesktopProfileMenuContent() {
+  const { user } = useUser();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
+
+  const handleSignOut = async () => {
+    try {
+      await signOutUser();
+      toast({
+        title: 'Logged Out',
+        description: 'You have been successfully logged out.',
+      });
+      router.push('/login');
+    } catch (error: any) {
+      toast({
+        title: 'Logout Failed',
+        description: error.message || 'An unexpected error occurred.',
+        variant: 'destructive',
+      });
+    }
+  };
+  
+  const provider = user?.providerData[0]?.providerId;
+
+  return (
+     <>
+      <div className="p-2">
+        <div className="flex items-center gap-3 p-2">
+            <Avatar className="h-9 w-9">
+                <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+                <AvatarFallback>{getInitials(user?.displayName, user?.email)}</AvatarFallback>
+            </Avatar>
+            <div className="grid gap-0.5">
+                <p className="font-semibold text-sm">{user?.displayName || 'Guest User'}</p>
+                <p className="text-xs text-muted-foreground">{user?.email}</p>
+            </div>
+        </div>
+      </div>
+      <DropdownMenuSeparator />
+       {menuItems[0].items.map((item) => (
+        <DropdownMenuItem key={item.label} asChild>
+            <Link href={item.href}><item.icon className="mr-2 h-4 w-4" />{item.label}</Link>
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+        {theme === 'dark' ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+        <span>Toggle Theme</span>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+       <DropdownMenuItem onClick={handleSignOut} className="text-destructive focus:text-destructive">
+          <LogOut className="mr-2 h-4 w-4" />
+          <span>Log Out</span>
+       </DropdownMenuItem>
+    </>
+  );
+}
+
+
 export function UserProfileMenu({
   triggerType,
 }: {
@@ -223,7 +285,7 @@ export function UserProfileMenu({
           </Button>
         </SheetTrigger>
         <SheetContent side="bottom" className="h-[80%] rounded-t-2xl p-0">
-          <ProfileMenuContent />
+          <MobileProfileMenuContent />
         </SheetContent>
       </Sheet>
     );
@@ -238,8 +300,8 @@ export function UserProfileMenu({
                     <MoreVertical className="h-4 w-4" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-64 p-0" align="end" forceMount>
-                <ProfileMenuContent />
+            <DropdownMenuContent className="w-64" align="end" forceMount>
+                <DesktopProfileMenuContent />
             </DropdownMenuContent>
         </DropdownMenu>
     </div>
