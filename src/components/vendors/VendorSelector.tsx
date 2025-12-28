@@ -20,6 +20,7 @@ interface VendorSelectorProps {
 
 export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, loading }: VendorSelectorProps) {
     const [open, setOpen] = useState(false);
+    const [searchValue, setSearchValue] = useState('');
     const router = useRouter();
 
     const selectedVendor = useMemo(
@@ -58,7 +59,14 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                 <DialogHeader className="p-4 pb-0">
                     <DialogTitle>Select a Vendor</DialogTitle>
                 </DialogHeader>
-                <Command>
+                <Command
+                    value={selectedVendor?.name || ''}
+                    onValueChange={setSearchValue}
+                    filter={(value, search) => {
+                        if (!value) return 0;
+                        return value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
+                    }}
+                >
                     <CommandInput placeholder="Search vendors..." />
                     <CommandEmpty>
                         <div className="p-4 text-center text-sm text-muted-foreground">
@@ -80,7 +88,7 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                                             onSelectVendor(vendor.id);
                                             setOpen(false);
                                         }}
-                                        className={cn("flex items-center gap-3", selectedVendorId === vendor.id && "bg-accent text-accent-foreground")}
+                                        className={cn("flex items-center gap-3")}
                                     >
                                         <Avatar className="h-8 w-8">
                                             <AvatarImage src={`https://i.pravatar.cc/150?u=${vendor.name}`} alt={vendor.name} />
