@@ -348,7 +348,7 @@ export default function NewReceivableClientPage() {
                     <div className="space-y-2">
                         <Label htmlFor="vendor">{transactionType === 'RECEIVABLE' ? 'Client (Payer)' : 'Vendor (Payee)'}</Label>
                         <VendorSelector
-                            vendors={vendors || []}
+                            vendors={vendors}
                             selectedVendorId={vendorId}
                             onSelectVendor={setVendorId}
                             loading={isFormLoading}

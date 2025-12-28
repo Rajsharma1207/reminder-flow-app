@@ -23,7 +23,7 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
     const router = useRouter();
 
     const selectedVendor = useMemo(
-        () => vendors.find((vendor) => vendor.id === selectedVendorId),
+        () => (vendors || []).find((vendor) => vendor.id === selectedVendorId),
         [vendors, selectedVendorId]
     );
 
@@ -69,7 +69,7 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                         </CommandEmpty>
                         <ScrollArea className="h-72">
                             <CommandGroup>
-                                {vendors.map((vendor) => (
+                                {(vendors || []).map((vendor) => (
                                     <CommandItem
                                         key={vendor.id}
                                         value={vendor.name}
