@@ -39,10 +39,9 @@ export default function RootLayout({
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="theme-elegant-luxury"
-          enableSystem={false}
+          defaultTheme="system"
+          enableSystem
           disableTransitionOnChange={false}
-          themes={['light', 'dark', 'system', 'theme-ocean', 'theme-forest', 'theme-sunset', 'theme-matrix', 'theme-elegant-luxury']}
         >
           <FirebaseClientProvider>
             {children}
