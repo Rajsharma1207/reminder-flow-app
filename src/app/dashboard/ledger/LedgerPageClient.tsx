@@ -170,15 +170,22 @@ export default function LedgerPageClient() {
     return query(collection(firestore, 'receivables'), where('ownerUid', '==', user.uid));
   }, [firestore, user?.uid]);
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(receivablesQuery);
+
+  const paymentsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(paymentsQuery);
   
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
 
-  const isLoading = vendorContextLoading || receivablesLoading;
+  const isLoading = vendorContextLoading || receivablesLoading || paymentsLoading;
   
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (!receivables || !vendors) return [];
+    if (!receivables || !vendors || !allPayments) return [];
     
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
+    const receivablesMap = receivables.reduce((acc, r) => ({ ...acc, [r.id]: r }), {} as Record<string, Receivable>);
 
     vendors.forEach(vendor => {
         ledgerMap[vendor.id] = {
@@ -190,12 +197,17 @@ export default function LedgerPageClient() {
         };
     });
 
+    // Calculate total actual inflow from payments
+    allPayments.forEach(payment => {
+        const parentReceivable = receivablesMap[payment.receivableId];
+        if (parentReceivable && ledgerMap[parentReceivable.vendorId]) {
+            ledgerMap[parentReceivable.vendorId].totalInflow += payment.amount;
+        }
+    });
+
+    // Calculate total potential outflow from payable bills
     receivables.forEach(item => {
-        if (!ledgerMap[item.vendorId]) return;
-        
-        if (item.type === 'RECEIVABLE') {
-            ledgerMap[item.vendorId].totalInflow += item.amount;
-        } else { // PAYABLE
+        if (item.type === 'PAYABLE' && ledgerMap[item.vendorId]) {
             ledgerMap[item.vendorId].totalOutflow += item.amount;
         }
     });
@@ -211,7 +223,7 @@ export default function LedgerPageClient() {
             })
     })).sort((a,b) => b.netPosition - a.netPosition);
 
-  }, [receivables, vendors]);
+  }, [receivables, vendors, allPayments]);
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
