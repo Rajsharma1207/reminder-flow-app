@@ -33,19 +33,21 @@ const statusStyles: { [key: string]: string } = {
 const typeIcons: { [key: string]: React.ElementType } = {
     Receivable: DollarSign,
     Payable: DollarSign,
+    'Payment Receipt': DollarSign,
     Payment: DollarSign,
     Message: MessageSquare,
 };
 
 type ActivityItem = {
     id: string;
-    type: 'Receivable' | 'Payment' | 'Message' | 'Payable';
+    type: 'Receivable' | 'Payable' | 'Payment Receipt' | 'Payment' | 'Message';
     date: string;
     vendorName: string;
     description: string;
     amount?: number;
     status: string;
     original: Receivable | Payment | MessageLog;
+    direction: 'inflow' | 'outflow' | 'none';
 };
 
 export function ActivitySkeleton() {
@@ -141,20 +143,23 @@ export default function ActivityPageClient() {
             amount: r.amount,
             status: r.status,
             original: r,
+            direction: r.type === 'RECEIVABLE' ? 'inflow' : 'outflow',
         }));
         
         const paymentItems: ActivityItem[] = allPayments.map(p => {
             const parentReceivable = receivablesMap[p.receivableId];
-            const isPayablePayment = parentReceivable?.type === 'PAYABLE';
+            const direction = parentReceivable?.type === 'RECEIVABLE' ? 'inflow' : 'outflow';
+            const type = direction === 'inflow' ? 'Payment Receipt' : 'Payment';
             return {
                 id: p.id,
-                type: 'Payment',
+                type: type,
                 date: p.paymentDate,
                 vendorName: vendorsMap[parentReceivable?.vendorId]?.name || 'Unknown',
-                description: isPayablePayment ? 'Bill payment made.' : 'Payment received.',
+                description: type === 'Payment Receipt' ? 'Payment received.' : 'Bill payment made.',
                 amount: p.amount,
-                status: 'Payment',
+                status: 'Payment', // Simplified status for activity feed
                 original: p,
+                direction: direction,
             };
         });
 
@@ -166,6 +171,7 @@ export default function ActivityPageClient() {
             description: m.content,
             status: m.status,
             original: m,
+            direction: 'none',
         }));
 
         return [...receivableItems, ...paymentItems, ...messageItems]
@@ -177,8 +183,9 @@ export default function ActivityPageClient() {
         return combinedActivity.filter(item => {
             const lowerCaseType = item.type.toLowerCase();
             const matchesType = typeFilter === 'all' || 
-                (typeFilter === 'receivable' && (lowerCaseType === 'receivable' || lowerCaseType === 'payable')) ||
-                lowerCaseType === typeFilter;
+                (typeFilter === 'receivable' && (item.type === 'Receivable' || item.type === 'Payable')) ||
+                (typeFilter === 'payment' && (item.type === 'Payment' || item.type === 'Payment Receipt')) ||
+                item.type === 'Message';
             
             const matchesSearch = searchTerm === '' || 
                 item.vendorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -242,11 +249,6 @@ export default function ActivityPageClient() {
                     {filteredActivity.length > 0 ? filteredActivity.map(item => {
                         const TypeIcon = typeIcons[item.type];
                         
-                        // Determine if it's an inflow (green) or outflow (red)
-                        const parentReceivable = item.type === 'Payment' ? receivablesMap[(item.original as Payment).receivableId] : null;
-                        const isInflow = item.type === 'Receivable' || (item.type === 'Payment' && parentReceivable?.type === 'RECEIVABLE');
-                        const isOutflow = item.type === 'Payable' || (item.type === 'Payment' && parentReceivable?.type === 'PAYABLE');
-
                         return (
                             <TableRow key={`${item.type}-${item.id}`}>
                                 <TableCell>
@@ -259,8 +261,8 @@ export default function ActivityPageClient() {
                                 <TableCell className="text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
                                 <TableCell className="text-right font-mono">
                                     {item.amount !== undefined ? (
-                                        <span className={cn(isInflow && 'text-green-600', isOutflow && 'text-red-600')}>
-                                            {isInflow ? '+' : (isOutflow ? '-' : '')}${item.amount.toLocaleString()}
+                                        <span className={cn(item.direction === 'inflow' && 'text-green-600', item.direction === 'outflow' && 'text-red-600')}>
+                                            {item.direction === 'inflow' ? '+' : (item.direction === 'outflow' ? '-' : '')}${item.amount.toLocaleString()}
                                         </span>
                                     ) : '-'}
                                 </TableCell>
@@ -284,5 +286,3 @@ export default function ActivityPageClient() {
         </Card>
     )
 }
-
-    

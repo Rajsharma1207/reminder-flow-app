@@ -244,13 +244,10 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   const { toast } = useToast();
 
   const receivableRef = doc(firestore, 'receivables', receivableId);
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(receivableRef);
+  const { data: receivable, loading: receivableLoading, error: receivableError } = useDoc<Receivable>(receivableRef);
   
   const vendorId = receivable?.vendorId;
-  const vendorRef = useMemo(() => {
-    if (!firestore || !user?.uid || !vendorId) return null;
-    return doc(firestore, `users/${user.uid}/vendors/${vendorId}`);
-  }, [firestore, user?.uid, vendorId]);
+  const vendorRef = vendorId ? doc(firestore, `users/${user?.uid}/vendors/${vendorId}`) : null;
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorRef);
 
   const paymentsQuery = useMemo(() => {
@@ -332,8 +329,13 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
 
   // After loading, if the receivable still isn't found (and it's not due to loading),
   // then the document doesn't exist or the user doesn't have permission.
-  if (!receivable || !vendor) {
+  if ((!isLoading && !receivable) || receivableError) {
       notFound();
+  }
+
+  // We can safely assume receivable and vendor exist now.
+  if (!receivable || !vendor) {
+    return <DetailPageSkeleton />; // Or a more specific error component
   }
 
   const isPayable = receivable.type === 'PAYABLE';
@@ -485,5 +487,3 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
     </main>
   );
 }
-
-    
