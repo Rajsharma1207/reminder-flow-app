@@ -91,7 +91,7 @@ export function DashboardSkeleton() {
                 <CardDescription>
                 Payments you are expecting to receive soon.
                 </CardDescription>
-            </CardHeader>
+            </Header>
              <CardContent>
                 <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
@@ -142,7 +142,7 @@ export default function DashboardPageClient() {
 
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<LeaderboardPeriod>('month');
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
-  const [isForecastLoading, setIsForecastLoading] = useState(true);
+  const [isForecastLoading, setIsForecastLoading] = useState(false);
   
   const receivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -174,30 +174,18 @@ export default function DashboardPageClient() {
   paymentsRef.current = allPayments;
 
   useEffect(() => {
-    if (paymentsLoading === false) {
-      const fetchForecast = async () => {
-        setIsForecastLoading(true);
-        try {
-          if (paymentsRef.current) {
-            const historicalData = paymentsRef.current.map(p => ({
-              date: p.paymentDate,
-              amount: p.amount,
-            }));
-            const result = await forecastRevenue({ historicalPayments: historicalData });
-            setForecast(result);
-          } else {
-             setForecast({ amount: 0, reasoning: 'No payment data available.' });
-          }
-        } catch (error) {
-          console.error("Error fetching revenue forecast:", error);
-          setForecast({ amount: 0, reasoning: 'Could not generate forecast.' });
-        } finally {
-          setIsForecastLoading(false);
-        }
-      };
-      fetchForecast();
-    }
-  }, [paymentsLoading]);
+    // Intentionally disabling the AI forecast to prevent app crashes due to API key errors.
+    // The user needs to provide a valid API key to re-enable this feature.
+    const fetchForecast = async () => {
+      setIsForecastLoading(true);
+      // Simulating a delay and setting a default state.
+      setTimeout(() => {
+        setForecast({ amount: 0, reasoning: 'AI features disabled. Add a valid API key to enable.' });
+        setIsForecastLoading(false);
+      }, 500);
+    };
+    fetchForecast();
+  }, []);
 
 
   const vendorsMap = useMemo(() => {
@@ -308,11 +296,11 @@ export default function DashboardPageClient() {
 
   const summaryCards = [
     {
-      label: 'Forecasted Sales (Today)',
+      label: 'AI Sales Forecast',
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
-      badge: forecast && forecast.amount > 0 ? "AI Predicted" : null,
+      badge: forecast?.reasoning.startsWith('AI') ? "AI Predicted" : "Disabled",
       href: '/dashboard/activity'
     },
     {
