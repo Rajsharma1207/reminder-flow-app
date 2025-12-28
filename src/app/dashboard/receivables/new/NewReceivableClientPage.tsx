@@ -2,7 +2,7 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Bot, Workflow, ArrowDown, ArrowUp } from 'lucide-react';
+import { Bot, Workflow, ArrowDown, ArrowUp, CheckCircle, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -48,6 +48,7 @@ export default function NewReceivableClientPage() {
     const { toast } = useToast();
 
     const [transactionType, setTransactionType] = useState<'RECEIVABLE' | 'PAYABLE'>('RECEIVABLE');
+    const [receivableMode, setReceivableMode] = useState<'ACCRUED_INCOME' | 'RECEIPT'>('ACCRUED_INCOME');
     const [vendorId, setVendorId] = useState<string>('');
     
     // State for PAYABLE flow
@@ -229,7 +230,7 @@ export default function NewReceivableClientPage() {
                 return;
             }
 
-            if (isPartial && (!amountPaid || Number(amountPaid) <= 0)) {
+            if (receivableMode === 'ACCRUED_INCOME' && isPartial && (!amountPaid || Number(amountPaid) <= 0)) {
                 toast({ title: 'Please enter a valid initial payment amount.', variant: 'destructive' });
                 setIsLoading(false);
                 return;
@@ -238,11 +239,6 @@ export default function NewReceivableClientPage() {
             try {
                 await runTransaction(firestore, async (transaction) => {
                     const finalAmount = Number(totalAmount);
-                    const finalPaid = isPartial ? Number(amountPaid) : 0;
-                    
-                    if (finalPaid > finalAmount) {
-                        throw new Error('Initial payment cannot be greater than the total amount.');
-                    }
                     
                     const userProfileRef = doc(firestore, 'users', user.uid);
                     const userProfileSnap = await transaction.get(userProfileRef);
@@ -256,52 +252,86 @@ export default function NewReceivableClientPage() {
                     
                     transaction.update(userProfileRef, { lastInvoiceNumber: nextInvoiceNumber });
 
-                    const finalRemaining = finalAmount - finalPaid;
-
-                    let status: Receivable['status'] = 'Pending';
-                    if (finalRemaining <= 0) status = 'Received';
-                    else if (finalPaid > 0) status = 'Partially Received';
-                    else if (isPast(dueDate)) status = 'Overdue';
-
-
                     const receivableRef = doc(collection(firestore, 'receivables'));
-                    
-                    const newTransactionData: Omit<Receivable, 'id'> = {
-                        ownerUid: user.uid,
-                        vendorId,
-                        invoiceId: newInvoiceId,
-                        amount: finalAmount,
-                        receivedAmount: finalPaid,
-                        remainingAmount: finalRemaining,
-                        dueDate: dueDate.toISOString(),
-                        incomeType: category as Receivable['incomeType'],
-                        notes,
-                        status,
-                        createdAt: serverTimestamp(),
-                        type: 'RECEIVABLE',
-                    };
-                    
-                    transaction.set(receivableRef, newTransactionData);
 
-                    if (finalPaid > 0) {
+                    let newTransactionData: Omit<Receivable, 'id'>;
+
+                    if (receivableMode === 'RECEIPT') {
+                        newTransactionData = {
+                            ownerUid: user.uid,
+                            vendorId,
+                            invoiceId: newInvoiceId,
+                            amount: finalAmount,
+                            receivedAmount: finalAmount,
+                            remainingAmount: 0,
+                            dueDate: dueDate.toISOString(),
+                            incomeType: category as Receivable['incomeType'],
+                            notes,
+                            status: 'Received',
+                            createdAt: serverTimestamp(),
+                            type: 'RECEIVABLE',
+                        };
+                        transaction.set(receivableRef, newTransactionData);
+
+                        // Also create the payment document for the receipt
                         const paymentRef = doc(collection(firestore, 'payments'));
                         transaction.set(paymentRef, {
                             receivableId: receivableRef.id,
                             ownerUid: user.uid,
-                            amount: finalPaid,
-                            paymentDate: new Date().toISOString(),
-                            notes: 'Initial payment recorded at time of invoice creation.',
+                            amount: finalAmount,
+                            paymentDate: dueDate.toISOString(),
+                            notes: 'Payment recorded at time of receipt creation.',
                             createdAt: serverTimestamp()
                         });
+
+                    } else { // Accrued Income
+                        const finalPaid = isPartial ? Number(amountPaid) : 0;
+                        if (finalPaid > finalAmount) {
+                            throw new Error('Initial payment cannot be greater than the total amount.');
+                        }
+                        const finalRemaining = finalAmount - finalPaid;
+
+                        let status: Receivable['status'] = 'Pending';
+                        if (finalRemaining <= 0) status = 'Received';
+                        else if (finalPaid > 0) status = 'Partially Received';
+                        else if (isPast(dueDate)) status = 'Overdue';
+
+                        newTransactionData = {
+                            ownerUid: user.uid,
+                            vendorId,
+                            invoiceId: newInvoiceId,
+                            amount: finalAmount,
+                            receivedAmount: finalPaid,
+                            remainingAmount: finalRemaining,
+                            dueDate: dueDate.toISOString(),
+                            incomeType: category as Receivable['incomeType'],
+                            notes,
+                            status,
+                            createdAt: serverTimestamp(),
+                            type: 'RECEIVABLE',
+                        };
+                        transaction.set(receivableRef, newTransactionData);
+
+                        if (finalPaid > 0) {
+                            const paymentRef = doc(collection(firestore, 'payments'));
+                            transaction.set(paymentRef, {
+                                receivableId: receivableRef.id,
+                                ownerUid: user.uid,
+                                amount: finalPaid,
+                                paymentDate: new Date().toISOString(),
+                                notes: 'Initial payment recorded at time of invoice creation.',
+                                createdAt: serverTimestamp()
+                            });
+                        }
                     }
                 });
 
-                toast({ title: 'Invoice Recorded!', description: 'Your new invoice has been successfully recorded.' });
+                toast({ title: 'Transaction Recorded!', description: 'Your new transaction has been successfully recorded.' });
                 router.push('/dashboard/receivables');
 
             } catch (error: any) {
                 console.error("Transaction failed: ", error);
-                toast({ title: 'Error', description: error.message || 'Failed to add invoice. Please check permissions.', variant: 'destructive' });
+                toast({ title: 'Error', description: error.message || 'Failed to add transaction. Please check permissions.', variant: 'destructive' });
                 errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'receivables-transaction', operation: 'create' }));
             } finally {
                 setIsLoading(false);
@@ -336,10 +366,10 @@ export default function NewReceivableClientPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>{transactionType === 'RECEIVABLE' ? 'New Invoice Details' : 'Bill Details'}</CardTitle>
+                    <CardTitle>{transactionType === 'RECEIVABLE' ? 'New Inflow Details' : 'Bill Details'}</CardTitle>
                      <CardDescription>
                         {transactionType === 'RECEIVABLE' 
-                            ? "Select a client and enter the invoice details." 
+                            ? "Select whether you are recording a future payment or cash you've already received." 
                             : "Select a vendor and either link a payment to one of their open invoices or record a new bill."
                         }
                      </CardDescription>
@@ -358,6 +388,27 @@ export default function NewReceivableClientPage() {
                     {transactionType === 'RECEIVABLE' ? (
                         <>
                             <div className="space-y-2">
+                                <Label>Inflow Type</Label>
+                                <ToggleGroup 
+                                    type="single" 
+                                    value={receivableMode} 
+                                    onValueChange={(value: 'ACCRUED_INCOME' | 'RECEIPT') => {
+                                        if (value) setReceivableMode(value);
+                                    }}
+                                    className="grid grid-cols-2 mt-2"
+                                >
+                                    <ToggleGroupItem value="ACCRUED_INCOME" aria-label="Record future payment" className="h-16 flex flex-col gap-1">
+                                        <CheckCircle className="h-5 w-5 text-primary" />
+                                        <span className="text-sm">Accrued Income (Future Payment)</span>
+                                    </ToggleGroupItem>
+                                    <ToggleGroupItem value="RECEIPT" aria-label="Record money received" className="h-16 flex flex-col gap-1">
+                                        <Receipt className="h-5 w-5 text-green-500" />
+                                        <span className="text-sm">Receipt (Money Received)</span>
+                                    </ToggleGroupItem>
+                                </ToggleGroup>
+                            </div>
+                            
+                            <div className="space-y-2">
                                 <Label htmlFor="invoiceId">Invoice #</Label>
                                 <Input id="invoiceId" value={nextInvoiceNumberFormatted} readOnly disabled />
                             </div>
@@ -367,7 +418,7 @@ export default function NewReceivableClientPage() {
                                     <Input id="amount" type="number" placeholder="e.g., 1000" value={totalAmount} onChange={e => setTotalAmount(parseFloat(e.target.value) || '')} />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="dueDate">Due Date</Label>
+                                    <Label htmlFor="dueDate">{receivableMode === 'RECEIPT' ? 'Receipt Date' : 'Due Date'}</Label>
                                     <Popover>
                                         <PopoverTrigger asChild>
                                         <Button
@@ -393,43 +444,48 @@ export default function NewReceivableClientPage() {
                                     </Popover>
                                 </div>
                             </div>
-                            <div className="flex items-center space-x-2">
-                                <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} />
-                                <Label htmlFor="is-partial" className="font-normal">
-                                    Record an initial payment for this invoice
-                                </Label>
-                            </div>
-                            {isPartial && (
-                                <Card className="bg-muted/50 p-4">
-                                    <div className="space-y-4">
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="space-y-2">
-                                                <Label htmlFor="amount-paid">Amount Received</Label>
-                                                <Input id="amount-paid" type="number" placeholder="e.g. 500" value={amountPaid} onChange={e => setAmountPaid(parseFloat(e.target.value) || '')} />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <Label htmlFor="remaining-balance">Remaining Balance</Label>
-                                                <Input id="remaining-balance" type="number" value={remainingBalance} readOnly disabled className="bg-background font-mono" />
-                                            </div>
-                                        </div>
-                                        {remainingBalance > 0 && (
-                                            <Alert className="bg-background">
-                                                <Bot className="h-4 w-4" />
-                                                <AlertTitle className="font-semibold text-primary flex items-center gap-2">
-                                                    Automate The Follow-Up
-                                                </AlertTitle>
-                                                <AlertDescription>
-                                                    There's a remaining balance. Would you like to create a reminder for it?
-                                                    <div className="flex gap-2 mt-3">
-                                                        <Button size="sm" asChild>
-                                                            <Link href="/dashboard/flows/new"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
-                                                        </Button>
-                                                    </div>
-                                                </AlertDescription>
-                                            </Alert>
-                                        )}
+                            
+                            {receivableMode === 'ACCRUED_INCOME' && (
+                                <>
+                                    <div className="flex items-center space-x-2">
+                                        <Checkbox id="is-partial" checked={isPartial} onCheckedChange={(checked) => setIsPartial(Boolean(checked))} />
+                                        <Label htmlFor="is-partial" className="font-normal">
+                                            Record an initial payment for this invoice
+                                        </Label>
                                     </div>
-                                </Card>
+                                    {isPartial && (
+                                        <Card className="bg-muted/50 p-4">
+                                            <div className="space-y-4">
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="amount-paid">Amount Received</Label>
+                                                        <Input id="amount-paid" type="number" placeholder="e.g. 500" value={amountPaid} onChange={e => setAmountPaid(parseFloat(e.target.value) || '')} />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="remaining-balance">Remaining Balance</Label>
+                                                        <Input id="remaining-balance" type="number" value={remainingBalance} readOnly disabled className="bg-background font-mono" />
+                                                    </div>
+                                                </div>
+                                                {remainingBalance > 0 && (
+                                                    <Alert className="bg-background">
+                                                        <Bot className="h-4 w-4" />
+                                                        <AlertTitle className="font-semibold text-primary flex items-center gap-2">
+                                                            Automate The Follow-Up
+                                                        </AlertTitle>
+                                                        <AlertDescription>
+                                                            There's a remaining balance. Would you like to create a reminder for it?
+                                                            <div className="flex gap-2 mt-3">
+                                                                <Button size="sm" asChild>
+                                                                    <Link href="/dashboard/flows/new"><Workflow className="mr-2 h-4 w-4" /> Create Automation</Link>
+                                                                </Button>
+                                                            </div>
+                                                        </AlertDescription>
+                                                    </Alert>
+                                                )}
+                                            </div>
+                                        </Card>
+                                    )}
+                                </>
                             )}
                              <div className="space-y-2">
                                 <Label htmlFor="category">Category</Label>
@@ -568,7 +624,7 @@ export default function NewReceivableClientPage() {
             </Card>
             <div className="mt-8 flex justify-end">
                 <Button type="submit" disabled={isFormLoading}>
-                    {isLoading ? 'Saving...' : (transactionType === 'RECEIVABLE' ? 'Save Invoice' : 'Save Transaction')}
+                    {isLoading ? 'Saving...' : (transactionType === 'RECEIVABLE' ? 'Save Inflow' : 'Save Transaction')}
                 </Button>
             </div>
         </form>
