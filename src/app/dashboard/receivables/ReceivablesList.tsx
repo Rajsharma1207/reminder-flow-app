@@ -76,7 +76,7 @@ export function ReceivablesSkeleton() {
     )
 }
 
-function ReceivableRow({ item, vendor, onRowClick }: { item: Receivable, vendor?: Vendor, onRowClick: () => void }) {
+function ReceivableRow({ item, vendor }: { item: Receivable, vendor?: Vendor }) {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
 
@@ -86,7 +86,7 @@ function ReceivableRow({ item, vendor, onRowClick }: { item: Receivable, vendor?
 
     return (
         <Collapsible asChild>
-        <>
+        <TableBody>
             <TableRow className="cursor-pointer" data-state={isOpen ? 'open' : 'closed'}>
                 <TableCell className="py-2 px-4">
                     <div className={cn("flex items-center gap-2 font-medium", typeStyles[item.type])}>
@@ -152,19 +152,16 @@ function ReceivableRow({ item, vendor, onRowClick }: { item: Receivable, vendor?
                     </td>
                 </tr>
             </CollapsibleContent>
-        </>
+        </TableBody>
         </Collapsible>
     )
 }
 
 
 export default function ReceivablesList() {
-  const router = useRouter();
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, loading: vendorsLoading } = useVendor();
-
-  const [openRow, setOpenRow] = useState<string | null>(null);
 
   const receivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -205,16 +202,15 @@ export default function ReceivablesList() {
                     </TableHead>
                     </TableRow>
                 </TableHeader>
-                <TableBody>
+                <>
                     {sortedReceivables.map(item => (
                          <ReceivableRow 
                             key={item.id} 
                             item={item} 
                             vendor={vendorsMap[item.vendorId]}
-                            onRowClick={() => setOpenRow(openRow === item.id ? null : item.id)}
                         />
                     ))}
-                </TableBody>
+                </>
             </Table>
         ) : (
             <div className="text-center py-20 text-muted-foreground">
