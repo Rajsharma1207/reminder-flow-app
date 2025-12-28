@@ -52,12 +52,12 @@ export default function NewReceivableClientPage() {
     const [vendorId, setVendorId] = useState<string>('');
     
     // State for PAYABLE flow
-    const [linkedInvoiceId, setLinkedInvoiceId] = useState('');
+    const [linkedBillId, setLinkedBillId] = useState('');
     const [paymentAmount, setPaymentAmount] = useState<number | ''>('');
-    const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState<Receivable | null>(null);
+    const [selectedBillForPayment, setSelectedBillForPayment] = useState<Receivable | null>(null);
 
 
-    // State for RECEIVABLE flow
+    // State for RECEIVABLE flow & unlinked PAYABLE
     const [totalAmount, setTotalAmount] = useState<number | ''>('');
     const [dueDate, setDueDate] = useState<Date | undefined>(new Date());
     const [category, setCategory] = useState<string>('');
@@ -68,7 +68,7 @@ export default function NewReceivableClientPage() {
     
     const [isLoading, setIsLoading] = useState(false);
     
-    const allInvoicesForVendorQuery = useMemo(() => {
+    const allTransactionsForVendorQuery = useMemo(() => {
         if (!firestore || !user?.uid || !vendorId) return null;
         return query(
             collection(firestore, 'receivables'),
@@ -76,12 +76,12 @@ export default function NewReceivableClientPage() {
             where('vendorId', '==', vendorId)
         );
     }, [firestore, user?.uid, vendorId]);
-    const { data: allInvoicesForVendor, loading: invoicesLoading } = useCollection<Receivable>(allInvoicesForVendorQuery);
+    const { data: allTransactionsForVendor, loading: invoicesLoading } = useCollection<Receivable>(allTransactionsForVendorQuery);
 
-    const openInvoicesForVendor = useMemo(() => {
-        if (!allInvoicesForVendor) return [];
-        return allInvoicesForVendor.filter(inv => inv.type === 'RECEIVABLE' && inv.remainingAmount > 0);
-    }, [allInvoicesForVendor]);
+    const openBillsForVendor = useMemo(() => {
+        if (!allTransactionsForVendor) return [];
+        return allTransactionsForVendor.filter(inv => inv.type === 'PAYABLE' && inv.remainingAmount > 0);
+    }, [allTransactionsForVendor]);
 
     const remainingBalance = useMemo(() => {
         if (isPartial) {
@@ -109,7 +109,7 @@ export default function NewReceivableClientPage() {
     useEffect(() => {
         // Reset state when transaction type changes
         setVendorId('');
-        setLinkedInvoiceId('');
+        setLinkedBillId('');
         setTotalAmount('');
         setDueDate(new Date());
         setCategory('');
@@ -118,7 +118,7 @@ export default function NewReceivableClientPage() {
         setAmountPaid('');
         setInvoiceIdFromBill('');
         setPaymentAmount('');
-        setSelectedInvoiceForPayment(null);
+        setSelectedBillForPayment(null);
     }, [transactionType]);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -137,16 +137,16 @@ export default function NewReceivableClientPage() {
                  setIsLoading(false);
                  return;
             }
-            if(linkedInvoiceId && selectedInvoiceForPayment) {
-                // Handle payment against a linked invoice
+            if(linkedBillId && selectedBillForPayment) {
+                // Handle SETTLEMENT: payment against an existing bill
                 const finalPaymentAmount = Number(paymentAmount);
                 if (!finalPaymentAmount || finalPaymentAmount <= 0) {
                     toast({ title: 'Invalid Payment Amount', description: 'Please enter a payment amount greater than zero.', variant: 'destructive' });
                     setIsLoading(false);
                     return;
                 }
-                if (finalPaymentAmount > selectedInvoiceForPayment.remainingAmount) {
-                     toast({ title: 'Invalid Payment Amount', description: `Payment cannot exceed the remaining balance of $${selectedInvoiceForPayment.remainingAmount.toLocaleString()}.`, variant: 'destructive' });
+                if (finalPaymentAmount > selectedBillForPayment.remainingAmount) {
+                     toast({ title: 'Invalid Payment Amount', description: `Payment cannot exceed the remaining bill amount of $${selectedBillForPayment.remainingAmount.toLocaleString()}.`, variant: 'destructive' });
                     setIsLoading(false);
                     return;
                 }
@@ -156,74 +156,86 @@ export default function NewReceivableClientPage() {
                     
                     const paymentRef = doc(collection(firestore, 'payments'));
                     batch.set(paymentRef, {
-                        receivableId: selectedInvoiceForPayment.id,
+                        receivableId: selectedBillForPayment.id,
                         ownerUid: user.uid,
                         amount: finalPaymentAmount,
                         paymentDate: new Date().toISOString(),
-                        notes: `Payment for invoice ${selectedInvoiceForPayment.invoiceId}`,
+                        notes: `Payment for bill ${selectedBillForPayment.invoiceId}`,
                         createdAt: serverTimestamp()
                     });
 
-                    const invoiceRef = doc(firestore, 'receivables', selectedInvoiceForPayment.id);
-                    const newReceivedAmount = (selectedInvoiceForPayment.receivedAmount || 0) + finalPaymentAmount;
-                    const newRemainingAmount = selectedInvoiceForPayment.amount - newReceivedAmount;
+                    const billRef = doc(firestore, 'receivables', selectedBillForPayment.id);
+                    const newReceivedAmount = (selectedBillForPayment.receivedAmount || 0) + finalPaymentAmount;
+                    const newRemainingAmount = selectedBillForPayment.amount - newReceivedAmount;
 
-                    batch.update(invoiceRef, {
+                    batch.update(billRef, {
                         receivedAmount: newReceivedAmount,
                         remainingAmount: newRemainingAmount,
-                        status: newRemainingAmount <= 0 ? 'Received' : 'Partially Received'
+                        status: newRemainingAmount <= 0 ? 'Paid' : 'Partially Received' // Use 'Paid' for payables
                     });
                     
                     await batch.commit();
 
-                    toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} for ${selectedInvoiceForPayment.invoiceId} has been recorded.` });
+                    toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} for bill ${selectedBillForPayment.invoiceId} has been recorded.` });
                     router.push('/dashboard/receivables');
 
                 } catch (error: any) {
                      console.error("Payment failed: ", error);
                      toast({ title: 'Error', description: error.message || 'Failed to record payment.', variant: 'destructive' });
-                     errorEmitter.emit('permission-error', new FirestorePermissionError({ path: `payments-for-${linkedInvoiceId}`, operation: 'create' }));
+                     errorEmitter.emit('permission-error', new FirestorePermissionError({ path: `payments-for-${linkedBillId}`, operation: 'create' }));
                      setIsLoading(false);
                 }
 
             } else {
-                 // Handle creating a new PAYABLE bill
+                 // Handle creating a new PAYABLE (Expense) and paying it immediately
                 if (!totalAmount || !dueDate || !category) {
                     toast({ title: 'Please fill out all required fields for the bill.', variant: 'destructive' });
                     setIsLoading(false);
                     return;
                 }
-                const receivableRef = doc(collection(firestore, 'receivables'));
-                const newTransactionData: Omit<Receivable, 'id'> = {
+                const billRef = doc(collection(firestore, 'receivables'));
+                const paymentForBillRef = doc(collection(firestore, 'payments'));
+
+                const newBillData: Omit<Receivable, 'id'> = {
                     ownerUid: user.uid,
                     vendorId,
                     invoiceId: invoiceIdFromBill || `BILL-${Date.now()}`,
                     amount: Number(totalAmount),
-                    receivedAmount: 0,
-                    remainingAmount: Number(totalAmount),
+                    receivedAmount: Number(totalAmount), // It's paid immediately
+                    remainingAmount: 0,
                     dueDate: dueDate.toISOString(),
                     incomeType: category as Receivable['incomeType'],
                     notes,
-                    status: 'Pending',
+                    status: 'Paid', // Immediately marked as Paid
                     createdAt: serverTimestamp(),
                     type: 'PAYABLE',
                 };
                  try {
                     await runTransaction(firestore, async (transaction) => {
-                        transaction.set(receivableRef, newTransactionData);
+                        // Create the bill document
+                        transaction.set(billRef, newBillData);
+                        // Create the corresponding payment document
+                        transaction.set(paymentForBillRef, {
+                            receivableId: billRef.id,
+                            ownerUid: user.uid,
+                            amount: Number(totalAmount),
+                            paymentDate: new Date().toISOString(),
+                            notes: `Expense recorded: ${notes || invoiceIdFromBill}`,
+                            createdAt: serverTimestamp()
+                        })
                     });
-                    toast({ title: 'Bill Recorded!', description: 'Your new bill has been successfully recorded.' });
+                    toast({ title: 'Expense Recorded!', description: 'Your new business expense has been successfully recorded.' });
                     router.push('/dashboard/receivables');
                 } catch (error: any) {
                     console.error("Transaction failed: ", error);
-                    toast({ title: 'Error', description: error.message || 'Failed to add bill.', variant: 'destructive' });
-                    errorEmitter.emit('permission-error', new FirestorePermissionError({ path: receivableRef.path, operation: 'create', requestResourceData: newTransactionData }));
+                    toast({ title: 'Error', description: error.message || 'Failed to add expense.', variant: 'destructive' });
+                    errorEmitter.emit('permission-error', new FirestorePermissionError({ path: billRef.path, operation: 'create', requestResourceData: newBillData }));
                     setIsLoading(false);
                 }
             }
 
         } else {
-            // Handle New Invoice (Inflow)
+            // Handle New Invoice (Inflow) - ACCRUED or RECEIPT
              if (!vendorId || !totalAmount || !dueDate || !category) {
                 toast({ title: 'Please fill out all required fields.', variant: 'destructive' });
                 setIsLoading(false);
@@ -366,11 +378,11 @@ export default function NewReceivableClientPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>{transactionType === 'RECEIVABLE' ? 'New Inflow Details' : 'Bill Details'}</CardTitle>
+                    <CardTitle>{transactionType === 'RECEIVABLE' ? 'New Inflow Details' : 'New Outflow Details'}</CardTitle>
                      <CardDescription>
                         {transactionType === 'RECEIVABLE' 
                             ? "Select whether you are recording a future payment or cash you've already received." 
-                            : "Select a vendor and either link a payment to one of their open invoices or record a new bill."
+                            : "Select a vendor. You can either pay off an existing bill or record a new, immediate expense."
                         }
                      </CardDescription>
                 </CardHeader>
@@ -506,37 +518,37 @@ export default function NewReceivableClientPage() {
                     ) : (
                         <>
                             <div className="space-y-2">
-                                <Label htmlFor="linked-invoice">Link Payment to Open Invoice (Optional)</Label>
+                                <Label htmlFor="linked-bill">Link Payment to an Open Bill (Optional)</Label>
                                 <Select 
-                                    onValueChange={(invoiceId) => {
-                                        setLinkedInvoiceId(invoiceId);
-                                        const inv = openInvoicesForVendor.find(i => i.id === invoiceId);
-                                        if (inv) {
-                                            setSelectedInvoiceForPayment(inv);
-                                            setPaymentAmount(inv.remainingAmount);
+                                    onValueChange={(billId) => {
+                                        setLinkedBillId(billId);
+                                        const bill = openBillsForVendor.find(b => b.id === billId);
+                                        if (bill) {
+                                            setSelectedBillForPayment(bill);
+                                            setPaymentAmount(bill.remainingAmount);
                                         } else {
-                                            setSelectedInvoiceForPayment(null);
+                                            setSelectedBillForPayment(null);
                                             setPaymentAmount('');
                                         }
                                     }}
-                                    value={linkedInvoiceId}
-                                    disabled={!vendorId || invoicesLoading || openInvoicesForVendor.length === 0}
+                                    value={linkedBillId}
+                                    disabled={!vendorId || invoicesLoading || openBillsForVendor.length === 0}
                                 >
-                                    <SelectTrigger id="linked-invoice">
-                                        <SelectValue placeholder={!vendorId ? "Select a vendor first" : (invoicesLoading ? "Loading invoices..." : "Select an invoice to pay")} />
+                                    <SelectTrigger id="linked-bill">
+                                        <SelectValue placeholder={!vendorId ? "Select a vendor first" : (invoicesLoading ? "Loading bills..." : "Select a bill to pay")} />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {openInvoicesForVendor.length > 0 ? openInvoicesForVendor.map(inv => (
-                                            <SelectItem key={inv.id} value={inv.id}>
-                                                {`${inv.invoiceId} | Remaining: $${inv.remainingAmount.toLocaleString()} | Due: ${format(new Date(inv.dueDate), 'dd MMM yyyy')}`}
+                                        {openBillsForVendor.length > 0 ? openBillsForVendor.map(bill => (
+                                            <SelectItem key={bill.id} value={bill.id}>
+                                                {`${bill.invoiceId} | Remaining: $${bill.remainingAmount.toLocaleString()} | Due: ${format(new Date(bill.dueDate), 'dd MMM yyyy')}`}
                                             </SelectItem>
-                                        )) : <p className="p-4 text-sm text-muted-foreground">No open invoices for this vendor.</p>}
+                                        )) : <p className="p-4 text-sm text-muted-foreground">No open bills for this vendor.</p>}
                                     </SelectContent>
                                 </Select>
-                                <p className="text-xs text-muted-foreground">If you're paying a specific invoice you've received from this vendor, select it here.</p>
+                                <p className="text-xs text-muted-foreground">If you are paying a specific bill from this vendor, select it here to settle it.</p>
                             </div>
                             
-                             {selectedInvoiceForPayment && (
+                             {selectedBillForPayment && (
                                 <div className="space-y-2">
                                     <Label htmlFor="paymentAmount">Payment Amount</Label>
                                     <Input 
@@ -544,7 +556,7 @@ export default function NewReceivableClientPage() {
                                         type="number"
                                         value={paymentAmount}
                                         onChange={e => setPaymentAmount(parseFloat(e.target.value) || '')}
-                                        placeholder={`Max: $${selectedInvoiceForPayment.remainingAmount.toLocaleString()}`}
+                                        placeholder={`Max: $${selectedBillForPayment.remainingAmount.toLocaleString()}`}
                                     />
                                 </div>
                             )}
@@ -558,25 +570,25 @@ export default function NewReceivableClientPage() {
                                 </div>
                             </div>
 
-                            <p className="text-sm text-muted-foreground -mt-2 mb-4">Record a new bill you need to pay later.</p>
+                            <p className="text-sm text-muted-foreground -mt-2 mb-4">Record a new business expense you paid to this vendor.</p>
 
                              <div className="space-y-2">
-                                <Label htmlFor="invoiceIdFromBill">Invoice # (from bill)</Label>
+                                <Label htmlFor="invoiceIdFromBill">Reference / Bill # (Optional)</Label>
                                 <Input 
                                     id="invoiceIdFromBill" 
                                     value={invoiceIdFromBill}
                                     onChange={e => setInvoiceIdFromBill(e.target.value)}
-                                    placeholder="e.g. 8921-A" 
-                                    disabled={!!linkedInvoiceId}
+                                    placeholder="e.g. Q4 Office Supplies" 
+                                    disabled={!!linkedBillId}
                                 />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="amount">Total Amount</Label>
-                                    <Input id="amount" type="number" placeholder="e.g., 250" value={totalAmount} onChange={e => setTotalAmount(parseFloat(e.target.value) || '')} disabled={!!linkedInvoiceId}/>
+                                    <Input id="amount" type="number" placeholder="e.g., 250" value={totalAmount} onChange={e => setTotalAmount(parseFloat(e.target.value) || '')} disabled={!!linkedBillId}/>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="dueDate">Due Date</Label>
+                                    <Label htmlFor="dueDate">Payment Date</Label>
                                     <Popover>
                                         <PopoverTrigger asChild>
                                         <Button
@@ -586,7 +598,7 @@ export default function NewReceivableClientPage() {
                                             "w-full justify-start text-left font-normal",
                                             !dueDate && "text-muted-foreground"
                                             )}
-                                             disabled={!!linkedInvoiceId}
+                                             disabled={!!linkedBillId}
                                         >
                                             <CalendarIcon className="mr-2 h-4 w-4" />
                                             {dueDate ? format(dueDate, "PPP") : <span>Pick a date</span>}
@@ -604,8 +616,8 @@ export default function NewReceivableClientPage() {
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="category">Category</Label>
-                                <Select onValueChange={setCategory} value={category} disabled={!!linkedInvoiceId}>
+                                <Label htmlFor="category">Expense Category</Label>
+                                <Select onValueChange={setCategory} value={category} disabled={!!linkedBillId}>
                                     <SelectTrigger id="category">
                                         <SelectValue placeholder="Select a category" />
                                     </SelectTrigger>
@@ -616,7 +628,7 @@ export default function NewReceivableClientPage() {
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="notes">Notes (Optional)</Label>
-                                <Textarea id="notes" placeholder="Add any relevant details..." value={notes} onChange={e => setNotes(e.target.value)} disabled={!!linkedInvoiceId}/>
+                                <Textarea id="notes" placeholder="Add any relevant details..." value={notes} onChange={e => setNotes(e.target.value)} disabled={!!linkedBillId}/>
                             </div>
                         </>
                     )}
@@ -624,7 +636,7 @@ export default function NewReceivableClientPage() {
             </Card>
             <div className="mt-8 flex justify-end">
                 <Button type="submit" disabled={isFormLoading}>
-                    {isLoading ? 'Saving...' : (transactionType === 'RECEIVABLE' ? 'Save Inflow' : 'Save Transaction')}
+                    {isLoading ? 'Saving...' : (transactionType === 'RECEIVABLE' ? 'Save Inflow' : 'Save Outflow')}
                 </Button>
             </div>
         </form>
