@@ -1,9 +1,9 @@
 
 'use client';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor } from '@/lib/types';
 import { format, isPast, parseISO } from 'date-fns';
@@ -39,7 +40,7 @@ const statusStyles: { [key: string]: string } = {
 
 const typeStyles: { [key: string]: string } = {
     RECEIVABLE: 'text-green-600 dark:text-green-400',
-    PAYABLE: 'text-red-600 dark:text-red-400',
+    PAYABLE: 'text-destructive',
 }
 
 export function ReceivablesSkeleton() {
@@ -75,11 +76,95 @@ export function ReceivablesSkeleton() {
     )
 }
 
+function ReceivableRow({ item, vendor, onRowClick }: { item: Receivable, vendor?: Vendor, onRowClick: () => void }) {
+    const router = useRouter();
+    const [isOpen, setIsOpen] = useState(false);
+
+    const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
+    const status = isOverdue ? 'Overdue' : item.status;
+    const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+
+    return (
+        <Collapsible asChild>
+        <>
+            <TableRow className="cursor-pointer" data-state={isOpen ? 'open' : 'closed'}>
+                <TableCell className="py-2 px-4">
+                    <div className={cn("flex items-center gap-2 font-medium", typeStyles[item.type])}>
+                        {item.type === 'RECEIVABLE' ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownLeft className="h-4 w-4" />}
+                        {item.type === 'RECEIVABLE' ? 'Receivable' : 'Payable'}
+                    </div>
+                </TableCell>
+                <TableCell className="font-medium py-2 px-4">{vendor?.name || 'Unknown'}</TableCell>
+                <TableCell className="py-2 px-4">
+                    <Badge variant="outline" className={cn("font-semibold", statusStyles[status])}>
+                        {status === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
+                        {status}
+                    </Badge>
+                </TableCell>
+                <TableCell className="py-2 px-4">{format(parseISO(item.dueDate), 'PP')}</TableCell>
+                <TableCell className="py-2 px-4">
+                    <div className="flex items-center gap-2">
+                        <Progress value={progress} className="h-2 w-24" />
+                        <span className="text-xs text-muted-foreground">{Math.round(progress)}%</span>
+                    </div>
+                </TableCell>
+                <TableCell className={cn("text-right font-mono py-2 px-4", typeStyles[item.type])}>${item.amount.toLocaleString()}</TableCell>
+                <TableCell className="text-right py-2 px-4">
+                    <div className="flex items-center justify-end gap-2">
+                         <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsOpen(!isOpen)}>
+                                <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
+                            </Button>
+                        </CollapsibleTrigger>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                            <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()} className="h-8 w-8">
+                                <MoreVertical className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                            </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={(e) => {e.stopPropagation(); router.push(`/dashboard/receivables/${item.id}`)}}>
+                                    <Eye className="mr-2 h-4 w-4" /> View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" disabled>
+                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </TableCell>
+            </TableRow>
+             <CollapsibleContent asChild>
+                <tr className="bg-muted/50">
+                    <td colSpan={7} className="p-0">
+                         <div className="p-2 px-4">
+                            <h4 className="font-semibold text-xs mb-1">Details for {item.invoiceId}</h4>
+                            <p className="text-xs text-muted-foreground">
+                                {item.notes || 'No additional notes.'}
+                            </p>
+                            <div className="text-xs mt-1">
+                                <span className="font-semibold">Received:</span> ${item.receivedAmount.toLocaleString()} | <span className="font-semibold">Remaining:</span> ${item.remainingAmount.toLocaleString()}
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </CollapsibleContent>
+        </>
+        </Collapsible>
+    )
+}
+
+
 export default function ReceivablesList() {
   const router = useRouter();
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, loading: vendorsLoading } = useVendor();
+
+  const [openRow, setOpenRow] = useState<string | null>(null);
 
   const receivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -109,68 +194,26 @@ export default function ReceivablesList() {
             <Table>
                 <TableHeader>
                     <TableRow>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Vendor</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Due Date</TableHead>
-                    <TableHead>Progress</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>
+                    <TableHead className="py-2 px-4">Type</TableHead>
+                    <TableHead className="py-2 px-4">Vendor</TableHead>
+                    <TableHead className="py-2 px-4">Status</TableHead>
+                    <TableHead className="py-2 px-4">Due Date</TableHead>
+                    <TableHead className="py-2 px-4">Progress</TableHead>
+                    <TableHead className="text-right py-2 px-4">Amount</TableHead>
+                    <TableHead className="text-right py-2 px-4">
                         <span className="sr-only">Actions</span>
                     </TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {sortedReceivables.map(item => {
-                        const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
-                        const status = isOverdue ? 'Overdue' : item.status;
-                        const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
-                        return (
-                            <TableRow key={item.id} className="cursor-pointer" onClick={() => router.push(`/dashboard/receivables/${item.id}`)}>
-                                <TableCell>
-                                    <div className={cn("flex items-center gap-2 font-medium", typeStyles[item.type])}>
-                                        {item.type === 'RECEIVABLE' ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownLeft className="h-4 w-4" />}
-                                        {item.type === 'RECEIVABLE' ? 'Receivable' : 'Payable'}
-                                    </div>
-                                </TableCell>
-                                <TableCell className="font-medium">{vendorsMap[item.vendorId]?.name || 'Unknown'}</TableCell>
-                                <TableCell>
-                                    <Badge variant="outline" className={cn("font-semibold", statusStyles[status])}>
-                                        {status === 'Overdue' && <AlertTriangle className="mr-1 h-3 w-3" />}
-                                        {status}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell>{format(parseISO(item.dueDate), 'PP')}</TableCell>
-                                <TableCell>
-                                    <div className="flex items-center gap-2">
-                                        <Progress value={progress} className="h-2 w-24" />
-                                        <span className="text-xs text-muted-foreground">{Math.round(progress)}%</span>
-                                    </div>
-                                </TableCell>
-                                <TableCell className="text-right font-mono">${item.amount.toLocaleString()}</TableCell>
-                                <TableCell className="text-right">
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                        <Button aria-haspopup="true" size="icon" variant="ghost" onClick={(e) => e.stopPropagation()}>
-                                            <MoreVertical className="h-4 w-4" />
-                                            <span className="sr-only">Toggle menu</span>
-                                        </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                            <DropdownMenuItem onClick={() => router.push(`/dashboard/receivables/${item.id}`)}>
-                                                <Eye className="mr-2 h-4 w-4" /> View Details
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem disabled><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" disabled>
-                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </TableCell>
-                            </TableRow>
-                        )
-                    })}
+                    {sortedReceivables.map(item => (
+                         <ReceivableRow 
+                            key={item.id} 
+                            item={item} 
+                            vendor={vendorsMap[item.vendorId]}
+                            onRowClick={() => setOpenRow(openRow === item.id ? null : item.id)}
+                        />
+                    ))}
                 </TableBody>
             </Table>
         ) : (
