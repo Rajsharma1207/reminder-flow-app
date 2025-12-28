@@ -234,19 +234,15 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();
 
-  const receivableRef = useMemo(() => {
-      if (!firestore || !receivableId) return null;
-      return doc(firestore, 'receivables', receivableId);
-  }, [firestore, receivableId]);
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(receivableRef);
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(
+    firestore ? doc(firestore, 'receivables', receivableId) : null
+  );
   
   const vendorId = receivable?.vendorId;
   
-  const vendorRef = useMemo(() => {
-    if (!firestore || !user?.uid || !vendorId) return null;
-    return doc(firestore, `users/${user.uid}/vendors/${vendorId}`);
-  }, [firestore, user?.uid, vendorId]);
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorRef);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
+      firestore && user?.uid && vendorId ? doc(firestore, `users/${user.uid}/vendors/${vendorId}`) : null
+  );
 
   const paymentsQuery = useMemo(() => {
     if (!firestore || !user?.uid || !receivableId) return null;
