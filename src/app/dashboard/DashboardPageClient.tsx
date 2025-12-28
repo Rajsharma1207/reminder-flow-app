@@ -174,15 +174,30 @@ export default function DashboardPageClient() {
   paymentsRef.current = allPayments;
 
   useEffect(() => {
-    // Intentionally disabling the AI forecast to prevent app crashes due to API key errors.
-    // The user needs to provide a valid API key to re-enable this feature.
     const fetchForecast = async () => {
-      setIsForecastLoading(true);
-      // Simulating a delay and setting a default state.
-      setTimeout(() => {
-        setForecast({ amount: 0, reasoning: 'AI features disabled. Add a valid API key to enable.' });
+      const payments = paymentsRef.current;
+      if (!payments) {
+        setForecast({ amount: 0, reasoning: 'No payment data available.' });
         setIsForecastLoading(false);
-      }, 500);
+        return;
+      }
+      setIsForecastLoading(true);
+      try {
+        const historicalPayments = payments.map(p => ({
+          date: p.paymentDate,
+          amount: p.amount,
+        }));
+        const result = await forecastRevenue({ historicalPayments });
+        setForecast(result);
+      } catch (e: any) {
+        console.error('Error fetching revenue forecast:', e);
+        setForecast({
+          amount: 0,
+          reasoning: e.message || 'Could not fetch forecast.',
+        });
+      } finally {
+        setIsForecastLoading(false);
+      }
     };
     fetchForecast();
   }, []);
