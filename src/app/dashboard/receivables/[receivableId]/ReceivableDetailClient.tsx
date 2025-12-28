@@ -243,16 +243,13 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();
 
-  const receivableRef = useMemo(() => {
-    if (!firestore || !receivableId) return null;
-    return doc(firestore, 'receivables', receivableId);
-  }, [firestore, receivableId]);
+  const receivableRef = doc(firestore, 'receivables', receivableId);
   const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(receivableRef);
   
   const vendorId = receivable?.vendorId;
   const vendorRef = useMemo(() => {
-      if(!firestore || !user?.uid || !vendorId) return null;
-      return doc(firestore, `users/${user.uid}/vendors/${vendorId}`);
+    if (!firestore || !user?.uid || !vendorId) return null;
+    return doc(firestore, `users/${user.uid}/vendors/${vendorId}`);
   }, [firestore, user?.uid, vendorId]);
   const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorRef);
 
@@ -457,18 +454,21 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
             </TableHeader>
             <TableBody>
               {historyItems.length > 0 ? historyItems.map(item => {
-                const isReceipt = item.type === 'Payment Receipt' || item.type === 'Invoice';
-                const isPayment = item.type === 'Payment Made' || item.type === 'Bill';
+                const isPayment = item.type === 'Payment Receipt' || item.type === 'Payment Made';
+                const isInitial = item.type === 'Invoice' || item.type === 'Bill';
                 
+                const isInflow = item.type === 'Payment Receipt' || item.type === 'Invoice';
+                const isOutflow = item.type === 'Payment Made' || item.type === 'Bill';
+
                 return (
                     <TableRow key={item.id}>
                         <TableCell className='font-medium'>{format(parseISO(item.date), 'PPP')}</TableCell>
                         <TableCell>
-                            <Badge variant="outline" className={cn(isReceipt ? 'text-green-600 border-green-500/50' : 'text-red-600 border-red-500/50')}>{item.type}</Badge>
+                            <Badge variant="outline" className={cn(isInflow ? 'text-green-600 border-green-500/50' : 'text-red-600 border-red-500/50')}>{item.type}</Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{item.notes || '-'}</TableCell>
-                        <TableCell className={cn("text-right font-mono", isReceipt && 'text-green-600', isPayment && 'text-red-600')}>
-                            {isReceipt ? '+' : '-'}${item.amount.toLocaleString()}
+                        <TableCell className={cn("text-right font-mono", isInflow && 'text-green-600', isOutflow && 'text-red-600')}>
+                            {isInflow ? '+' : '-'}${item.amount.toLocaleString()}
                         </TableCell>
                     </TableRow>
                 )
