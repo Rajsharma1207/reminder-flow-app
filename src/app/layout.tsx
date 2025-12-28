@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter as FontSans, JetBrains_Mono as FontMono } from 'next/font/google';
+import { PT_Sans as FontSans, Space_Grotesk as FontHeadline } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
@@ -13,12 +13,13 @@ export const metadata: Metadata = {
 
 const fontSans = FontSans({
   subsets: ['latin'],
+  weight: ['400', '700'],
   variable: '--font-sans',
 });
 
-const fontMono = FontMono({
+const fontHeadline = FontHeadline({
   subsets: ['latin'],
-  variable: '--font-mono',
+  variable: '--font-headline',
 });
 
 export default function RootLayout({
@@ -32,7 +33,7 @@ export default function RootLayout({
         className={cn(
           'font-sans antialiased',
           fontSans.variable,
-          fontMono.variable
+          fontHeadline.variable
         )}
       >
         <ThemeProvider
