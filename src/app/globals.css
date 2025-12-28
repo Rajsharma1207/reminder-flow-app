@@ -110,6 +110,160 @@
     --shadow-xl: 0px 1px 2px 0px hsl(0 0% 0% / 0.18), 0px 8px 10px -1px hsl(0 0% 0% / 0.18);
     --shadow-2xl: 0px 1px 2px 0px hsl(0 0% 0% / 0.45);
   }
+
+  .theme-ocean {
+    --background: hsl(210 40% 98%);
+    --foreground: hsl(210 40% 9%);
+    --card: hsl(210 40% 100%);
+    --card-foreground: hsl(210 40% 9%);
+    --popover: hsl(210 40% 100%);
+    --popover-foreground: hsl(210 40% 9%);
+    --primary: hsl(210 40% 40%);
+    --primary-foreground: hsl(210 40% 98%);
+    --secondary: hsl(210 40% 90%);
+    --secondary-foreground: hsl(210 40% 20%);
+    --muted: hsl(210 40% 95%);
+    --muted-foreground: hsl(210 30% 55%);
+    --accent: hsl(210 40% 80%);
+    --accent-foreground: hsl(210 40% 15%);
+    --destructive: hsl(0 84% 60%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(210 40% 85%);
+    --input: hsl(210 40% 90%);
+    --ring: hsl(210 40% 40%);
+  }
+
+  .dark.theme-ocean {
+    --background: hsl(210 20% 12%);
+    --foreground: hsl(210 40% 98%);
+    --card: hsl(210 20% 15%);
+    --card-foreground: hsl(210 40% 98%);
+    --popover: hsl(210 20% 15%);
+    --popover-foreground: hsl(210 40% 98%);
+    --primary: hsl(210 40% 70%);
+    --primary-foreground: hsl(210 40% 9%);
+    --secondary: hsl(210 20% 25%);
+    --secondary-foreground: hsl(210 40% 90%);
+    --muted: hsl(210 20% 20%);
+    --muted-foreground: hsl(210 30% 70%);
+    --accent: hsl(210 20% 30%);
+    --accent-foreground: hsl(210 40% 95%);
+    --destructive: hsl(0 62% 50%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(210 20% 30%);
+    --input: hsl(210 20% 25%);
+    --ring: hsl(210 40% 70%);
+  }
+
+  .theme-forest {
+    --background: hsl(120 15% 98%);
+    --foreground: hsl(120 20% 9%);
+    --card: hsl(120 15% 100%);
+    --card-foreground: hsl(120 20% 9%);
+    --popover: hsl(120 15% 100%);
+    --popover-foreground: hsl(120 20% 9%);
+    --primary: hsl(120 35% 40%);
+    --primary-foreground: hsl(120 15% 98%);
+    --secondary: hsl(120 15% 90%);
+    --secondary-foreground: hsl(120 15% 20%);
+    --muted: hsl(120 15% 95%);
+    --muted-foreground: hsl(120 10% 55%);
+    --accent: hsl(120 15% 80%);
+    --accent-foreground: hsl(120 15% 15%);
+    --destructive: hsl(0 84% 60%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(120 15% 85%);
+    --input: hsl(120 15% 90%);
+    --ring: hsl(120 35% 40%);
+  }
+
+  .dark.theme-forest {
+    --background: hsl(120 15% 12%);
+    --foreground: hsl(120 15% 98%);
+    --card: hsl(120 15% 15%);
+    --card-foreground: hsl(120 15% 98%);
+    --popover: hsl(120 15% 15%);
+    --popover-foreground: hsl(120 15% 98%);
+    --primary: hsl(120 35% 60%);
+    --primary-foreground: hsl(120 20% 9%);
+    --secondary: hsl(120 10% 25%);
+    --secondary-foreground: hsl(120 10% 90%);
+    --muted: hsl(120 10% 20%);
+    --muted-foreground: hsl(120 10% 70%);
+    --accent: hsl(120 10% 30%);
+    --accent-foreground: hsl(120 10% 95%);
+    --destructive: hsl(0 62% 50%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(120 10% 30%);
+    --input: hsl(120 10% 25%);
+    --ring: hsl(120 35% 60%);
+  }
+  
+  .theme-sunset {
+    --background: hsl(30 40% 98%);
+    --foreground: hsl(30 30% 9%);
+    --card: hsl(30 40% 100%);
+    --card-foreground: hsl(30 30% 9%);
+    --popover: hsl(30 40% 100%);
+    --popover-foreground: hsl(30 30% 9%);
+    --primary: hsl(30 80% 50%);
+    --primary-foreground: hsl(30 40% 98%);
+    --secondary: hsl(30 30% 90%);
+    --secondary-foreground: hsl(30 20% 20%);
+    --muted: hsl(30 30% 95%);
+    --muted-foreground: hsl(30 20% 55%);
+    --accent: hsl(30 30% 80%);
+    --accent-foreground: hsl(30 20% 15%);
+    --destructive: hsl(0 84% 60%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(30 30% 85%);
+    --input: hsl(30 30% 90%);
+    --ring: hsl(30 80% 50%);
+  }
+
+  .dark.theme-sunset {
+    --background: hsl(30 10% 12%);
+    --foreground: hsl(30 20% 98%);
+    --card: hsl(30 10% 15%);
+    --card-foreground: hsl(30 20% 98%);
+    --popover: hsl(30 10% 15%);
+    --popover-foreground: hsl(30 20% 98%);
+    --primary: hsl(30 70% 60%);
+    --primary-foreground: hsl(30 20% 9%);
+    --secondary: hsl(30 8% 25%);
+    --secondary-foreground: hsl(30 15% 90%);
+    --muted: hsl(30 8% 20%);
+    --muted-foreground: hsl(30 15% 70%);
+    --accent: hsl(30 8% 30%);
+    --accent-foreground: hsl(30 15% 95%);
+    --destructive: hsl(0 62% 50%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(30 8% 30%);
+    --input: hsl(30 8% 25%);
+    --ring: hsl(30 70% 60%);
+  }
+
+  .theme-matrix {
+    --background: hsl(150 100% 4%);
+    --foreground: hsl(150 80% 70%);
+    --card: hsl(150 80% 8%);
+    --card-foreground: hsl(150 80% 70%);
+    --popover: hsl(150 80% 8%);
+    --popover-foreground: hsl(150 80% 70%);
+    --primary: hsl(150 100% 50%);
+    --primary-foreground: hsl(150 100% 4%);
+    --secondary: hsl(150 50% 15%);
+    --secondary-foreground: hsl(150 80% 80%);
+    --muted: hsl(150 50% 12%);
+    --muted-foreground: hsl(150 60% 50%);
+    --accent: hsl(150 60% 25%);
+    --accent-foreground: hsl(150 80% 90%);
+    --destructive: hsl(0 100% 50%);
+    --destructive-foreground: hsl(0 0% 98%);
+    --border: hsl(150 70% 20%);
+    --input: hsl(150 50% 15%);
+    --ring: hsl(150 100% 50%);
+  }
 }
 
 @theme inline {

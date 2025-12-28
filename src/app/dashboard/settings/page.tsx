@@ -3,7 +3,6 @@
 
 import { Suspense } from "react";
 import SettingsPageClient, { SettingsSkeleton } from "./SettingsPageClient";
-import { ThemeToggle } from "@/components/ThemeToggle";
 
 
 export default async function SettingsPage() {
@@ -17,7 +16,6 @@ export default async function SettingsPage() {
                     Manage your account and application settings.
                 </p>
                 </div>
-                <ThemeToggle />
             </header>
 
             <Suspense fallback={<SettingsSkeleton />}>

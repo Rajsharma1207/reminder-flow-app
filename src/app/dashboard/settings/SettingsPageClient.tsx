@@ -20,7 +20,7 @@ import type { MessageLog, Vendor, UserProfile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { addDays, format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { ThemeSelector } from './ThemeSelector';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -330,6 +330,16 @@ export default function SettingsPageClient() {
                       </SelectContent>
                   </Select>
               </div>
+          </CardContent>
+      </Card>
+      
+      <Card>
+          <CardHeader>
+              <CardTitle>Theme</CardTitle>
+              <CardDescription>Customize the look and feel of the application.</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <ThemeSelector />
           </CardContent>
       </Card>
 
