@@ -23,7 +23,7 @@ export function useDoc<T = DocumentData>(
   useEffect(() => {
     // Do not proceed if the ref could not be constructed.
     if (!ref) {
-      setLoading(true);
+      setLoading(true); // Keep loading state until a valid ref is provided
       setData(null);
       return;
     }

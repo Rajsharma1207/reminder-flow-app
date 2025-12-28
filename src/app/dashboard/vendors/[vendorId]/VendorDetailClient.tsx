@@ -129,10 +129,12 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   
   const allPaymentsQuery = useMemo(() => {
     if (!firestore || !user?.uid || receivableIds.length === 0) return null;
+    // Firestore 'in' queries are limited to 30 elements. We take the first 30.
+    const limitedReceivableIds = receivableIds.length > 30 ? receivableIds.slice(0, 30) : receivableIds;
     return query(
         collection(firestore, 'payments'),
         where('ownerUid', '==', user.uid),
-        where('receivableId', 'in', receivableIds.slice(0, 30))
+        where('receivableId', 'in', limitedReceivableIds)
     );
   }, [firestore, user?.uid, receivableIds]);
   const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(allPaymentsQuery);
@@ -145,7 +147,6 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   }
 
   // If, after loading, the vendor is still not found, trigger a 404.
-  // This is now safe because the useDoc hook will wait for a valid path.
   if (!vendor) {
       notFound();
   }
