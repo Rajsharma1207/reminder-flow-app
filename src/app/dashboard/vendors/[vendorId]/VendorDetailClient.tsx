@@ -51,20 +51,23 @@ import { notFound, useRouter } from 'next/navigation';
 import { query, collection, where, doc } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
-  Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
-  Scheduled:
-    'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
-  Delivered:
-    'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-  Read: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
-  Failed:
-    'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    // Receivable/Payable Statuses
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
     Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-    Payment: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
+    
+    // Payment Types
+    'Payment Receipt': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    Payment: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+
+    // Message Log Statuses
+    Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    Scheduled: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    Delivered: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Read: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
+    Failed: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
 const channelIcons = {
@@ -75,7 +78,7 @@ const channelIcons = {
 
 type ActivityItem = {
     id: string;
-    type: 'Invoice' | 'Payment' | 'Bill';
+    type: 'Receivable' | 'Payable' | 'Payment Receipt' | 'Payment';
     date: string;
     description: string;
     amount: number;
@@ -152,14 +155,14 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   }
   
   const { totalInflow, totalOutflow, netPosition } = (() => {
-      if (!allReceivables || !allPayments) return { totalInflow: 0, totalOutflow: 0, netPosition: 0 };
+      if (!allReceivables) return { totalInflow: 0, totalOutflow: 0, netPosition: 0 };
       
-      const inflow = allPayments
-          .filter(p => allReceivables.find(r => r.id === p.receivableId)?.type === 'RECEIVABLE')
+      const inflow = allReceivables
+          .filter(r => r.type === 'RECEIVABLE')
           .reduce((acc, item) => acc + item.amount, 0);
 
-      const outflow = allPayments
-            .filter(p => allReceivables.find(r => r.id === p.receivableId)?.type === 'PAYABLE')
+      const outflow = allReceivables
+            .filter(r => r.type === 'PAYABLE')
             .reduce((acc, item) => acc + item.amount, 0);
 
       return {
@@ -176,8 +179,8 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
 
     const receivableItems: ActivityItem[] = receivables.map(r => ({
         id: r.id,
-        type: r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill',
-        date: r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : r.dueDate,
+        type: r.type,
+        date: r.dueDate,
         description: `${r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill'} #${r.invoiceId}`,
         amount: r.amount,
         status: r.status,
@@ -187,13 +190,14 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
 
     const paymentItems: ActivityItem[] = payments.map(p => {
         const parentReceivable = receivables.find(r => r.id === p.receivableId);
+        const type = parentReceivable?.type === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment';
         return {
             id: p.id,
-            type: 'Payment',
+            type: type,
             date: p.paymentDate,
             description: `Payment for Invoice #${parentReceivable?.invoiceId || 'N/A'}`,
             amount: p.amount,
-            status: 'Payment',
+            status: type, // Status is the type itself for payments
             notes: p.notes,
             receivableId: p.receivableId,
         };
@@ -276,7 +280,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
         <div className="grid md:grid-cols-3 gap-8">
             <Card>
                 <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Inflow</CardTitle>
+                    <CardTitle className='text-sm font-medium'>Total Receivables</CardTitle>
                     <TrendingUp className='h-4 w-4 text-green-500' />
                 </CardHeader>
                 <CardContent>
@@ -285,7 +289,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
             </Card>
              <Card>
                 <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Outflow</CardTitle>
+                    <CardTitle className='text-sm font-medium'>Total Payables</CardTitle>
                     <TrendingDown className='h-4 w-4 text-red-500' />
                 </CardHeader>
                 <CardContent>
@@ -341,11 +345,15 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {activityItems.length > 0 ? activityItems.map(item => (
+                {activityItems.length > 0 ? activityItems.map(item => {
+                  const isSettlement = item.type === 'Payment Receipt';
+                  const isInflow = item.type === 'Receivable';
+                  const isOutflow = item.type === 'Payable' || item.type === 'Payment';
+                  return (
                   <TableRow key={`${item.type}-${item.id}`} onClick={() => router.push(`/dashboard/receivables/${item.receivableId}`)} className="cursor-pointer">
                     <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
                     <TableCell>
-                        <Badge variant={item.type === 'Payment' ? 'secondary' : (item.type === 'Invoice' ? 'default' : 'destructive')} className="capitalize border-none">
+                        <Badge variant="outline" className={cn(statusStyles[item.type])}>
                             {item.type}
                         </Badge>
                     </TableCell>
@@ -358,11 +366,16 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                         {item.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className={cn("text-right font-mono font-medium", item.type === 'Payment' && 'text-green-600 dark:text-green-400')}>
-                      {item.type === 'Payment' ? '+' : ''}${item.amount.toLocaleString()}
+                    <TableCell className={cn(
+                        "text-right font-mono font-medium",
+                        isInflow && 'text-green-600 dark:text-green-400',
+                        isOutflow && 'text-red-600 dark:text-red-400',
+                        isSettlement && 'text-blue-600 dark:text-blue-400',
+                    )}>
+                      {isInflow ? '+' : isOutflow ? '-' : ''}${item.amount.toLocaleString()}
                     </TableCell>
                   </TableRow>
-                )) : (
+                )}) : (
                     <TableRow>
                         <TableCell colSpan={5} className="h-24 text-center">
                             No transactions found for this vendor.
@@ -376,3 +389,5 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     </>
   );
 }
+
+    

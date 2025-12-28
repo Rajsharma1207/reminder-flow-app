@@ -38,11 +38,18 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { notFound } from 'next/navigation';
 
 const statusStyles: { [key: string]: string } = {
+    // Receivable/Payable Statuses
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
     Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+
+    // Transaction History Types
+    Invoice: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Bill: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    'Payment Receipt': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    'Payment Made': 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
 
@@ -243,12 +250,14 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();
 
-  const receivableRef = doc(firestore, 'receivables', receivableId);
-  const { data: receivable, loading: receivableLoading, error: receivableError } = useDoc<Receivable>(receivableRef);
+  const { data: receivable, loading: receivableLoading, error: receivableError } = useDoc<Receivable>(
+    firestore ? doc(firestore, 'receivables', receivableId) : null
+  );
   
   const vendorId = receivable?.vendorId;
-  const vendorRef = vendorId ? doc(firestore, `users/${user?.uid}/vendors/${vendorId}`) : null;
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorRef);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
+    firestore && user && vendorId ? doc(firestore, `users/${user.uid}/vendors/${vendorId}`) : null
+  );
 
   const paymentsQuery = useMemo(() => {
     if (!firestore || !user?.uid || !receivableId) return null;
@@ -456,20 +465,26 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
             </TableHeader>
             <TableBody>
               {historyItems.length > 0 ? historyItems.map(item => {
-                const isInflow = item.type === 'Invoice' || item.type === 'Payment Receipt';
+                const isSettlement = item.type === 'Payment Receipt';
+                const isInflow = item.type === 'Invoice';
                 const isOutflow = item.type === 'Bill' || item.type === 'Payment Made';
 
                 return (
                     <TableRow key={item.id}>
                         <TableCell className='font-medium'>{format(parseISO(item.date), 'PPP')}</TableCell>
                         <TableCell>
-                            <Badge variant="outline" className={cn(isInflow ? 'text-green-600 border-green-500/50 bg-green-50' : 'text-red-600 border-red-500/50 bg-red-50')}>
+                            <Badge variant="outline" className={cn(statusStyles[item.type])}>
                                 {item.type}
                             </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{item.notes || '-'}</TableCell>
-                        <TableCell className={cn("text-right font-mono", isInflow && 'text-green-600', isOutflow && 'text-red-600')}>
-                            {isInflow ? '+' : '-'}${item.amount.toLocaleString()}
+                        <TableCell className={cn(
+                            "text-right font-mono", 
+                            isInflow && 'text-green-600', 
+                            isOutflow && 'text-red-600',
+                            isSettlement && 'text-blue-600'
+                        )}>
+                            {isInflow ? '+' : (isOutflow ? '-' : '')}${item.amount.toLocaleString()}
                         </TableCell>
                     </TableRow>
                 )
@@ -487,3 +502,5 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
     </main>
   );
 }
+
+    

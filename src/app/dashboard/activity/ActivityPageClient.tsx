@@ -17,14 +17,18 @@ import { useVendor } from '@/contexts/VendorContext';
 import { collection, query, where } from 'firebase/firestore';
 
 const statusStyles: { [key: string]: string } = {
+    // Receivable/Payable Statuses
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
-    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 darktext-green-300',
-    // Corrected styles for payment types
-    'Payment Receipt': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300', // Neutral blue-gray for settlement
-    Payment: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300', // Red for outflow
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+
+    // Standalone Transaction Types for Badges
+    'Payment Receipt': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    'Payment': 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+
+    // Message Log Statuses
     Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Scheduled: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
     Delivered: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
@@ -192,7 +196,7 @@ export default function ActivityPageClient() {
             const matchesType = typeFilter === 'all' || 
                 (typeFilter === 'receivable' && (item.type === 'Receivable' || item.type === 'Payable')) ||
                 (typeFilter === 'payment' && (item.type === 'Payment' || item.type === 'Payment Receipt')) ||
-                item.type === 'Message';
+                (typeFilter === 'message' && item.type === 'Message');
             
             const matchesSearch = searchTerm === '' || 
                 item.vendorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -297,3 +301,5 @@ export default function ActivityPageClient() {
         </Card>
     )
 }
+
+    

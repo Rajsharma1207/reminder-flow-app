@@ -193,6 +193,7 @@ export default function LedgerPageClient() {
     receivables.forEach(item => {
         if (!ledgerMap[item.vendorId]) return;
 
+        // Total business value, not cash flow
         if (item.type === 'RECEIVABLE') {
             ledgerMap[item.vendorId].totalInflow += item.amount;
         } else if (item.type === 'PAYABLE') {
@@ -242,7 +243,7 @@ export default function LedgerPageClient() {
             <CardHeader>
                 <CardTitle>Vendor Statements</CardTitle>
                 <CardDescription>
-                Click on a vendor to see their detailed transaction history.
+                A vendor-wise summary of the total business value of your receivables and payables.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -250,8 +251,8 @@ export default function LedgerPageClient() {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Vendor</TableHead>
-                            <TableHead>Total Inflow</TableHead>
-                            <TableHead>Total Outflow</TableHead>
+                            <TableHead>Total Receivables</TableHead>
+                            <TableHead>Total Payables</TableHead>
                             <TableHead>Net Position</TableHead>
                             <TableHead className="w-[80px] text-right">Actions</TableHead>
                         </TableRow>
@@ -296,3 +297,5 @@ export default function LedgerPageClient() {
     </>
   );
 }
+
+    
