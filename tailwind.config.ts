@@ -13,8 +13,6 @@ export default {
         sans: ['var(--font-sans)'],
         serif: ['var(--font-serif)'],
         mono: ['var(--font-mono)'],
-        headline: ['var(--font-serif)'],
-        body: ['var(--font-sans)'],
       },
       colors: {
         background: 'hsl(var(--background))',
