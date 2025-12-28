@@ -136,19 +136,19 @@ export default function OnboardingClient() {
       case 1:
         return (
              <div className="space-y-4">
-                <Button variant="outline" className="w-full h-24 flex flex-col items-start p-4 text-left" onClick={() => handleTypeSelect('INDIVIDUAL')}>
+                <Button variant="outline" className="w-full h-auto flex flex-col items-start p-4 text-left" onClick={() => handleTypeSelect('INDIVIDUAL')}>
                     <div className="flex items-center gap-3">
                         <User className="h-6 w-6 text-primary" />
                         <span className="text-lg font-semibold">Individual</span>
                     </div>
-                    <p className="text-muted-foreground text-sm mt-1">For personal freelancers, landlords, and individuals managing their own finances.</p>
+                    <p className="text-muted-foreground text-sm mt-1 whitespace-normal">For personal freelancers, landlords, and individuals managing their own finances.</p>
                 </Button>
-                <Button variant="outline" className="w-full h-24 flex flex-col items-start p-4 text-left" onClick={() => handleTypeSelect('BUSINESS')}>
+                <Button variant="outline" className="w-full h-auto flex flex-col items-start p-4 text-left" onClick={() => handleTypeSelect('BUSINESS')}>
                      <div className="flex items-center gap-3">
                         <Building className="h-6 w-6 text-primary" />
                         <span className="text-lg font-semibold">Business</span>
                     </div>
-                     <p className="text-muted-foreground text-sm mt-1">For registered businesses, agencies, and companies with formal accounting.</p>
+                     <p className="text-muted-foreground text-sm mt-1 whitespace-normal">For registered businesses, agencies, and companies with formal accounting.</p>
                 </Button>
             </div>
         );
