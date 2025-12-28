@@ -21,7 +21,7 @@ const statusStyles: { [key: string]: string } = {
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
-    Payment: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    Payment: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300', // Making payment a green event
     Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Scheduled: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -143,16 +143,20 @@ export default function ActivityPageClient() {
             original: r,
         }));
         
-        const paymentItems: ActivityItem[] = allPayments.map(p => ({
-            id: p.id,
-            type: 'Payment',
-            date: p.paymentDate,
-            vendorName: vendorsMap[receivablesMap[p.receivableId]?.vendorId]?.name || 'Unknown',
-            description: 'Payment recorded.',
-            amount: p.amount,
-            status: 'Payment',
-            original: p,
-        }));
+        const paymentItems: ActivityItem[] = allPayments.map(p => {
+            const parentReceivable = receivablesMap[p.receivableId];
+            const isPayablePayment = parentReceivable?.type === 'PAYABLE';
+            return {
+                id: p.id,
+                type: 'Payment',
+                date: p.paymentDate,
+                vendorName: vendorsMap[parentReceivable?.vendorId]?.name || 'Unknown',
+                description: isPayablePayment ? 'Bill payment made.' : 'Payment received.',
+                amount: p.amount,
+                status: 'Payment',
+                original: p,
+            };
+        });
 
         const messageItems: ActivityItem[] = messageLogs.map(m => ({
             id: m.id,
@@ -238,8 +242,10 @@ export default function ActivityPageClient() {
                     {filteredActivity.length > 0 ? filteredActivity.map(item => {
                         const TypeIcon = typeIcons[item.type];
                         
-                        const isInflow = item.type === 'Receivable';
-                        const isOutflow = item.type === 'Payable' || item.type === 'Payment';
+                        // Determine if it's an inflow (green) or outflow (red)
+                        const parentReceivable = item.type === 'Payment' ? receivablesMap[(item.original as Payment).receivableId] : null;
+                        const isInflow = item.type === 'Receivable' || (item.type === 'Payment' && parentReceivable?.type === 'RECEIVABLE');
+                        const isOutflow = item.type === 'Payable' || (item.type === 'Payment' && parentReceivable?.type === 'PAYABLE');
 
                         return (
                             <TableRow key={`${item.type}-${item.id}`}>
@@ -278,3 +284,5 @@ export default function ActivityPageClient() {
         </Card>
     )
 }
+
+    

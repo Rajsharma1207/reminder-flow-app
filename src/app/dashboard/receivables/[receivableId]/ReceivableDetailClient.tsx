@@ -454,17 +454,16 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
             </TableHeader>
             <TableBody>
               {historyItems.length > 0 ? historyItems.map(item => {
-                const isPayment = item.type === 'Payment Receipt' || item.type === 'Payment Made';
-                const isInitial = item.type === 'Invoice' || item.type === 'Bill';
-                
-                const isInflow = item.type === 'Payment Receipt' || item.type === 'Invoice';
-                const isOutflow = item.type === 'Payment Made' || item.type === 'Bill';
+                const isInflow = item.type === 'Invoice' || item.type === 'Payment Receipt';
+                const isOutflow = item.type === 'Bill' || item.type === 'Payment Made';
 
                 return (
                     <TableRow key={item.id}>
                         <TableCell className='font-medium'>{format(parseISO(item.date), 'PPP')}</TableCell>
                         <TableCell>
-                            <Badge variant="outline" className={cn(isInflow ? 'text-green-600 border-green-500/50' : 'text-red-600 border-red-500/50')}>{item.type}</Badge>
+                            <Badge variant="outline" className={cn(isInflow ? 'text-green-600 border-green-500/50 bg-green-50' : 'text-red-600 border-red-500/50 bg-red-50')}>
+                                {item.type}
+                            </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground">{item.notes || '-'}</TableCell>
                         <TableCell className={cn("text-right font-mono", isInflow && 'text-green-600', isOutflow && 'text-red-600')}>
@@ -486,3 +485,5 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
     </main>
   );
 }
+
+    
