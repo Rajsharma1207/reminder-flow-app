@@ -1,6 +1,6 @@
 
 import type { Metadata } from 'next';
-import { Inter, Source_Serif_4, JetBrains_Mono } from 'next/font/google';
+import { Poppins, Libre_Baskerville, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
@@ -12,19 +12,22 @@ export const metadata: Metadata = {
   description: 'Automated Sales Tracking & Reminders',
 };
 
-const fontSans = Inter({
+const fontSans = Poppins({
   subsets: ['latin'],
   variable: '--font-sans',
+  weight: ['400', '500', '600', '700'],
 });
 
-const fontSerif = Source_Serif_4({
+const fontSerif = Libre_Baskerville({
   subsets: ['latin'],
   variable: '--font-serif',
+  weight: ['400', '700'],
 });
 
-const fontMono = JetBrains_Mono({
+const fontMono = IBM_Plex_Mono({
   subsets: ['latin'],
   variable: '--font-mono',
+  weight: ['400', '500', '600'],
 });
 
 export default function RootLayout({
