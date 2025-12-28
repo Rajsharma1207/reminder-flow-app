@@ -13,8 +13,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -23,6 +21,7 @@ import { useUser, useFirebase, useUserProfile } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 const individualSchema = z.object({
@@ -48,6 +47,87 @@ const formSchema = z.union([individualSchema, businessSchema]);
 
 type FormData = z.infer<typeof formSchema>;
 
+
+function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (date?: Date) => void }) {
+    const currentYear = new Date().getFullYear();
+    const [day, setDay] = useState<string>(value ? String(value.getDate()) : '');
+    const [month, setMonth] = useState<string>(value ? String(value.getMonth()) : '');
+    const [year, setYear] = useState<string>(value ? String(value.getFullYear()) : '');
+
+    const years = Array.from({ length: 101 }, (_, i) => currentYear - i);
+    const months = Array.from({ length: 12 }, (_, i) => ({
+        value: String(i),
+        label: new Date(0, i).toLocaleString('default', { month: 'long' }),
+    }));
+    
+    const daysInMonth = useMemo(() => {
+        if (month && year) {
+            return new Date(Number(year), Number(month) + 1, 0).getDate();
+        }
+        return 31;
+    }, [month, year]);
+
+    useEffect(() => {
+        if (day && month && year) {
+            const newDate = new Date(Number(year), Number(month), Number(day));
+            onChange(newDate);
+        } else {
+            onChange(undefined);
+        }
+    }, [day, month, year, onChange]);
+    
+    useEffect(() => {
+        // If the current day is invalid for the new month/year, reset it.
+        if (Number(day) > daysInMonth) {
+            setDay('');
+        }
+    }, [daysInMonth, day]);
+
+    return (
+        <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-2">
+                <Label htmlFor="dob-month">Month</Label>
+                <Select value={month} onValueChange={setMonth}>
+                    <SelectTrigger id="dob-month">
+                        <SelectValue placeholder="Month" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {months.map(m => (
+                            <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="dob-day">Day</Label>
+                <Select value={day} onValueChange={setDay} disabled={!month || !year}>
+                    <SelectTrigger id="dob-day">
+                        <SelectValue placeholder="Day" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => (
+                            <SelectItem key={d} value={String(d)}>{d}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="dob-year">Year</Label>
+                 <Select value={year} onValueChange={setYear}>
+                    <SelectTrigger id="dob-year">
+                        <SelectValue placeholder="Year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {years.map(y => (
+                            <SelectItem key={y} value={String(y)}>{y}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+        </div>
+    )
+}
+
 export default function OnboardingClient() {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
@@ -61,7 +141,7 @@ export default function OnboardingClient() {
 
   const currentSchema = accountType === 'BUSINESS' ? businessSchema : individualSchema;
 
-  const { control, handleSubmit, watch, formState: { errors } } = useForm({
+  const { control, handleSubmit, watch, formState: { errors }, setValue } = useForm({
     resolver: zodResolver(currentSchema),
     defaultValues: {
       displayName: profile?.displayName || user?.displayName || '',
@@ -176,41 +256,19 @@ export default function OnboardingClient() {
                             </div>
                         )}
                         />
-                        <Controller
-                        name="dateOfBirth"
-                        control={control}
-                        render={({ field }) => (
-                            <div className="space-y-2">
-                                <Label htmlFor="dateOfBirth">Date of Birth (Optional)</Label>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                    <Button
-                                        variant={"outline"}
-                                        id="dateOfBirth"
-                                        className={cn(
-                                        "w-full justify-start text-left font-normal",
-                                        !field.value && "text-muted-foreground"
-                                        )}
-                                    >
-                                        <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                                    </Button>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0">
-                                        <Calendar
-                                            mode="single"
-                                            selected={field.value as any}
-                                            onSelect={field.onChange}
-                                            captionLayout="dropdown-buttons"
-                                            fromYear={1950}
-                                            toYear={new Date().getFullYear() - 18}
-                                            initialFocus
-                                        />
-                                    </PopoverContent>
-                                </Popover>
+                         <Controller
+                            name="dateOfBirth"
+                            control={control}
+                            render={({ field }) => (
+                                <div className="space-y-2">
+                                <Label>Date of Birth (Optional)</Label>
+                                <DateOfBirthSelector 
+                                    value={field.value} 
+                                    onChange={field.onChange} 
+                                />
                                 {errors.dateOfBirth && <p className="text-sm text-destructive">{String(errors.dateOfBirth.message)}</p>}
-                            </div>
-                        )}
+                                </div>
+                            )}
                         />
                     </>
                 ) : (
