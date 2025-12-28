@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, Controller } from 'react-hook-form';
@@ -263,8 +263,8 @@ export default function OnboardingClient() {
                                 <div className="space-y-2">
                                 <Label>Date of Birth (Optional)</Label>
                                 <DateOfBirthSelector 
-                                    value={field.value} 
-                                    onChange={field.onChange} 
+                                    value={field.value}
+                                    onChange={useCallback(field.onChange, [field.onChange])}
                                 />
                                 {errors.dateOfBirth && <p className="text-sm text-destructive">{String(errors.dateOfBirth.message)}</p>}
                                 </div>
