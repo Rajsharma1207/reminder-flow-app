@@ -11,6 +11,7 @@ const themes = [
   { name: 'Forest', class: 'theme-forest', colors: ['#2E4233', '#F0F3F0', '#7A8C7F', '#57755C'] },
   { name: 'Sunset', class: 'theme-sunset', colors: ['#5C3D2E', '#FDF8F5', '#A58E80', '#E57C3E'] },
   { name: 'Matrix', class: 'theme-matrix', colors: ['#0D1A13', '#7DF9AB', '#2F5C41', '#3DCC79'] },
+  { name: 'Elegant Luxury', class: 'theme-elegant-luxury', colors: ['#7D6D63', '#FAF8F7', '#D3C4B5', '#A98870'] },
 ];
 
 export function ThemeSelector() {
