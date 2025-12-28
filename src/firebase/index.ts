@@ -2,18 +2,17 @@
 'use client';
 
 import { initializeApp, getApp, getApps, type FirebaseApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 import { firebaseConfig } from './config';
 
-// Initialize Firebase
-// We use a function to avoid initializing the app multiple times.
-let firebaseApp: FirebaseApp;
-export const initializeFirebase = () => {
-  if (!getApps().length) {
-    firebaseApp = initializeApp(firebaseConfig);
-  } else {
-    firebaseApp = getApp();
+// This function initializes and returns the Firebase app instance.
+// It ensures that the app is initialized only once.
+export const initializeFirebase = (): FirebaseApp => {
+  if (getApps().length) {
+    return getApp();
   }
-  return firebaseApp;
+  return initializeApp(firebaseConfig);
 };
 
 // Export hooks and providers

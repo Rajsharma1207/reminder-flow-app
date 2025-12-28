@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase/firestore';
 
 // A hook that returns memoized instances of Firebase services.
 export function useFirebase() {
-  const app = useMemo(initializeFirebase, []);
+  const app = useMemo(() => initializeFirebase(), []);
   const auth = useMemo(() => getAuth(app), [app]);
   const firestore = useMemo(() => getFirestore(app), [app]);
 
