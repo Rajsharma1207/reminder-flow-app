@@ -42,7 +42,7 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                     className="w-full justify-between font-normal"
                     disabled={loading}
                 >
-                    {selectedVendor ? (
+                    {loading ? 'Loading vendors...' : selectedVendor ? (
                         <div className="flex items-center gap-2">
                              <Avatar className="h-6 w-6">
                                 <AvatarImage src={`https://i.pravatar.cc/150?u=${selectedVendor.name}`} alt={selectedVendor.name} />

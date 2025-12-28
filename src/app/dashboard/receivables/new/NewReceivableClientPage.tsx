@@ -350,7 +350,7 @@ export default function NewReceivableClientPage() {
                         <VendorSelector
                             vendors={vendors || []}
                             selectedVendorId={vendorId}
-                            onSelectVendor={(id) => { setVendorId(id); setLinkedInvoiceId(''); setSelectedInvoiceForPayment(null); }}
+                            onSelectVendor={setVendorId}
                             loading={isFormLoading}
                         />
                     </div>
