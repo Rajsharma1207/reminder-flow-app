@@ -49,7 +49,6 @@ export default function RootLayout({
           attribute="class"
           defaultTheme="light"
           enableSystem={false}
-          forcedTheme="light"
         >
           <FirebaseClientProvider>
             {children}
