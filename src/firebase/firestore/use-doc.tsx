@@ -20,15 +20,19 @@ export function useDoc<T = DocumentData>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   
+  // The path string of the reference is stable across renders, unlike the object itself.
+  const path = ref?.path;
+
   useEffect(() => {
-    // Do not proceed if the ref could not be constructed.
-    if (!ref) {
-      setLoading(true); // Keep loading state until a valid ref is provided
+    // Do not proceed if the path is not yet available.
+    if (!ref || !path) {
+      setLoading(true); // Keep loading if the ref is not ready
       setData(null);
       return;
     }
 
-    setLoading(true); // Start loading only when we have a valid ref
+    setLoading(true);
+
     const unsubscribe = onSnapshot(
       ref,
       (snapshot) => {
@@ -53,8 +57,9 @@ export function useDoc<T = DocumentData>(
       }
     );
 
+    // The cleanup function will run when the component unmounts or when the path changes.
     return () => unsubscribe();
-  }, [ref]);
+  }, [path]); // Only re-run the effect if the document path changes.
 
   return { data, loading, error };
 }
