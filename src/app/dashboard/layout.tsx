@@ -79,7 +79,7 @@ export default function DashboardLayout({
   // Child components will now handle their own data-loading states.
   return (
     <VendorProvider>
-      <div className={cn("flex min-h-screen w-full bg-muted/40 font-body transition-colors duration-300")}>
+      <div className={cn("flex min-h-screen w-full bg-background font-mono transition-colors duration-300")}>
         <SideNav />
         <div className="flex flex-col flex-1 sm:pl-64">
             <MobileNav />

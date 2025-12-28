@@ -11,7 +11,6 @@ export default {
     extend: {
       fontFamily: {
         sans: ['var(--font-sans)'],
-        serif: ['var(--font-serif)'],
         mono: ['var(--font-mono)'],
       },
       colors: {
@@ -107,15 +106,6 @@ export default {
         'fade-in-scale': 'fade-in-scale 1s ease-in-out forwards',
         'progress-bar': 'progress-bar 2.5s ease-out infinite',
       },
-       boxShadow: {
-        '2xs': 'var(--shadow-2xs)',
-        'xs': 'var(--shadow-xs)',
-        'sm': 'var(--shadow-sm)',
-        'md': 'var(--shadow-md)',
-        'lg': 'var(--shadow-lg)',
-        'xl': 'var(--shadow-xl)',
-        '2xl': 'var(--shadow-2xl)',
-      }
     },
   },
   plugins: [require('tailwindcss-animate')],
