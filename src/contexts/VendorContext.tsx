@@ -1,9 +1,9 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import type { Payment, Receivable, Vendor } from '@/lib/types';
-import { useUser, useFirebase } from '@/firebase';
+import { useUser, useFirebase, useCollection } from '@/firebase';
 import {
   collection,
   addDoc,
@@ -14,7 +14,7 @@ import {
   query,
   where,
   getDocs,
-  onSnapshot,
+  type Firestore,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -34,47 +34,17 @@ const VendorContext = createContext<VendorContextType | undefined>(undefined);
 export function VendorProvider({ children }: { children: ReactNode }) {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [vendorsLoading, setVendorsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  useEffect(() => {
-    // If user is still loading, we are also in a loading state.
-    if (userLoading) {
-      setVendorsLoading(true);
-      return;
-    }
-
-    // If user is done loading but there is no user, or no firestore,
-    // we stop loading and there's no data.
+  const vendorsQuery = useMemo(() => {
     if (!user || !firestore) {
-      setVendors([]);
-      setVendorsLoading(false);
-      return;
+      return null;
     }
+    return query(collection(firestore, `users/${user.uid}/vendors`));
+  }, [user, firestore]);
 
-    const vendorsPath = `users/${user.uid}/vendors`;
-    const q = query(collection(firestore, vendorsPath));
+  const { data: vendors, loading: vendorsLoading } = useCollection<Vendor>(vendorsQuery);
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const vendorDocs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vendor));
-        setVendors(vendorDocs);
-        setVendorsLoading(false); // This is crucial. Always update loading state.
-      },
-      (err) => {
-        console.error(`Error fetching vendors at ${vendorsPath}:`, err);
-        const permissionError = new FirestorePermissionError({ path: vendorsPath, operation: 'list' });
-        errorEmitter.emit('permission-error', permissionError);
-        setVendors([]);
-        setVendorsLoading(false);
-      }
-    );
-
-    // Cleanup subscription on unmount
-    return () => unsubscribe();
-  }, [user, userLoading, firestore]);
 
   const addVendor = async (vendorData: NewVendorData): Promise<string | null> => {
     if (!user || !firestore) {

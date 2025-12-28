@@ -1,12 +1,9 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import {
   onSnapshot,
-  collection,
-  query,
-  type Firestore,
   type DocumentData,
   type Query,
   type FirestoreError,
@@ -17,8 +14,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 /**
  * A hook to fetch a collection from Firestore with real-time updates.
  *
- * @param firestore - The Firestore instance.
- * @param q - A memoized Firestore Query object, or null if the query is not ready.
+ * @param q - A Firestore Query object, or null if the query cannot be constructed yet.
  */
 export function useCollection<T = DocumentData>(
   q: Query | null
@@ -27,10 +23,14 @@ export function useCollection<T = DocumentData>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
+  // Memoize the query path to prevent re-subscribing on every render
+  const queryPath = q ? (q as any)._query.path.segments.join('/') : null;
+
   useEffect(() => {
-    // Do not proceed if the query is not ready.
-    if (!q) {
-      setLoading(true);
+    // If the query is not ready (e.g., waiting for user ID),
+    // set loading to false and data to null.
+    if (!q || !queryPath) {
+      setLoading(false);
       setData(null);
       return;
     }
@@ -42,27 +42,31 @@ export function useCollection<T = DocumentData>(
       (snapshot) => {
         const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as T));
         setData(docs);
-        setLoading(false);
+        setLoading(false); // This is crucial. Always update loading state.
         setError(null);
       },
       (err: FirestoreError) => {
-        console.error(`Error fetching collection:`, err);
+        console.error(`Error fetching collection at ${queryPath}:`, err);
         
-        const permissionError = new FirestorePermissionError({
-          path: (q as any)._query.path.segments.join('/'),
-          operation: 'list',
-        });
-        errorEmitter.emit('permission-error', permissionError);
-
-        setError(err);
-        setData(null);
+        // Always set loading to false, even on error.
         setLoading(false);
+        setData(null);
+        setError(err);
+        
+        // Emit a specific error for permission issues that can be caught for debugging.
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+              path: queryPath,
+              operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
       }
     );
 
     // Cleanup subscription on unmount
     return () => unsubscribe();
-  }, [q]); // Re-run effect only when the memoized query object changes.
+  }, [queryPath]); // Re-run effect only when the actual query path changes.
 
   return { data, loading, error };
 }
