@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useUserProfile, useCollection } from '@/firebase';
-import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X, Sun, Moon } from 'lucide-react';
+import { LogOut, Search, History, Download, MoreVertical, RefreshCw, X, Sun, Moon, Info } from 'lucide-react';
 import { doc, updateDoc, where, query, collection } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -20,7 +20,6 @@ import type { MessageLog, Vendor, UserProfile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { addDays, format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
-import { ThemeSelector } from './ThemeSelector';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -337,11 +336,16 @@ export default function SettingsPageClient() {
         <CardHeader>
           <CardTitle>Theme</CardTitle>
           <CardDescription>
-            Choose your preferred interface style.
+            The application theme is currently locked.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ThemeSelector />
+           <div className="flex items-center gap-2 rounded-lg border p-3 bg-muted/50">
+              <Info className="h-5 w-5 text-muted-foreground" />
+              <div className="text-sm text-muted-foreground">
+                The UI is set to the default light theme to ensure consistency. The ability to switch themes has been disabled.
+              </div>
+           </div>
         </CardContent>
       </Card>
 
