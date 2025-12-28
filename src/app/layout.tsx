@@ -1,6 +1,6 @@
 
 import type { Metadata } from 'next';
-import { Montserrat, Playfair_Display, Source_Code_Pro } from 'next/font/google';
+import { Poppins, Libre_Baskerville, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
@@ -12,19 +12,19 @@ export const metadata: Metadata = {
   description: 'Automated Sales Tracking & Reminders',
 };
 
-const fontSans = Montserrat({
+const fontSans = Poppins({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-sans',
 });
 
-const fontSerif = Playfair_Display({
+const fontSerif = Libre_Baskerville({
   subsets: ['latin'],
   weight: ['400', '700'],
   variable: '--font-serif',
 });
 
-const fontMono = Source_Code_Pro({
+const fontMono = IBM_Plex_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-mono',
