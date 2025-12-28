@@ -227,6 +227,15 @@ function DetailPageSkeleton() {
     )
 }
 
+type HistoryItem = {
+    id: string;
+    date: string;
+    type: 'Invoice' | 'Bill' | 'Payment Receipt' | 'Payment Made';
+    notes?: string;
+    amount: number;
+    createdAt: any;
+};
+
 export default function ReceivableDetailClient({ receivableId }: { receivableId: string; }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
@@ -234,15 +243,18 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();
 
-  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(
-    firestore ? doc(firestore, 'receivables', receivableId) : null
-  );
+  const receivableRef = useMemo(() => {
+    if (!firestore || !receivableId) return null;
+    return doc(firestore, 'receivables', receivableId);
+  }, [firestore, receivableId]);
+  const { data: receivable, loading: receivableLoading } = useDoc<Receivable>(receivableRef);
   
   const vendorId = receivable?.vendorId;
-  
-  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(
-      firestore && user?.uid && vendorId ? doc(firestore, `users/${user.uid}/vendors/${vendorId}`) : null
-  );
+  const vendorRef = useMemo(() => {
+      if(!firestore || !user?.uid || !vendorId) return null;
+      return doc(firestore, `users/${user.uid}/vendors/${vendorId}`);
+  }, [firestore, user?.uid, vendorId]);
+  const { data: vendor, loading: vendorLoading } = useDoc<Vendor>(vendorRef);
 
   const paymentsQuery = useMemo(() => {
     if (!firestore || !user?.uid || !receivableId) return null;
@@ -254,13 +266,39 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
   }, [firestore, user?.uid, receivableId]);
   const { data: payments, loading: paymentsLoading } = useCollection<Payment>(paymentsQuery);
 
-  
   const isLoading = paymentsLoading || receivableLoading || vendorLoading;
 
-  const sortedPayments = useMemo(() => {
-    if (!payments) return [];
-    return [...payments].sort((a, b) => parseISO(b.paymentDate).getTime() - parseISO(a.paymentDate).getTime());
-  }, [payments]);
+  const historyItems = useMemo<HistoryItem[]>(() => {
+    if (!receivable) return [];
+    
+    const items: HistoryItem[] = [];
+
+    // Add original invoice/bill
+    items.push({
+      id: receivable.id,
+      date: receivable.dueDate,
+      type: receivable.type === 'RECEIVABLE' ? 'Invoice' : 'Bill',
+      notes: receivable.notes || 'Original Transaction',
+      amount: receivable.amount,
+      createdAt: receivable.createdAt,
+    });
+    
+    // Add all payments
+    if (payments) {
+      payments.forEach(payment => {
+        items.push({
+          id: payment.id,
+          date: payment.paymentDate,
+          type: receivable.type === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made',
+          notes: payment.notes,
+          amount: payment.amount,
+          createdAt: payment.createdAt,
+        });
+      });
+    }
+
+    return items.sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+  }, [receivable, payments]);
 
   const handlePayBill = async () => {
       if (!user || !firestore || !receivable) return;
@@ -402,35 +440,42 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
 
       <Card>
         <CardHeader>
-          <CardTitle>Payment History</CardTitle>
+          <CardTitle>Transaction History</CardTitle>
           <CardDescription>
-            A complete log of every payment made for this {isPayable ? 'bill' : 'invoice'}.
+            A complete log of every transaction for this {isPayable ? 'bill' : 'invoice'}.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Payment Date</TableHead>
-                <TableHead>Amount</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Notes</TableHead>
-                <TableHead className="text-right">Recorded At</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedPayments.length > 0 ? sortedPayments.map(payment => (
-                <TableRow key={payment.id}>
-                  <TableCell className='font-medium'>{format(parseISO(payment.paymentDate), 'PPP')}</TableCell>
-                  <TableCell className="font-mono text-green-600 dark:text-green-400">+${payment.amount.toLocaleString()}</TableCell>
-                  <TableCell className="text-muted-foreground">{payment.notes || '-'}</TableCell>
-                  <TableCell className="text-right text-muted-foreground">
-                    {payment.createdAt?.toDate ? format(payment.createdAt.toDate(), 'PPpp') : '...'}
-                  </TableCell>
-                </TableRow>
-              )) : (
+              {historyItems.length > 0 ? historyItems.map(item => {
+                const isReceipt = item.type === 'Payment Receipt' || item.type === 'Invoice';
+                const isPayment = item.type === 'Payment Made' || item.type === 'Bill';
+                
+                return (
+                    <TableRow key={item.id}>
+                        <TableCell className='font-medium'>{format(parseISO(item.date), 'PPP')}</TableCell>
+                        <TableCell>
+                            <Badge variant="outline" className={cn(isReceipt ? 'text-green-600 border-green-500/50' : 'text-red-600 border-red-500/50')}>{item.type}</Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{item.notes || '-'}</TableCell>
+                        <TableCell className={cn("text-right font-mono", isReceipt && 'text-green-600', isPayment && 'text-red-600')}>
+                            {isReceipt ? '+' : '-'}${item.amount.toLocaleString()}
+                        </TableCell>
+                    </TableRow>
+                )
+              }) : (
                   <TableRow>
                       <TableCell colSpan={4} className="h-24 text-center">
-                          No payments have been recorded for this {isPayable ? 'bill' : 'invoice'} yet.
+                          No transaction history found for this {isPayable ? 'bill' : 'invoice'} yet.
                       </TableCell>
                   </TableRow>
               )}
