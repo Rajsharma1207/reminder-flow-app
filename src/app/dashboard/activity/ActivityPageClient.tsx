@@ -21,14 +21,17 @@ const statusStyles: { [key: string]: string } = {
     'Partially Received': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Received: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
-    Payment: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300', // Making payment a green event
-    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 darktext-green-300',
+    // Corrected styles for payment types
+    'Payment Receipt': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300', // Neutral blue-gray for settlement
+    Payment: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300', // Red for outflow
     Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
     Scheduled: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
     Delivered: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Read: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
     Failed: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
+
 
 const typeIcons: { [key: string]: React.ElementType } = {
     Receivable: DollarSign,
@@ -47,7 +50,7 @@ type ActivityItem = {
     amount?: number;
     status: string;
     original: Receivable | Payment | MessageLog;
-    direction: 'inflow' | 'outflow' | 'none';
+    direction: 'inflow' | 'outflow' | 'settlement' | 'none';
 };
 
 export function ActivitySkeleton() {
@@ -139,7 +142,7 @@ export default function ActivityPageClient() {
             type: r.type === 'PAYABLE' ? 'Payable' : 'Receivable',
             date: r.dueDate,
             vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
-            description: `${r.type === 'PAYABLE' ? 'Payable to' : 'Receivable from'} ${vendorsMap[r.vendorId]?.name || 'Unknown'} for $${r.amount.toLocaleString()}.`,
+            description: `${r.type === 'PAYABLE' ? 'Bill to pay to' : 'Invoice sent to'} ${vendorsMap[r.vendorId]?.name || 'Unknown'}`,
             amount: r.amount,
             status: r.status,
             original: r,
@@ -148,16 +151,20 @@ export default function ActivityPageClient() {
         
         const paymentItems: ActivityItem[] = allPayments.map(p => {
             const parentReceivable = receivablesMap[p.receivableId];
-            const direction = parentReceivable?.type === 'RECEIVABLE' ? 'inflow' : 'outflow';
-            const type = direction === 'inflow' ? 'Payment Receipt' : 'Payment';
+            const parentType = parentReceivable?.type;
+            
+            // Correctly determine direction and type based on parent
+            const direction = parentType === 'RECEIVABLE' ? 'settlement' : 'outflow';
+            const type = parentType === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment';
+
             return {
                 id: p.id,
                 type: type,
                 date: p.paymentDate,
                 vendorName: vendorsMap[parentReceivable?.vendorId]?.name || 'Unknown',
-                description: type === 'Payment Receipt' ? 'Payment received.' : 'Bill payment made.',
+                description: type === 'Payment Receipt' ? 'Payment received against invoice' : 'Bill payment made',
                 amount: p.amount,
-                status: 'Payment', // Simplified status for activity feed
+                status: type, // Use the corrected type for status display
                 original: p,
                 direction: direction,
             };
@@ -261,7 +268,11 @@ export default function ActivityPageClient() {
                                 <TableCell className="text-muted-foreground truncate max-w-xs">{item.description}</TableCell>
                                 <TableCell className="text-right font-mono">
                                     {item.amount !== undefined ? (
-                                        <span className={cn(item.direction === 'inflow' && 'text-green-600', item.direction === 'outflow' && 'text-red-600')}>
+                                        <span className={cn(
+                                            item.direction === 'inflow' && 'text-green-600',
+                                            item.direction === 'outflow' && 'text-red-600',
+                                            item.direction === 'settlement' && 'text-blue-600'
+                                        )}>
                                             {item.direction === 'inflow' ? '+' : (item.direction === 'outflow' ? '-' : '')}${item.amount.toLocaleString()}
                                         </span>
                                     ) : '-'}
