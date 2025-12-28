@@ -39,12 +39,17 @@ export function VendorProvider({ children }: { children: ReactNode }) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    // Wait until both user and firestore are available.
-    if (!user || !firestore) {
-      // If the user logs out or firestore isn't ready,
-      // reset state and wait.
-      setVendors([]);
+    // If user is still loading, we are also in a loading state.
+    if (userLoading) {
       setVendorsLoading(true);
+      return;
+    }
+
+    // If user is done loading but there is no user, or no firestore,
+    // we stop loading and there's no data.
+    if (!user || !firestore) {
+      setVendors([]);
+      setVendorsLoading(false);
       return;
     }
 
@@ -56,7 +61,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
       (snapshot) => {
         const vendorDocs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vendor));
         setVendors(vendorDocs);
-        setVendorsLoading(false);
+        setVendorsLoading(false); // This is crucial. Always update loading state.
       },
       (err) => {
         console.error(`Error fetching vendors at ${vendorsPath}:`, err);
@@ -69,7 +74,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
 
     // Cleanup subscription on unmount
     return () => unsubscribe();
-  }, [user, firestore]);
+  }, [user, userLoading, firestore]);
 
   const addVendor = async (vendorData: NewVendorData): Promise<string | null> => {
     if (!user || !firestore) {
