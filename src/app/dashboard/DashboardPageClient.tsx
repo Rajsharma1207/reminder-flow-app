@@ -339,7 +339,7 @@ export default function DashboardPageClient() {
         {summaryCards.map(card => (
           <Link key={card.label} href={card.href} className="block">
             <Card
-              className="shadow-sm h-full"
+              className="h-full shadow-sm"
             >
               <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
