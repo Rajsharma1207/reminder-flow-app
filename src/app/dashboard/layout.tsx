@@ -7,6 +7,7 @@ import MobileNav from '@/components/layout/MobileNav';
 import { VendorProvider } from '@/contexts/VendorContext';
 import { useUser } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 function DashboardSkeleton() {
     return (
@@ -78,7 +79,7 @@ export default function DashboardLayout({
   // Child components will now handle their own data-loading states.
   return (
     <VendorProvider>
-      <div className="flex min-h-screen w-full bg-muted/40 font-body">
+      <div className={cn("flex min-h-screen w-full bg-muted/40 font-body transition-colors duration-300")}>
         <SideNav />
         <div className="flex flex-col flex-1 sm:pl-64">
             <MobileNav />
