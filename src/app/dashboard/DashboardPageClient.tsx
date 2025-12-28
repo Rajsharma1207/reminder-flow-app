@@ -207,6 +207,11 @@ export default function DashboardPageClient() {
     return new Map(vendors.map(v => [v.id, v]));
   }, [vendors]);
 
+  const receivablesMap = useMemo(() => {
+    if (!receivables) return {};
+    return receivables.reduce((acc, r) => ({...acc, [r.id]: r}), {} as Record<string, Receivable>);
+  }, [receivables]);
+
   const recentActivity = useMemo(() => {
     if (!messageLogs) return [];
     return [...messageLogs]
@@ -222,25 +227,20 @@ export default function DashboardPageClient() {
 
   const stats = useMemo(() => {
     const defaultStats = { dailyCashFlow: 0, accountHealth: 100 };
-    
-    if (!receivables || receivables.length === 0) {
-        return defaultStats;
-    }
+    if (!receivables || !allPayments) return defaultStats;
 
-    const todayReceivables = receivables.filter(r => r.dueDate && isToday(parseISO(r.dueDate)));
+    const todayPayments = allPayments.filter(p => isToday(parseISO(p.paymentDate)));
 
-    const dailyInflows = todayReceivables
-      .filter(r => r.type === 'RECEIVABLE')
-      .reduce((sum, r) => sum + r.amount, 0);
+    const dailyInflows = todayPayments
+      .filter(p => receivablesMap[p.receivableId]?.type === 'RECEIVABLE')
+      .reduce((sum, p) => sum + p.amount, 0);
 
-    const dailyOutflows = todayReceivables
-      .filter(r => r.type === 'PAYABLE')
-      .reduce((sum, r) => sum + r.amount, 0);
+    const dailyOutflows = todayPayments
+      .filter(p => receivablesMap[p.receivableId]?.type === 'PAYABLE')
+      .reduce((sum, p) => sum + p.amount, 0);
 
     const dailyCashFlow = dailyInflows - dailyOutflows;
     
-    if (!allPayments) return { dailyCashFlow, accountHealth: 100 };
-
     const paidReceivables = receivables.filter(r => (r.status === 'Received' || r.status === 'Paid') && r.type === 'RECEIVABLE' && r.dueDate);
     
     if (paidReceivables.length === 0) {
@@ -264,7 +264,7 @@ export default function DashboardPageClient() {
     const accountHealth = Math.max(0, Math.min(100, 100 - avgOverdueDays * 5));
 
     return { dailyCashFlow, accountHealth };
-  }, [allPayments, receivables]);
+  }, [allPayments, receivables, receivablesMap]);
 
   const vendorLeaderboard = useMemo(() => {
     if (!vendors || !receivables) {
@@ -321,7 +321,7 @@ export default function DashboardPageClient() {
       label: 'Daily Cash Flow',
       value: `$${stats.dailyCashFlow.toLocaleString()}`,
       icon: TrendingUp,
-      description: (receivables?.filter(r => r.dueDate && isToday(parseISO(r.dueDate))).length ?? 0) > 0 ? 'Net of receivables & payables due today.' : 'No transactions due today.',
+      description: (allPayments?.filter(r => r.paymentDate && isToday(parseISO(r.paymentDate))).length ?? 0) > 0 ? 'Net of payments received & sent today.' : 'No payments recorded today.',
       href: '/dashboard/activity?filter=today'
     },
     {
