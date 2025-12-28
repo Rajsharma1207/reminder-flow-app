@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ChevronsUpDown, UserPlus } from 'lucide-react';
 import type { Vendor } from '@/lib/types';
@@ -20,7 +20,6 @@ interface VendorSelectorProps {
 
 export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, loading }: VendorSelectorProps) {
     const [open, setOpen] = useState(false);
-    const [searchValue, setSearchValue] = useState('');
     const router = useRouter();
 
     const selectedVendor = useMemo(
@@ -34,8 +33,8 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
     }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
                 <Button
                     variant="outline"
                     role="combobox"
@@ -54,31 +53,21 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                     ) : 'Select a vendor...'}
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
-            </DialogTrigger>
-            <DialogContent className="p-0">
-                <DialogHeader className="p-4 pb-0">
-                    <DialogTitle>Select a Vendor</DialogTitle>
-                </DialogHeader>
-                <Command
-                    value={selectedVendor?.name || ''}
-                    onValueChange={setSearchValue}
-                    filter={(value, search) => {
-                        if (!value) return 0;
-                        return value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-                    }}
-                >
+            </PopoverTrigger>
+            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <Command>
                     <CommandInput placeholder="Search vendors..." />
-                    <CommandEmpty>
-                        <div className="p-4 text-center text-sm text-muted-foreground">
-                            No vendor found.
-                             <Button variant="link" onClick={handleAddNewVendor} className="text-sm">
-                                <UserPlus className="mr-2 h-4 w-4" />
-                                Add a new vendor
-                            </Button>
-                        </div>
-                    </CommandEmpty>
-                    <ScrollArea className="h-72">
-                        <CommandList>
+                    <CommandList>
+                        <CommandEmpty>
+                            <div className="p-4 text-center text-sm text-muted-foreground">
+                                No vendor found.
+                                <Button variant="link" onClick={handleAddNewVendor} className="text-sm">
+                                    <UserPlus className="mr-2 h-4 w-4" />
+                                    Add a new vendor
+                                </Button>
+                            </div>
+                        </CommandEmpty>
+                        <ScrollArea className="h-72">
                             <CommandGroup>
                                 {vendors.map((vendor) => (
                                     <CommandItem
@@ -101,16 +90,16 @@ export function VendorSelector({ vendors, selectedVendorId, onSelectVendor, load
                                     </CommandItem>
                                 ))}
                             </CommandGroup>
-                        </CommandList>
-                    </ScrollArea>
-                    <div className="p-2 border-t">
+                        </ScrollArea>
+                    </CommandList>
+                     <div className="p-2 border-t">
                         <Button variant="ghost" onClick={handleAddNewVendor} className="w-full justify-start text-sm">
                             <UserPlus className="mr-2 h-4 w-4" />
                             Add New Vendor
                         </Button>
                     </div>
                 </Command>
-            </DialogContent>
-        </Dialog>
+            </PopoverContent>
+        </Popover>
     );
 }
