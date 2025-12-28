@@ -336,11 +336,8 @@ export default function SettingsPageClient() {
       <Card>
           <CardHeader>
               <CardTitle>Theme</CardTitle>
-              <CardDescription>Customize the look and feel of the application.</CardDescription>
+              <CardDescription>The application is currently locked in dark mode.</CardDescription>
           </CardHeader>
-          <CardContent>
-              <ThemeSelector />
-          </CardContent>
       </Card>
 
       <Card>

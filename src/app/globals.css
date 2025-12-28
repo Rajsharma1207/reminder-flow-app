@@ -4,74 +4,74 @@
 
 @layer base {
   :root {
-    --background: oklch(0.18 0.01 250);
+    --background: oklch(0.2178 0.005 250);
     --foreground: oklch(0.98 0 0);
-    --card: oklch(0.22 0.01 250);
+    --card: oklch(0.25 0.01 250);
     --card-foreground: oklch(0.98 0 0);
     --popover: oklch(0.18 0.01 250);
     --popover-foreground: oklch(0.98 0 0);
-    --primary: oklch(0.65 0.22 25);
-    --primary-foreground: oklch(0.98 0 0);
-    --secondary: oklch(0.65 0.15 50);
-    --secondary-foreground: oklch(0.18 0.01 250);
+    --primary: oklch(0.98 0 0);
+    --primary-foreground: oklch(0.2178 0.005 250);
+    --secondary: oklch(0.3 0.01 250);
+    --secondary-foreground: oklch(0.98 0 0);
     --muted: oklch(0.25 0.01 250);
     --muted-foreground: oklch(0.8 0 0);
-    --accent: oklch(0.65 0.15 50 / 0.5);
+    --accent: oklch(0.3 0.01 250);
     --accent-foreground: oklch(0.98 0 0);
     --destructive: oklch(0.55 0.25 20);
     --destructive-foreground: oklch(0.98 0 0);
     --border: oklch(0.3 0.01 250);
     --input: oklch(0.3 0.01 250);
-    --ring: oklch(0.65 0.22 25);
+    --ring: oklch(0.98 0 0);
     --chart-1: oklch(0.65 0.22 25);
     --chart-2: oklch(0.65 0.15 50);
     --chart-3: oklch(0.7 0.18 80);
     --chart-4: oklch(0.75 0.2 110);
     --chart-5: oklch(0.8 0.22 140);
-    --sidebar: oklch(0.18 0.01 250);
+    --sidebar: oklch(0.2178 0.005 250);
     --sidebar-foreground: oklch(0.98 0 0);
-    --sidebar-primary: oklch(0.65 0.22 25);
-    --sidebar-primary-foreground: oklch(0.98 0 0);
-    --sidebar-accent: oklch(0.65 0.15 50 / 0.5);
+    --sidebar-primary: oklch(0.98 0 0);
+    --sidebar-primary-foreground: oklch(0.2178 0.005 250);
+    --sidebar-accent: oklch(0.3 0.01 250);
     --sidebar-accent-foreground: oklch(0.98 0 0);
     --sidebar-border: oklch(0.3 0.01 250);
-    --sidebar-ring: oklch(0.65 0.22 25);
+    --sidebar-ring: oklch(0.98 0 0);
     --radius: 0.5rem;
   }
 
   .dark {
-    --background: oklch(0.18 0.01 250);
+    --background: oklch(0.2178 0.005 250);
     --foreground: oklch(0.98 0 0);
-    --card: oklch(0.22 0.01 250);
+    --card: oklch(0.25 0.01 250);
     --card-foreground: oklch(0.98 0 0);
     --popover: oklch(0.18 0.01 250);
     --popover-foreground: oklch(0.98 0 0);
-    --primary: oklch(0.65 0.22 25);
-    --primary-foreground: oklch(0.98 0 0);
-    --secondary: oklch(0.65 0.15 50);
-    --secondary-foreground: oklch(0.18 0.01 250);
+    --primary: oklch(0.98 0 0);
+    --primary-foreground: oklch(0.2178 0.005 250);
+    --secondary: oklch(0.3 0.01 250);
+    --secondary-foreground: oklch(0.98 0 0);
     --muted: oklch(0.25 0.01 250);
     --muted-foreground: oklch(0.8 0 0);
-    --accent: oklch(0.65 0.15 50 / 0.5);
+    --accent: oklch(0.3 0.01 250);
     --accent-foreground: oklch(0.98 0 0);
     --destructive: oklch(0.55 0.25 20);
     --destructive-foreground: oklch(0.98 0 0);
     --border: oklch(0.3 0.01 250);
     --input: oklch(0.3 0.01 250);
-    --ring: oklch(0.65 0.22 25);
+    --ring: oklch(0.98 0 0);
     --chart-1: oklch(0.65 0.22 25);
     --chart-2: oklch(0.65 0.15 50);
     --chart-3: oklch(0.7 0.18 80);
     --chart-4: oklch(0.75 0.2 110);
     --chart-5: oklch(0.8 0.22 140);
-    --sidebar: oklch(0.18 0.01 250);
+    --sidebar: oklch(0.2178 0.005 250);
     --sidebar-foreground: oklch(0.98 0 0);
-    --sidebar-primary: oklch(0.65 0.22 25);
-    --sidebar-primary-foreground: oklch(0.98 0 0);
-    --sidebar-accent: oklch(0.65 0.15 50 / 0.5);
+    --sidebar-primary: oklch(0.98 0 0);
+    --sidebar-primary-foreground: oklch(0.2178 0.005 250);
+    --sidebar-accent: oklch(0.3 0.01 250);
     --sidebar-accent-foreground: oklch(0.98 0 0);
     --sidebar-border: oklch(0.3 0.01 250);
-    --sidebar-ring: oklch(0.65 0.22 25);
+    --sidebar-ring: oklch(0.98 0 0);
   }
 }
 
@@ -81,5 +81,23 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Custom Scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: hsl(var(--background));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted));
+    border-radius: 10px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--secondary));
   }
 }
