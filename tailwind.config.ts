@@ -10,11 +10,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['var(--font-sans)', 'sans-serif'],
-        serif: ['var(--font-serif)', 'serif'],
-        mono: ['var(--font-mono)', 'monospace'],
-        headline: ['var(--font-serif)', 'serif'],
-        body: ['var(--font-sans)', 'sans-serif'],
+        sans: ['var(--font-sans)'],
+        serif: ['var(--font-serif)'],
+        mono: ['var(--font-mono)'],
+        headline: ['var(--font-serif)'],
+        body: ['var(--font-sans)'],
       },
       colors: {
         background: 'hsl(var(--background))',
