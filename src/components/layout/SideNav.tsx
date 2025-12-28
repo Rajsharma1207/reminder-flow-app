@@ -10,7 +10,7 @@ export default function SideNav() {
   const pathname = usePathname();
 
   return (
-    <aside className={cn("fixed inset-y-0 left-0 z-10 hidden w-64 flex-col border-r bg-sidebar text-sidebar-foreground sm:flex transition-colors duration-300")}>
+    <aside className={cn("fixed inset-y-0 left-0 z-10 hidden w-64 flex-col border-r bg-sidebar text-sidebar-foreground sm:flex")}>
       <div className="flex flex-col h-full">
         <div className="flex h-16 items-center border-b px-6">
           <Link

@@ -9,7 +9,7 @@ import { UserProfileMenu } from './UserProfileMenu';
 
 function MobileHeader() {
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm sm:hidden">
+    <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background px-4 sm:hidden">
       <UserProfileMenu triggerType="mobile" />
       <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
         <AppIcon className="h-6 w-6 text-primary" />
@@ -27,7 +27,7 @@ export default function MobileNav() {
   return (
     <>
       <MobileHeader />
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur-sm sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t bg-background sm:hidden">
         <div className="grid h-16 grid-cols-5 items-center">
           {navItems.map(({ href, label, icon: Icon }) => (
             <Link
