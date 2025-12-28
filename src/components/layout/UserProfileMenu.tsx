@@ -1,3 +1,4 @@
+
 'use client';
 import React from 'react';
 import Link from 'next/link';
@@ -27,6 +28,8 @@ import {
 import {
   Sheet,
   SheetContent,
+  SheetHeader,
+  SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { MoreVertical } from 'lucide-react';
@@ -106,7 +109,8 @@ function ProfileMenuContent() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="p-4 sm:p-6">
+      <SheetHeader className="p-4 sm:p-6">
+        <SheetTitle className="sr-only">User Profile Menu</SheetTitle>
         <div className="flex items-center gap-4">
           <Avatar className="h-12 w-12">
             <AvatarImage
@@ -118,24 +122,24 @@ function ProfileMenuContent() {
             </AvatarFallback>
           </Avatar>
           <div className="flex-1 truncate">
-            <p className="text-base font-semibold truncate">
+            <p className="text-base font-semibold truncate text-left">
               {user?.displayName || 'Guest User'}
             </p>
-            <p className="text-sm text-muted-foreground truncate">
+            <p className="text-sm text-muted-foreground truncate text-left">
               {user?.email || 'Sign in to get started'}
             </p>
             {user && (
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1 text-left">
                 Signed in with {getProviderName(provider)}
               </p>
             )}
           </div>
         </div>
-      </div>
+      </SheetHeader>
       <div className="flex-grow overflow-y-auto px-2 sm:px-4 py-2">
         {menuItems.map((group) => (
           <div key={group.group} className="mb-4">
-            <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left">
               {group.group}
             </h3>
             <div className="space-y-1">
@@ -154,7 +158,7 @@ function ProfileMenuContent() {
         ))}
 
         <div className="mb-4">
-          <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left">
             Theme
           </h3>
           <div className="space-y-1">
