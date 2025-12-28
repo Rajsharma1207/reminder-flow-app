@@ -12,7 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { cn } from '@/lib/utils';
 
 interface VendorSelectorProps {
-    vendors: Vendor[];
+    vendors: Vendor[] | null;
     selectedVendorId: string;
     onSelectVendor: (vendorId: string) => void;
     loading: boolean;
