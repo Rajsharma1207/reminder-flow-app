@@ -20,6 +20,7 @@ import type { MessageLog, Vendor, UserProfile } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { addDays, format, parseISO } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
+import { ThemeSelector } from './ThemeSelector';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -336,16 +337,11 @@ export default function SettingsPageClient() {
         <CardHeader>
           <CardTitle>Theme</CardTitle>
           <CardDescription>
-            The application theme is currently locked.
+            Choose how you want ReminderFlow to look.
           </CardDescription>
         </CardHeader>
         <CardContent>
-           <div className="flex items-center gap-2 rounded-lg border p-3 bg-muted/50">
-              <Info className="h-5 w-5 text-muted-foreground" />
-              <div className="text-sm text-muted-foreground">
-                The UI is set to the default light theme to ensure consistency. The ability to switch themes has been disabled.
-              </div>
-           </div>
+           <ThemeSelector />
         </CardContent>
       </Card>
 
