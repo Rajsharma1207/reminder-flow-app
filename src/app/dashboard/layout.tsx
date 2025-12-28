@@ -60,7 +60,7 @@ export default function DashboardLayout({
         router.push('/login');
       } else {
         if (!profileLoading && profile && !profile.onboardingCompleted) {
-          router.push('/onboarding/1');
+          router.push('/onboarding');
         } else {
           setAuthChecked(true);
         }

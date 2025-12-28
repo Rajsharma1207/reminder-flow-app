@@ -18,15 +18,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { AppIcon } from '@/components/icons/AppIcon';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, User, Building } from 'lucide-react';
 import { useUser, useFirebase, useUserProfile } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Switch } from '@/components/ui/switch';
 
-const personalSchema = z.object({
-  displayName: z.string().min(2, { message: 'Full name must be at least 2 characters.' }),
-  dateOfBirth: z.date().optional(),
+
+const individualSchema = z.object({
+    displayName: z.string().min(2, { message: 'Full name must be at least 2 characters.' }),
+    dateOfBirth: z.date().optional(),
 });
 
 const businessSchema = z.object({
@@ -43,28 +44,25 @@ const businessSchema = z.object({
   path: ['gstNumber'],
 });
 
+const formSchema = z.union([individualSchema, businessSchema]);
 
-type PersonalData = z.infer<typeof personalSchema>;
-type BusinessData = z.infer<typeof businessSchema>;
+type FormData = z.infer<typeof formSchema>;
 
-const steps = [
-  { id: 1, title: 'Personal Information', schema: personalSchema },
-  { id: 2, title: 'Business Information', schema: businessSchema },
-];
-
-export default function OnboardingClient({ step }: { step: number }) {
+export default function OnboardingClient() {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
   const { profile, loading: profileLoading } = useUserProfile();
   const { firestore } = useFirebase();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [onboardingData, setOnboardingData] = useState<Partial<PersonalData & BusinessData>>({});
   
-  const currentStepConfig = steps.find(s => s.id === step);
+  const [step, setStep] = useState(1);
+  const [accountType, setAccountType] = useState<'INDIVIDUAL' | 'BUSINESS' | null>(null);
+
+  const currentSchema = accountType === 'BUSINESS' ? businessSchema : individualSchema;
 
   const { control, handleSubmit, watch, formState: { errors } } = useForm({
-    resolver: zodResolver(currentStepConfig?.schema || z.object({})),
+    resolver: zodResolver(currentSchema),
     defaultValues: {
       displayName: profile?.displayName || user?.displayName || '',
       dateOfBirth: undefined,
@@ -81,31 +79,43 @@ export default function OnboardingClient({ step }: { step: number }) {
       router.push('/login');
     }
   }, [user, userLoading, router]);
-
-  const handleNext = (data: any) => {
-    setOnboardingData(prev => ({ ...prev, ...data }));
-    router.push(`/onboarding/${step + 1}`);
-  };
+  
+  useEffect(() => {
+    // If user has already completed onboarding, push them to the dashboard
+    if (!profileLoading && profile?.onboardingCompleted) {
+        router.push('/dashboard');
+    }
+  }, [profile, profileLoading, router]);
 
   const handleFinish = async (data: any) => {
-    const finalData = { ...onboardingData, ...data };
-    if (!user || !firestore) {
-      toast({ title: 'An error occurred.', description: 'User not found.', variant: 'destructive' });
+    if (!user || !firestore || !accountType) {
+      toast({ title: 'An error occurred.', description: 'User or account type not found.', variant: 'destructive' });
       return;
     }
     
     setIsLoading(true);
     const userRef = doc(firestore, 'users', user.uid);
     
+    const finalData: any = {
+        accountType: accountType,
+        onboardingCompleted: true,
+    };
+    
+    if (accountType === 'INDIVIDUAL') {
+        finalData.displayName = data.displayName;
+        if (data.dateOfBirth) {
+            finalData.dateOfBirth = data.dateOfBirth.toISOString();
+        }
+    } else { // BUSINESS
+        finalData.businessName = data.businessName;
+        finalData.hasGst = data.hasGst;
+        if (data.hasGst) {
+            finalData.gstNumber = data.gstNumber;
+        }
+    }
+
     try {
-        await updateDoc(userRef, {
-            displayName: finalData.displayName,
-            dateOfBirth: finalData.dateOfBirth ? finalData.dateOfBirth.toISOString() : null,
-            businessName: finalData.businessName,
-            hasGst: finalData.hasGst,
-            gstNumber: finalData.hasGst ? finalData.gstNumber : null,
-            onboardingCompleted: true,
-        });
+        await updateDoc(userRef, finalData);
         toast({ title: 'Setup Complete!', description: 'Welcome to ReminderFlow.' });
         router.push('/dashboard');
     } catch (error) {
@@ -115,116 +125,149 @@ export default function OnboardingClient({ step }: { step: number }) {
         setIsLoading(false);
     }
   };
-
-  const onSubmit = step === 1 ? handleNext : handleFinish;
+  
+  const handleTypeSelect = (type: 'INDIVIDUAL' | 'BUSINESS') => {
+      setAccountType(type);
+      setStep(2);
+  }
 
   const renderStepContent = () => {
     switch (step) {
       case 1:
         return (
-          <>
-            <Controller
-              name="displayName"
-              control={control}
-              render={({ field }) => (
-                <div className="space-y-2">
-                  <Label htmlFor="displayName">Full Name</Label>
-                  <Input id="displayName" placeholder="e.g., John Doe" {...field} />
-                  {errors.displayName && <p className="text-sm text-destructive">{String(errors.displayName.message)}</p>}
-                </div>
-              )}
-            />
-             <Controller
-              name="dateOfBirth"
-              control={control}
-              render={({ field }) => (
-                <div className="space-y-2">
-                    <Label htmlFor="dateOfBirth">Date of Birth (Optional)</Label>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                        <Button
-                            variant={"outline"}
-                            id="dateOfBirth"
-                            className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                            )}
-                        >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                        </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                            <Calendar
-                                mode="single"
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                captionLayout="dropdown-buttons"
-                                fromYear={1950}
-                                toYear={new Date().getFullYear() - 18}
-                                initialFocus
-                            />
-                        </PopoverContent>
-                    </Popover>
-                    {errors.dateOfBirth && <p className="text-sm text-destructive">{String(errors.dateOfBirth.message)}</p>}
-                </div>
-              )}
-            />
-          </>
+             <div className="space-y-4">
+                <Button variant="outline" className="w-full h-24 flex flex-col items-start p-4 text-left" onClick={() => handleTypeSelect('INDIVIDUAL')}>
+                    <div className="flex items-center gap-3">
+                        <User className="h-6 w-6 text-primary" />
+                        <span className="text-lg font-semibold">Individual</span>
+                    </div>
+                    <p className="text-muted-foreground text-sm mt-1">For personal freelancers, landlords, and individuals managing their own finances.</p>
+                </Button>
+                <Button variant="outline" className="w-full h-24 flex flex-col items-start p-4 text-left" onClick={() => handleTypeSelect('BUSINESS')}>
+                     <div className="flex items-center gap-3">
+                        <Building className="h-6 w-6 text-primary" />
+                        <span className="text-lg font-semibold">Business</span>
+                    </div>
+                     <p className="text-muted-foreground text-sm mt-1">For registered businesses, agencies, and companies with formal accounting.</p>
+                </Button>
+            </div>
         );
       case 2:
         return (
-          <>
-            <Controller
-              name="businessName"
-              control={control}
-              render={({ field }) => (
-                <div className="space-y-2">
-                  <Label htmlFor="businessName">Business Name</Label>
-                  <Input id="businessName" placeholder="e.g., Acme Inc." {...field} />
-                  {errors.businessName && <p className="text-sm text-destructive">{String(errors.businessName.message)}</p>}
-                </div>
-              )}
-            />
-            <Controller
-              name="hasGst"
-              control={control}
-              render={({ field }) => (
-                  <div className="flex items-center justify-between rounded-lg border p-3">
-                    <Label htmlFor="hasGst" className="flex flex-col space-y-1">
-                      <span>Do you have GST?</span>
-                      <span className="font-normal leading-snug text-muted-foreground">
-                        Select if your business is registered for GST.
-                      </span>
-                    </Label>
-                    <Switch
-                      id="hasGst"
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </div>
-              )}
-            />
-            {hasGst && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-              <Controller
-                name="gstNumber"
-                control={control}
-                render={({ field }) => (
-                    <div className="space-y-2">
-                      <Label htmlFor="gstNumber">GST Number</Label>
-                      <Input id="gstNumber" placeholder="e.g., 22AAAAA0000A1Z5" {...field} />
-                      {errors.gstNumber && <p className="text-sm text-destructive">{String(errors.gstNumber.message)}</p>}
-                    </div>
+            <AnimatePresence mode="wait">
+                <motion.div
+                  key={accountType}
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-6"
+                >
+                {accountType === 'INDIVIDUAL' ? (
+                     <>
+                        <Controller
+                        name="displayName"
+                        control={control}
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                            <Label htmlFor="displayName">Full Name</Label>
+                            <Input id="displayName" placeholder="e.g., John Doe" {...field} />
+                            {errors.displayName && <p className="text-sm text-destructive">{String(errors.displayName.message)}</p>}
+                            </div>
+                        )}
+                        />
+                        <Controller
+                        name="dateOfBirth"
+                        control={control}
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                                <Label htmlFor="dateOfBirth">Date of Birth (Optional)</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                    <Button
+                                        variant={"outline"}
+                                        id="dateOfBirth"
+                                        className={cn(
+                                        "w-full justify-start text-left font-normal",
+                                        !field.value && "text-muted-foreground"
+                                        )}
+                                    >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                    </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                            mode="single"
+                                            selected={field.value as any}
+                                            onSelect={field.onChange}
+                                            captionLayout="dropdown-buttons"
+                                            fromYear={1950}
+                                            toYear={new Date().getFullYear() - 18}
+                                            initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+                                {errors.dateOfBirth && <p className="text-sm text-destructive">{String(errors.dateOfBirth.message)}</p>}
+                            </div>
+                        )}
+                        />
+                    </>
+                ) : (
+                    <>
+                        <Controller
+                        name="businessName"
+                        control={control}
+                        render={({ field }) => (
+                            <div className="space-y-2">
+                            <Label htmlFor="businessName">Business Name</Label>
+                            <Input id="businessName" placeholder="e.g., Acme Inc." {...field} />
+                            {errors.businessName && <p className="text-sm text-destructive">{String(errors.businessName.message)}</p>}
+                            </div>
+                        )}
+                        />
+                        <Controller
+                        name="hasGst"
+                        control={control}
+                        render={({ field }) => (
+                            <div className="flex items-center justify-between rounded-lg border p-3">
+                                <Label htmlFor="hasGst" className="flex flex-col space-y-1">
+                                <span>Do you have GST?</span>
+                                <span className="font-normal leading-snug text-muted-foreground">
+                                    Select if your business is registered for GST.
+                                </span>
+                                </Label>
+                                <Switch
+                                id="hasGst"
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                />
+                            </div>
+                        )}
+                        />
+                        {hasGst && (
+                        <motion.div
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3 }}
+                        >
+                        <Controller
+                            name="gstNumber"
+                            control={control}
+                            render={({ field }) => (
+                                <div className="space-y-2">
+                                <Label htmlFor="gstNumber">GST Number</Label>
+                                <Input id="gstNumber" placeholder="e.g., 22AAAAA0000A1Z5" {...field} />
+                                {errors.gstNumber && <p className="text-sm text-destructive">{String(errors.gstNumber.message)}</p>}
+                                </div>
+                            )}
+                        />
+                        </motion.div>
+                        )}
+                    </>
                 )}
-              />
-              </motion.div>
-            )}
-          </>
+                 </motion.div>
+            </AnimatePresence>
         );
       default:
         return null;
@@ -251,33 +294,31 @@ export default function OnboardingClient({ step }: { step: number }) {
           <p className="text-muted-foreground">Let's get your account set up.</p>
         </div>
         
-        <form onSubmit={handleSubmit(onSubmit)}>
+        <form onSubmit={handleSubmit(handleFinish)}>
           <Card>
             <CardHeader>
-              <Progress value={(step / steps.length) * 100} className="w-full mb-4 h-2" />
-              <CardTitle>{currentStepConfig?.title}</CardTitle>
-              <CardDescription>Step {step} of {steps.length}</CardDescription>
+              <Progress value={(step / 2) * 100} className="w-full mb-4 h-2" />
+               <CardTitle>
+                    {step === 1 ? 'Select Account Type' : `Step 2: ${accountType === 'INDIVIDUAL' ? 'Personal' : 'Business'} Information`}
+                </CardTitle>
+              <CardDescription>Step {step} of 2</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={step}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.3 }}
-                  className="space-y-6"
-                >
-                  {renderStepContent()}
-                </motion.div>
-              </AnimatePresence>
+                {renderStepContent()}
             </CardContent>
           </Card>
 
-          <Button type="submit" className="w-full mt-6" size="lg" disabled={isLoading}>
-            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (step === 1 ? 'Continue' : 'Finish Setup')}
+        {step === 2 && (
+            <Button type="submit" className="w-full mt-6" size="lg" disabled={isLoading}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Finish Setup'}
           </Button>
+        )}
         </form>
+         {step === 2 && (
+             <Button variant="link" onClick={() => setStep(1)} className="w-full mt-2 text-muted-foreground">
+                Back
+             </Button>
+         )}
       </div>
     </div>
   );

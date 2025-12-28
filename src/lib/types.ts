@@ -18,11 +18,14 @@ export type UserProfile = {
   workingHoursEnd?: string; // "HH"
   allowWeekendReminders?: boolean;
   lastInvoiceNumber?: number;
+  onboardingCompleted?: boolean;
+  
+  // New Onboarding fields
+  accountType?: 'INDIVIDUAL' | 'BUSINESS';
   dateOfBirth?: string; // ISO String
   businessName?: string;
   hasGst?: boolean;
   gstNumber?: string;
-  onboardingCompleted?: boolean;
 }
 
 export type Vendor = {
@@ -124,5 +127,3 @@ export type SummaryCard = {
   icon: React.ElementType;
   change?: string;
 };
-
-    

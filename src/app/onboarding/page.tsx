@@ -1,7 +1,7 @@
 
 'use client';
 import { Suspense } from 'react';
-import OnboardingClient from '../OnboardingClient';
+import OnboardingClient from './OnboardingClient';
 
 function OnboardingSkeleton() {
     return (
@@ -31,12 +31,10 @@ function OnboardingSkeleton() {
     )
 }
 
-export default function OnboardingPage({ params }: { params: { step: string } }) {
-    const step = parseInt(params.step, 10);
-
+export default function OnboardingPage() {
     return (
         <Suspense fallback={<OnboardingSkeleton />}>
-            <OnboardingClient step={step} />
+            <OnboardingClient />
         </Suspense>
     );
 }
