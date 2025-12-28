@@ -50,9 +50,22 @@ type FormData = z.infer<typeof formSchema>;
 
 function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (date?: Date) => void }) {
     const currentYear = new Date().getFullYear();
-    const [day, setDay] = useState<string>(value ? String(value.getDate()) : '');
-    const [month, setMonth] = useState<string>(value ? String(value.getMonth()) : '');
-    const [year, setYear] = useState<string>(value ? String(value.getFullYear()) : '');
+    const [day, setDay] = useState<string>('');
+    const [month, setMonth] = useState<string>('');
+    const [year, setYear] = useState<string>('');
+
+    // This effect synchronizes the internal state with the value from react-hook-form
+    useEffect(() => {
+        if (value) {
+            setDay(String(value.getDate()));
+            setMonth(String(value.getMonth()));
+            setYear(String(value.getFullYear()));
+        } else {
+            setDay('');
+            setMonth('');
+            setYear('');
+        }
+    }, [value]);
 
     const years = Array.from({ length: 101 }, (_, i) => currentYear - i);
     const months = Array.from({ length: 12 }, (_, i) => ({
@@ -66,28 +79,36 @@ function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (dat
         }
         return 31;
     }, [month, year]);
-
-    useEffect(() => {
-        if (day && month && year) {
-            const newDate = new Date(Number(year), Number(month), Number(day));
-            onChange(newDate);
-        } else {
-            onChange(undefined);
-        }
-    }, [day, month, year, onChange]);
     
     useEffect(() => {
-        // If the current day is invalid for the new month/year, reset it.
         if (Number(day) > daysInMonth) {
             setDay('');
         }
     }, [daysInMonth, day]);
 
+    const handleDateChange = (part: 'day' | 'month' | 'year', partValue: string) => {
+        let newDay = day, newMonth = month, newYear = year;
+
+        if (part === 'day') newDay = partValue;
+        if (part === 'month') newMonth = partValue;
+        if (part === 'year') newYear = partValue;
+        
+        setDay(newDay);
+        setMonth(newMonth);
+        setYear(newYear);
+
+        if (newDay && newMonth && newYear) {
+            onChange(new Date(Number(newYear), Number(newMonth), Number(newDay)));
+        } else {
+            onChange(undefined);
+        }
+    };
+
     return (
         <div className="grid grid-cols-3 gap-3">
             <div className="space-y-2">
                 <Label htmlFor="dob-month">Month</Label>
-                <Select value={month} onValueChange={setMonth}>
+                <Select value={month} onValueChange={(v) => handleDateChange('month', v)}>
                     <SelectTrigger id="dob-month">
                         <SelectValue placeholder="Month" />
                     </SelectTrigger>
@@ -100,7 +121,7 @@ function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (dat
             </div>
              <div className="space-y-2">
                 <Label htmlFor="dob-day">Day</Label>
-                <Select value={day} onValueChange={setDay} disabled={!month || !year}>
+                <Select value={day} onValueChange={(v) => handleDateChange('day', v)} disabled={!month || !year}>
                     <SelectTrigger id="dob-day">
                         <SelectValue placeholder="Day" />
                     </SelectTrigger>
@@ -113,7 +134,7 @@ function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (dat
             </div>
              <div className="space-y-2">
                 <Label htmlFor="dob-year">Year</Label>
-                 <Select value={year} onValueChange={setYear}>
+                 <Select value={year} onValueChange={(v) => handleDateChange('year', v)}>
                     <SelectTrigger id="dob-year">
                         <SelectValue placeholder="Year" />
                     </SelectTrigger>
@@ -161,7 +182,6 @@ export default function OnboardingClient() {
   }, [user, userLoading, router]);
   
   useEffect(() => {
-    // If user has already completed onboarding, push them to the dashboard
     if (!profileLoading && profile?.onboardingCompleted) {
         router.push('/dashboard');
     }
@@ -264,7 +284,7 @@ export default function OnboardingClient() {
                                 <Label>Date of Birth (Optional)</Label>
                                 <DateOfBirthSelector 
                                     value={field.value}
-                                    onChange={useCallback(field.onChange, [field.onChange])}
+                                    onChange={field.onChange}
                                 />
                                 {errors.dateOfBirth && <p className="text-sm text-destructive">{String(errors.dateOfBirth.message)}</p>}
                                 </div>
