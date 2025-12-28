@@ -1,4 +1,3 @@
-
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -113,11 +112,11 @@ export function DashboardSkeleton() {
 }
 
 const statusStyles: { [key: string]: string } = {
-  Sent: 'bg-blue-900/50 text-blue-300 border-blue-500/50',
-  Scheduled: 'bg-yellow-900/50 text-yellow-300 border-yellow-500/50',
-  Delivered: 'bg-green-900/50 text-green-300 border-green-500/50',
-  Read: 'bg-purple-900/50 text-purple-300 border-purple-500/50',
-  Failed: 'bg-red-900/50 text-red-300 border-red-500/50',
+  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+  Scheduled: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+  Delivered: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+  Read: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
+  Failed: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
 const statusIcons: { [key: string]: React.ElementType } = {
@@ -340,7 +339,7 @@ export default function DashboardPageClient() {
         {summaryCards.map(card => (
           <Link key={card.label} href={card.href} className="block">
             <Card
-              className="border h-full"
+              className="shadow-sm h-full"
             >
               <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
@@ -358,7 +357,7 @@ export default function DashboardPageClient() {
           </Link>
         ))}
           <Card
-            className="border lg:col-span-2"
+            className="shadow-sm lg:col-span-2"
           >
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">
@@ -420,7 +419,7 @@ export default function DashboardPageClient() {
           </Card>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
-          <Card className="border">
+          <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center">
               <div className="grid gap-2">
               <CardTitle>Recent Activity</CardTitle>
@@ -474,7 +473,7 @@ export default function DashboardPageClient() {
                           <TableCell>
                               <Badge
                               variant="outline"
-                              className={cn('border-none flex items-center gap-1.5', log.status && statusStyles[log.status])}
+                              className={cn('border flex items-center gap-1.5', log.status && statusStyles[log.status])}
                               >
                               {StatusIcon && <StatusIcon className="h-3 w-3" />}
                               {log.status}
@@ -498,7 +497,7 @@ export default function DashboardPageClient() {
               )}
           </CardContent>
           </Card>
-            <Card className="border">
+            <Card className="shadow-sm">
               <CardHeader>
                   <CardTitle>Top Performing Automations</CardTitle>
                   <CardDescription>Templates that are driving the most revenue.</CardDescription>

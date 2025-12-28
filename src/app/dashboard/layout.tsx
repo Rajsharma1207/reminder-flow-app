@@ -1,4 +1,3 @@
-
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -79,7 +78,7 @@ export default function DashboardLayout({
   // Child components will now handle their own data-loading states.
   return (
     <VendorProvider>
-      <div className={cn("flex min-h-screen w-full bg-background font-mono transition-colors duration-300")}>
+      <div className={cn("flex min-h-screen w-full bg-background transition-colors duration-300")}>
         <SideNav />
         <div className="flex flex-col flex-1 sm:pl-64">
             <MobileNav />

@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -24,14 +23,14 @@ import { ThemeSelector } from './ThemeSelector';
 
 
 const statusStyles: { [key: string]: string } = {
-  Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+  Sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
   Scheduled:
-    'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+    'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
   Delivered:
-    'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-  Read: 'border-purple-500/50 bg-purple-50 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
+    'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+  Read: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-300',
   Failed:
-    'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
 const statusOptions = ['Sent', 'Scheduled', 'Delivered', 'Read', 'Failed'];
@@ -337,7 +336,7 @@ export default function SettingsPageClient() {
         <CardHeader>
           <CardTitle>Theme</CardTitle>
           <CardDescription>
-            Choose how you want ReminderFlow to look.
+            Choose how ReminderFlow should look. Changes are saved automatically.
           </CardDescription>
         </CardHeader>
         <CardContent>
