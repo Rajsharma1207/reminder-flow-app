@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import SideNav from '@/components/layout/SideNav';
 import MobileNav from '@/components/layout/MobileNav';
 import { VendorProvider } from '@/contexts/VendorContext';
-import { useUser } from '@/firebase';
+import { useUser, useUserProfile } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
@@ -50,32 +50,28 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { user, loading: authLoading } = useUser();
+  const { profile, loading: profileLoading } = useUserProfile();
   const router = useRouter();
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    // This effect runs once on mount and whenever authLoading changes.
-    // When auth is no longer loading, we decide what to do.
     if (!authLoading) {
       if (!user) {
-        // If no user is found after the check, redirect to login.
         router.push('/login');
       } else {
-        // If a user is found, we mark authentication as checked.
-        // The UI can now proceed to render the actual dashboard content.
-        setAuthChecked(true);
+        if (!profileLoading && profile && !profile.onboardingCompleted) {
+          router.push('/onboarding/1');
+        } else {
+          setAuthChecked(true);
+        }
       }
     }
-  }, [user, authLoading, router]);
+  }, [user, authLoading, profile, profileLoading, router]);
 
-  // While we are checking for an authenticated user for the first time,
-  // we show a full-page skeleton. This is the "auth loading" state.
-  if (!authChecked) {
+  if (!authChecked || !profile) {
     return <DashboardSkeleton />;
   }
   
-  // Once authentication is confirmed, we render the real layout.
-  // Child components will now handle their own data-loading states.
   return (
     <VendorProvider>
       <div className={cn("flex min-h-screen w-full bg-background transition-colors duration-300")}>

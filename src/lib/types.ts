@@ -18,6 +18,11 @@ export type UserProfile = {
   workingHoursEnd?: string; // "HH"
   allowWeekendReminders?: boolean;
   lastInvoiceNumber?: number;
+  dateOfBirth?: string; // ISO String
+  businessName?: string;
+  hasGst?: boolean;
+  gstNumber?: string;
+  onboardingCompleted?: boolean;
 }
 
 export type Vendor = {

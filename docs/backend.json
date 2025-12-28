@@ -15,7 +15,12 @@
         "workingHoursStart": { "type": "string", "description": "Start of the user's working hours.", "default": "09:00" },
         "workingHoursEnd": { "type": "string", "description": "End of the user's working hours.", "default": "17:00" },
         "allowWeekendReminders": { "type": "boolean", "description": "Whether to allow reminders on weekends.", "default": true },
-        "lastInvoiceNumber": { "type": "number", "description": "The last invoice number generated for the user. Used for sequential, unique invoice IDs.", "default": 0 }
+        "lastInvoiceNumber": { "type": "number", "description": "The last invoice number generated for the user. Used for sequential, unique invoice IDs.", "default": 0 },
+        "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
+        "businessName": { "type": "string", "description": "The name of the user's business." },
+        "hasGst": { "type": "boolean", "description": "Whether the user's business has a GST number." },
+        "gstNumber": { "type": "string", "description": "The user's GST number." },
+        "onboardingCompleted": { "type": "boolean", "description": "Flag to indicate if the user has completed the onboarding flow.", "default": false }
       },
       "required": ["uid", "email"]
     },
