@@ -5,5 +5,5 @@ export const ai = genkit({
   plugins: [googleAI({
     apiVersion: 'v1beta'
   })],
-  model: 'gemini-1.5-flash',
+  model: 'gemini-pro',
 });
