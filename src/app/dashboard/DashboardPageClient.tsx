@@ -91,7 +91,7 @@ export function DashboardSkeleton() {
                 <CardDescription>
                 Payments you are expecting to receive soon.
                 </CardDescription>
-            </Header>
+            </CardHeader>
              <CardContent>
                 <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
@@ -142,7 +142,7 @@ export default function DashboardPageClient() {
 
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<LeaderboardPeriod>('month');
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
-  const [isForecastLoading, setIsForecastLoading] = useState(false);
+  const [isForecastLoading, setIsForecastLoading] = useState(true);
   
   const receivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -300,7 +300,7 @@ export default function DashboardPageClient() {
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
-      badge: forecast?.reasoning.startsWith('AI') ? "AI Predicted" : "Disabled",
+      badge: forecast?.reasoning.startsWith('AI features disabled') ? "Disabled" : "AI Predicted",
       href: '/dashboard/activity'
     },
     {
