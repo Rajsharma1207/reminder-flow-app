@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Source_Serif_4, JetBrains_Mono } from 'next/font/google';
+import { Montserrat, Playfair_Display, Source_Code_Pro } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
@@ -11,19 +11,19 @@ export const metadata: Metadata = {
   description: 'Automated Sales Tracking & Reminders',
 };
 
-const fontSans = Inter({
+const fontSans = Montserrat({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-sans',
 });
 
-const fontSerif = Source_Serif_4({
+const fontSerif = Playfair_Display({
   subsets: ['latin'],
   weight: ['400', '700'],
   variable: '--font-serif',
 });
 
-const fontMono = JetBrains_Mono({
+const fontMono = Source_Code_Pro({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-mono',
