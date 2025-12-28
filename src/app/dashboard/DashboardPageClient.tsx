@@ -358,7 +358,7 @@ export default function DashboardPageClient() {
           </Link>
         ))}
           <Card
-            className="shadow-sm hover:shadow-md transition-shadow lg:col-span-2"
+            className="shadow-md hover:shadow-lg transition-shadow lg:col-span-2"
           >
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">
@@ -420,7 +420,7 @@ export default function DashboardPageClient() {
           </Card>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
-          <Card className="shadow-sm">
+          <Card className="shadow-md">
           <CardHeader className="flex flex-row items-center">
               <div className="grid gap-2">
               <CardTitle>Recent Activity</CardTitle>
@@ -497,7 +497,7 @@ export default function DashboardPageClient() {
               )}
           </CardContent>
           </Card>
-            <Card className="shadow-sm">
+            <Card className="shadow-md">
               <CardHeader>
                   <CardTitle>Top Performing Automations</CardTitle>
                   <CardDescription>Templates that are driving the most revenue.</CardDescription>

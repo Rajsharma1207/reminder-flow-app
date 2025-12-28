@@ -28,10 +28,10 @@ export default function SideNav() {
                 <Link
                   href={href}
                   className={cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary hover:bg-primary/10',
+                    'flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground/80 transition-all hover:text-sidebar-foreground hover:bg-sidebar-accent',
                     (pathname === href ||
                       (href !== '/dashboard' && pathname.startsWith(href))) &&
-                      'bg-primary/10 text-primary'
+                      'bg-sidebar-accent text-sidebar-accent-foreground'
                   )}
                 >
                   <Icon className="h-4 w-4" />
