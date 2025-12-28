@@ -26,7 +26,7 @@ const statusStyles: { [key: string]: string } = {
 
     // Standalone Transaction Types for Badges
     'Payment Receipt': 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
-    'Payment': 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
+    'Payment Made': 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 
     // Message Log Statuses
     Sent: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
@@ -41,13 +41,13 @@ const typeIcons: { [key: string]: React.ElementType } = {
     Receivable: DollarSign,
     Payable: DollarSign,
     'Payment Receipt': DollarSign,
-    Payment: DollarSign,
+    'Payment Made': DollarSign,
     Message: MessageSquare,
 };
 
 type ActivityItem = {
     id: string;
-    type: 'Receivable' | 'Payable' | 'Payment Receipt' | 'Payment' | 'Message';
+    type: 'Receivable' | 'Payable' | 'Payment Receipt' | 'Payment Made' | 'Message';
     date: string;
     vendorName: string;
     description: string;
@@ -159,7 +159,7 @@ export default function ActivityPageClient() {
             
             // Correctly determine direction and type based on parent
             const direction = parentType === 'RECEIVABLE' ? 'settlement' : 'outflow';
-            const type = parentType === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment';
+            const type = parentType === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made';
 
             return {
                 id: p.id,
@@ -195,7 +195,7 @@ export default function ActivityPageClient() {
             const lowerCaseType = item.type.toLowerCase();
             const matchesType = typeFilter === 'all' || 
                 (typeFilter === 'receivable' && (item.type === 'Receivable' || item.type === 'Payable')) ||
-                (typeFilter === 'payment' && (item.type === 'Payment' || item.type === 'Payment Receipt')) ||
+                (typeFilter === 'payment' && (item.type === 'Payment Receipt' || item.type === 'Payment Made')) ||
                 (typeFilter === 'message' && item.type === 'Message');
             
             const matchesSearch = searchTerm === '' || 
