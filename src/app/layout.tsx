@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Montserrat, Playfair_Display, Source_Code_Pro } from 'next/font/google';
+import { Inter, Source_Serif_4, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
@@ -11,19 +11,19 @@ export const metadata: Metadata = {
   description: 'Automated Sales Tracking & Reminders',
 };
 
-const fontSans = Montserrat({
+const fontSans = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-sans',
 });
 
-const fontSerif = Playfair_Display({
+const fontSerif = Source_Serif_4({
   subsets: ['latin'],
   weight: ['400', '700'],
   variable: '--font-serif',
 });
 
-const fontMono = Source_Code_Pro({
+const fontMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '700'],
   variable: '--font-mono',
@@ -46,9 +46,9 @@ export default function RootLayout({
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           enableSystem
-          disableTransitionOnChange={false}
+          disableTransitionOnChange
         >
           <FirebaseClientProvider>
             {children}
