@@ -198,12 +198,7 @@ export default function VendorsPageClient() {
     }
   }
 
-  const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
-    const target = e.target as HTMLElement;
-    // Prevent navigation if the click is on the action menu trigger or its content
-    if (target.closest('[data-radix-dropdown-menu-trigger]') || target.closest('[data-radix-dropdown-menu-content]')) {
-      return;
-    }
+  const handleRowClick = (vendorId: string) => {
     router.push(`/dashboard/vendors/${vendorId}`);
   };
 
@@ -265,7 +260,7 @@ export default function VendorsPageClient() {
                         {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition}) => (
                             <TableRow 
                                 key={vendor.id} 
-                                onClick={(e) => handleRowClick(e, vendor.id)}
+                                onClick={() => handleRowClick(vendor.id)}
                                 className="cursor-pointer hover:bg-muted/50"
                             >
                                 <TableCell>
@@ -292,7 +287,7 @@ export default function VendorsPageClient() {
                                 <TableCell className="text-right">
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
                                                 <MoreVertical className="h-4 w-4" />
                                             </Button>
                                         </DropdownMenuTrigger>
@@ -316,7 +311,7 @@ export default function VendorsPageClient() {
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {filteredVendors.map(({vendor, netPosition}) => (
-                        <Card key={vendor.id}>
+                        <Card key={vendor.id} onClick={() => handleRowClick(vendor.id)} className="cursor-pointer hover:bg-muted/50">
                             <CardHeader>
                                 <div className="flex items-center gap-3">
                                     <Avatar className="h-10 w-10">
