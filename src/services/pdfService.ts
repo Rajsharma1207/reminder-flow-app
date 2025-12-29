@@ -31,9 +31,13 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
 
         // ==== HEADER ====
         // Logo
-        const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
-        const primaryFGColor = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim();
-        doc.setFillColor(primaryColor || '#3498DB'); // Fallback to a default blue
+        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+        const primaryFGColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim();
+        
+        const primaryColor = `hsl(${primaryColorValue})`;
+        const primaryFGColor = `hsl(${primaryFGColorValue})`;
+        
+        doc.setFillColor(primaryColor || '#3498DB');
         
         const scale = 0.8;
         const x = 20;
@@ -41,15 +45,15 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
 
         doc.saveGraphicsState();
         doc.setGState(new (doc.GState as any)({opacity: 1}));
-        doc.setFillColor(primaryColor || '#3498DB');
+        doc.setFillColor(primaryColor);
         doc.path(logoPath).fill();
         
-        doc.setFillColor(primaryFGColor || '#FFFFFF');
+        doc.setFillColor(primaryFGColor);
         doc.path(logoRPath).fill();
         
         // This is a simplified "R" for the PDF. A direct text element is better.
         doc.setFontSize(10);
-        doc.setTextColor(primaryFGColor || '#FFFFFF');
+        doc.setTextColor(primaryFGColor);
         doc.setFont('helvetica', 'bold');
         doc.text('R', x - 2, y + 2, { baseline: 'middle', align: 'center'});
 
