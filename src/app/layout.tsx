@@ -1,3 +1,4 @@
+
 import type { Metadata } from 'next';
 import { PT_Sans as FontSans, Space_Grotesk as FontHeadline } from 'next/font/google';
 import './globals.css';
@@ -39,6 +40,7 @@ export default function RootLayout({
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
+          enableSystem={false}
           forcedTheme="dark"
           disableTransitionOnChange
         >

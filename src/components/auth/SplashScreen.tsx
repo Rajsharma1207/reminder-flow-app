@@ -7,7 +7,7 @@ import { AppIcon } from '../icons/AppIcon';
 // It is displayed by the root `page.tsx` while authentication checks are performed.
 export function SplashScreen() {
   return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center bg-gradient-to-br from-[#0B1220] to-[#0E1A2F] text-white">
+    <div className="flex h-screen w-screen flex-col items-center justify-center bg-background text-white">
       <div className="flex animate-fade-in-scale flex-col items-center gap-4">
         <AppIcon className="h-16 w-16 text-primary" />
         <h1 className="text-5xl font-headline font-bold">ReminderFlow</h1>

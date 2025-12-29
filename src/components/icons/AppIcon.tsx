@@ -1,3 +1,4 @@
+
 import type { SVGProps } from "react";
 
 export function AppIcon(props: SVGProps<SVGSVGElement>) {
@@ -5,16 +6,13 @@ export function AppIcon(props: SVGProps<SVGSVGElement>) {
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
+      stroke="none"
       {...props}
     >
-      <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
-      <path d="M12 6v6l4 2" />
-      <path d="M19 19l-1.5-1.5" />
+        <path d="M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-3zm-1 6h2v5h3v2h-3v2h-2v-2H8v-2h3V8z" fill="hsl(var(--primary-foreground))" />
+        <path d="M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-3z" fillOpacity="0.1" />
+        <path d="M11 8h2v5h3v2h-3v2h-2v-2H8v-2h3V8z" fill="hsl(var(--primary))"/>
     </svg>
   );
 }
