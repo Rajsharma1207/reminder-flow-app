@@ -20,35 +20,45 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
     const pageCount = doc.internal.getNumberOfPages();
     
     // ReminderFlow Logo SVG Path Data
-    const logoPath = "M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 2zm-1.5 9.5c-1 0-2.3.4-3.5 1.2V10l3.5-2 3.5 2v2.7c-1.2-.8-2.5-1.2-3.5-1.2z";
-    const logoRPath = "M10.5 14.5h1v-3h2v3h1v-4.5h-4v4.5z";
+    const logoPath = "M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 2z";
+    // The "R" inside the shield
+    const logoRPath = "M12 11.5c-1 0-2.3.4-3.5 1.2V10l3.5-2 3.5 2v2.7c-1.2-.8-2.5-1.2-3.5-1.2z";
+    const logoRLetterPath = "M12 16.5 V13 h1.5 a1.5 1.5 0 0 1 0 3 H12";
+
 
     for (let i = 1; i <= pageCount; i++) {
         doc.setPage(i);
 
         // ==== HEADER ====
         // Logo
-        doc.setFillColor(255, 255, 255); // Reset fill color to white for logo background if needed
-        const primaryColor = doc.splitTextToSize(getComputedStyle(document.documentElement).getPropertyValue('--primary'), 1)[0];
-        doc.setFillColor(primaryColor || '#000000'); // Use theme primary color or fallback
-        doc.setDrawColor(primaryColor || '#000000');
-        doc.setLineWidth(0.5);
-        doc.circle(20, 20, 10, 'F'); // Draw a circle for the logo background
+        const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+        const primaryFGColor = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim();
+        doc.setFillColor(primaryColor || '#3498DB'); // Fallback to a default blue
+        
+        const scale = 0.8;
+        const x = 20;
+        const y = 20;
 
-        doc.setLineWidth(0.2);
-        const scale = 0.4;
-        doc.save();
-        doc.translate(20 - 12 * scale, 20 - 12 * scale);
-        doc.scale(scale);
-        doc.setDrawColor(255, 255, 255);
-        doc.setFillColor(255, 255, 255);
+        doc.saveGraphicsState();
+        doc.setGState(new (doc.GState as any)({opacity: 1}));
+        doc.setFillColor(primaryColor || '#3498DB');
         doc.path(logoPath).fill();
+        
+        doc.setFillColor(primaryFGColor || '#FFFFFF');
         doc.path(logoRPath).fill();
-        doc.restore();
+        
+        // This is a simplified "R" for the PDF. A direct text element is better.
+        doc.setFontSize(10);
+        doc.setTextColor(primaryFGColor || '#FFFFFF');
+        doc.setFont('helvetica', 'bold');
+        doc.text('R', x - 2, y + 2, { baseline: 'middle', align: 'center'});
+
+        doc.restoreGraphicsState();
 
 
         // Report Title
         doc.setFontSize(18);
+        doc.setTextColor(0, 0, 0); // Black for title
         doc.setFont('helvetica', 'bold');
         doc.text(title, doc.internal.pageSize.width - 20, 20, { align: 'right' });
         
@@ -190,8 +200,8 @@ export function generateVendorStatementPDF(vendor: Vendor, activities: ActivityI
     doc.text(vendor.name, 20, 56);
     doc.setFont('helvetica', 'normal');
     doc.text(vendor.billingAddress || 'No Address Provided', 20, 62);
-    doc.text(vendor.email, 20, 68);
-    doc.text(vendor.phone, 20, 74);
+    doc.text(vendor.email || '', 20, 68);
+    doc.text(vendor.phone || '', 20, 74);
 
 
     doc.autoTable({
