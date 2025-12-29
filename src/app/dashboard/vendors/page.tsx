@@ -1,13 +1,10 @@
 
 'use server';
-import { PlusCircle, Upload } from 'lucide-react';
+import { PlusCircle, Upload, List, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
 import { Suspense } from 'react';
-import VendorList from './VendorList';
 import { AddVendorButton } from './AddVendorButton';
-import { VendorPageSkeleton } from './VendorList';
+import VendorsPageClient, { VendorPageSkeleton } from './VendorsPageClient';
 
 
 export default async function VendorsPage() {
@@ -28,15 +25,10 @@ export default async function VendorsPage() {
             <AddVendorButton />
         </div>
       </header>
-      <div className="mb-6">
-        <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search vendors..." className="pl-9" />
-        </div>
-      </div>
+      
       <main>
         <Suspense fallback={<VendorPageSkeleton />}>
-          <VendorList />
+          <VendorsPageClient />
         </Suspense>
       </main>
     </div>
