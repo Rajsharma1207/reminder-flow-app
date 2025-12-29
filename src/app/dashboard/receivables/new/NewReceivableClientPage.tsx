@@ -421,7 +421,7 @@ export default function NewReceivableClientPage() {
                                         <span className="text-sm">Accrued Income (Future Payment)</span>
                                     </ToggleGroupItem>
                                     <ToggleGroupItem value="RECEIPT" aria-label="Record money received" className="h-16 flex flex-col gap-1">
-                                        <Receipt className="h-5 w-5 text-green-500" />
+                                        <Receipt className="h-5 w-5 text-primary" />
                                         <span className="text-sm">Receipt (Money Received)</span>
                                     </ToggleGroupItem>
                                 </ToggleGroup>
