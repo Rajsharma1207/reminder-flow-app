@@ -34,8 +34,8 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
         const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
         const primaryFGColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim();
         
-        const primaryColor = `hsl(${primaryColorValue})`;
-        const primaryFGColor = `hsl(${primaryFGColorValue})`;
+        const primaryColor = `hsl(${primaryColorValue.replace(/ /g, ', ')})`;
+        const primaryFGColor = `hsl(${primaryFGColorValue.replace(/ /g, ', ')})`;
         
         doc.setFillColor(primaryColor || '#3498DB');
         
