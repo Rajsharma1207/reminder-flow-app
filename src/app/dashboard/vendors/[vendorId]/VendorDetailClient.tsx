@@ -17,6 +17,11 @@ import {
   DollarSign,
   TrendingUp,
   TrendingDown,
+  Building,
+  Briefcase,
+  Hash,
+  MapPin,
+  FileText
 } from 'lucide-react';
 import type { Vendor, Receivable, Payment } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -49,6 +54,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useCollection, useUser, useFirebase } from '@/firebase';
 import { notFound, useRouter } from 'next/navigation';
 import { query, collection, where, doc } from 'firebase/firestore';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 
 const statusStyles: { [key: string]: string } = {
     // Receivable/Payable Statuses
@@ -86,6 +93,19 @@ type ActivityItem = {
     notes?: string;
     receivableId: string; // The parent receivable/invoice ID
 };
+
+function DetailItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value?: string | React.ReactNode }) {
+    if (!value) return null;
+    return (
+        <div className="flex items-start gap-4">
+            <Icon className="h-5 w-5 text-muted-foreground mt-1" />
+            <div>
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="font-medium">{value}</p>
+            </div>
+        </div>
+    )
+}
 
 function VendorDetailSkeleton() {
     return (
@@ -132,7 +152,6 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   
   const allPaymentsQuery = useMemo(() => {
     if (!firestore || !user?.uid || receivableIds.length === 0) return null;
-    // Firestore 'in' queries are limited to 30 elements. We take the first 30.
     const limitedReceivableIds = receivableIds.length > 30 ? receivableIds.slice(0, 30) : receivableIds;
     return query(
         collection(firestore, 'payments'),
@@ -144,12 +163,10 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
 
   const isLoading = userLoading || vendorLoading || receivablesLoading || paymentsLoading;
   
-  // If we are loading, show a skeleton.
   if (isLoading) {
     return <VendorDetailSkeleton />;
   }
 
-  // If, after loading, the vendor is still not found, trigger a 404.
   if (!vendor) {
       notFound();
   }
@@ -197,7 +214,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
             date: p.paymentDate,
             description: `Payment for Invoice #${parentReceivable?.invoiceId || 'N/A'}`,
             amount: p.amount,
-            status: type, // Status is the type itself for payments
+            status: type, 
             notes: p.notes,
             receivableId: p.receivableId,
         };
@@ -224,16 +241,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
 
   })();
   
-  
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
-
-  const vendorInfo = [
-      { icon: ChannelIcon, label: 'Preferred', value: vendor.preferredChannel },
-      { icon: Clock, label: 'Hours', value: vendor.workingHours },
-      { icon: Languages, label: 'Lang', value: vendor.language?.toUpperCase() },
-      { icon: Repeat, label: 'Cycle', value: vendor.paymentCycle },
-  ]
-  
 
   return (
     <>
@@ -265,129 +273,164 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                 </DropdownMenuContent>
             </DropdownMenu>
           </CardHeader>
-          <CardContent className='pt-4'>
-            <div className='flex flex-wrap gap-2 text-sm'>
-                {vendorInfo.map(info => (
-                    info.value && <div key={info.label} className="flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1 text-muted-foreground">
-                        <info.icon className="h-4 w-4 text-primary" />
-                        <span>{info.value}</span>
+      </Card>
+      
+        <Tabs defaultValue="overview" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="ledger">Ledger</TabsTrigger>
+                <TabsTrigger value="business-info">Business Info</TabsTrigger>
+                <TabsTrigger value="settings">Automations</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview" className="mt-6">
+                 <div className="space-y-8">
+                     <div className="grid md:grid-cols-3 gap-8">
+                        <Card>
+                            <CardHeader className='flex-row justify-between items-center pb-2'>
+                                <CardTitle className='text-sm font-medium'>Total Receivables</CardTitle>
+                                <TrendingUp className='h-4 w-4 text-green-500' />
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-4xl font-bold">${totalInflow.toLocaleString()}</p>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardHeader className='flex-row justify-between items-center pb-2'>
+                                <CardTitle className='text-sm font-medium'>Total Payables</CardTitle>
+                                <TrendingDown className='h-4 w-4 text-red-500' />
+                            </CardHeader>
+                            <CardContent>
+                                <p className="text-4xl font-bold">${totalOutflow.toLocaleString()}</p>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardHeader className='flex-row justify-between items-center pb-2'>
+                                <CardTitle className='text-sm font-medium'>Net Position</CardTitle>
+                                <DollarSign className='h-4 w-4 text-muted-foreground' />
+                            </CardHeader>
+                            <CardContent>
+                                <p className={cn("text-4xl font-bold", netPosition >= 0 ? "text-green-600" : "text-red-600")}>
+                                {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
+                                </p>
+                            </CardContent>
+                        </Card>
                     </div>
-                ))}
-            </div>
-          </CardContent>
-        </Card>
-        
-        <div className="grid md:grid-cols-3 gap-8">
-            <Card>
-                <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Receivables</CardTitle>
-                    <TrendingUp className='h-4 w-4 text-green-500' />
-                </CardHeader>
-                <CardContent>
-                    <p className="text-4xl font-bold">${totalInflow.toLocaleString()}</p>
-                </CardContent>
-            </Card>
-             <Card>
-                <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Total Payables</CardTitle>
-                    <TrendingDown className='h-4 w-4 text-red-500' />
-                </CardHeader>
-                <CardContent>
-                    <p className="text-4xl font-bold">${totalOutflow.toLocaleString()}</p>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader className='flex-row justify-between items-center pb-2'>
-                    <CardTitle className='text-sm font-medium'>Net Position</CardTitle>
-                    <DollarSign className='h-4 w-4 text-muted-foreground' />
-                </CardHeader>
-                <CardContent>
-                    <p className={cn("text-4xl font-bold", netPosition >= 0 ? "text-green-600" : "text-red-600")}>
-                      {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
-                    </p>
-                </CardContent>
-            </Card>
-        </div>
-
-
-        <Card>
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <div>
-                <CardTitle>Sales Activity</CardTitle>
-                <CardDescription>
-                  A summary of total payments received over time for {vendor.name}.
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-             <SalesActivityChart data={chartData} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Transaction History</CardTitle>
-            <CardDescription>
-              A complete log of every transaction with {vendor.name}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {activityItems.length > 0 ? activityItems.map(item => {
-                  const isSettlement = item.type === 'Payment Receipt';
-                  const isInflow = item.type === 'Receivable';
-                  const isOutflow = item.type === 'Payable' || item.type === 'Payment';
-                  return (
-                  <TableRow key={`${item.type}-${item.id}`} onClick={() => router.push(`/dashboard/receivables/${item.receivableId}`)} className="cursor-pointer">
-                    <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
-                    <TableCell>
-                        <Badge variant="outline" className={cn(statusStyles[item.type])}>
-                            {item.type}
-                        </Badge>
-                    </TableCell>
-                    <TableCell className="font-medium max-w-xs truncate">{item.description}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={cn('font-normal', statusStyles[item.status])}
-                      >
-                        {item.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className={cn(
-                        "text-right font-mono font-medium",
-                        isInflow && 'text-green-600 dark:text-green-400',
-                        isOutflow && 'text-red-600 dark:text-red-400',
-                        isSettlement && 'text-blue-600 dark:text-blue-400',
-                    )}>
-                      {isInflow ? '+' : isOutflow ? '-' : ''}${item.amount.toLocaleString()}
-                    </TableCell>
-                  </TableRow>
-                )}) : (
-                    <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
-                            No transactions found for this vendor.
-                        </TableCell>
-                    </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                    <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>Sales Activity</CardTitle>
+                            <CardDescription>
+                            A summary of total payments received over time for {vendor.name}.
+                            </CardDescription>
+                        </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <SalesActivityChart data={chartData} />
+                    </CardContent>
+                    </Card>
+                 </div>
+            </TabsContent>
+            <TabsContent value="ledger" className="mt-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Transaction History</CardTitle>
+                        <CardDescription>
+                        A complete log of every transaction with {vendor.name}.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                        <TableHeader>
+                            <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Description</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Amount</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {activityItems.length > 0 ? activityItems.map(item => {
+                            const isSettlement = item.type === 'Payment Receipt';
+                            const isInflow = item.type === 'Receivable';
+                            const isOutflow = item.type === 'Payable' || item.type === 'Payment';
+                            return (
+                            <TableRow key={`${item.type}-${item.id}`} onClick={() => router.push(`/dashboard/receivables/${item.receivableId}`)} className="cursor-pointer">
+                                <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
+                                <TableCell>
+                                    <Badge variant="outline" className={cn(statusStyles[item.type])}>
+                                        {item.type}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className="font-medium max-w-xs truncate">{item.description}</TableCell>
+                                <TableCell>
+                                <Badge
+                                    variant="outline"
+                                    className={cn('font-normal', statusStyles[item.status])}
+                                >
+                                    {item.status}
+                                </Badge>
+                                </TableCell>
+                                <TableCell className={cn(
+                                    "text-right font-mono font-medium",
+                                    isInflow && 'text-green-600 dark:text-green-400',
+                                    isOutflow && 'text-red-600 dark:text-red-400',
+                                    isSettlement && 'text-blue-600 dark:text-blue-400',
+                                )}>
+                                {isInflow ? '+' : isOutflow ? '-' : ''}${item.amount.toLocaleString()}
+                                </TableCell>
+                            </TableRow>
+                            )}) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">
+                                        No transactions found for this vendor.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+             <TabsContent value="business-info" className="mt-6">
+                <Card>
+                     <CardHeader className="flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle>Business Information</CardTitle>
+                            <CardDescription>
+                            Official business and tax details for {vendor.name}.
+                            </CardDescription>
+                        </div>
+                        <Button variant="outline" disabled><Edit className="mr-2 h-4 w-4" /> Edit</Button>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 pt-6">
+                        <DetailItem icon={Briefcase} label="Business Name" value={vendor.businessName || '-'} />
+                        <DetailItem icon={Building} label="Business Type" value={vendor.businessType || '-'} />
+                        <DetailItem icon={Hash} label="GST Number" value={vendor.isGstRegistered ? (vendor.gstNumber || 'Not Provided') : 'Not Registered'} />
+                        <DetailItem icon={MapPin} label="State" value={vendor.state || '-'} />
+                        <DetailItem icon={FileText} label="Billing Address" value={<p className="whitespace-pre-wrap">{vendor.billingAddress || '-'}</p>} />
+                    </CardContent>
+                </Card>
+            </TabsContent>
+            <TabsContent value="settings" className="mt-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Automations & Settings</CardTitle>
+                        <CardDescription>
+                        Manage reminder automations and communication settings for {vendor.name}.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-center py-12 text-muted-foreground">
+                            <p>Coming Soon</p>
+                            <p className="text-sm">Automation controls will appear here.</p>
+                        </div>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+        </Tabs>
     </>
   );
 }
-
-    

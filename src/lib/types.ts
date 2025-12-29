@@ -43,6 +43,14 @@ export type Vendor = {
   language: string; // e.g., "en"
   paymentCycle: 'Weekly' | 'Monthly';
   ownerUid?: string;
+
+  // Business Info
+  businessName?: string;
+  businessType?: 'Individual' | 'Proprietor' | 'Company';
+  isGstRegistered?: boolean;
+  gstNumber?: string;
+  state?: string;
+  billingAddress?: string;
 };
 
 export type Payment = {

@@ -49,7 +49,13 @@
         "timezone": { "type": "string" },
         "preferredChannel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
         "language": { "type": "string" },
-        "ownerUid": { "type": "string", "description": "The UID of the user who owns this vendor record." }
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this vendor record." },
+        "businessName": { "type": "string", "description": "The legal name of the business." },
+        "businessType": { "type": "string", "enum": ["Individual", "Proprietor", "Company"], "description": "The type of business entity." },
+        "isGstRegistered": { "type": "boolean", "description": "Whether the vendor is registered for GST." },
+        "gstNumber": { "type": "string", "description": "The vendor's GST identification number." },
+        "state": { "type": "string", "description": "The state where the vendor is located." },
+        "billingAddress": { "type": "string", "description": "The vendor's primary billing address." }
       },
       "required": ["name", "ownerUid"]
     },
