@@ -169,8 +169,8 @@ export default function VendorsPageClient() {
     if (!vendorLedger) return [];
     return vendorLedger.filter(entry => 
         entry.vendor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        entry.vendor.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        entry.vendor.phone.toLowerCase().includes(searchTerm.toLowerCase())
+        (entry.vendor.email && entry.vendor.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (entry.vendor.phone && entry.vendor.phone.toLowerCase().includes(searchTerm.toLowerCase()))
     );
   }, [vendorLedger, searchTerm]);
 
@@ -197,6 +197,16 @@ export default function VendorsPageClient() {
         setVendorToDelete(null);
     }
   }
+
+  const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
+    const target = e.target as HTMLElement;
+    // Prevent navigation if the click is on the action menu trigger or its content
+    if (target.closest('[data-radix-dropdown-menu-trigger]') || target.closest('[data-radix-dropdown-menu-content]')) {
+      return;
+    }
+    router.push(`/dashboard/vendors/${vendorId}`);
+  };
+
 
   if (isLoading) {
     return <VendorPageSkeleton />;
@@ -253,7 +263,11 @@ export default function VendorsPageClient() {
                     </TableHeader>
                     <TableBody>
                         {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition}) => (
-                            <TableRow key={vendor.id}>
+                            <TableRow 
+                                key={vendor.id} 
+                                onClick={(e) => handleRowClick(e, vendor.id)}
+                                className="cursor-pointer hover:bg-muted/50"
+                            >
                                 <TableCell>
                                     <div className="flex items-center gap-3">
                                         <Avatar className="h-8 w-8">
@@ -283,13 +297,13 @@ export default function VendorsPageClient() {
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
-                                            <DropdownMenuItem onClick={() => router.push(`/dashboard/vendors/${vendor.id}`)}>
+                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/vendors/${vendor.id}`)}}>
                                                 <Eye className="mr-2 h-4 w-4" /> View Ledger
                                             </DropdownMenuItem>
                                             <DropdownMenuItem disabled>
                                                 <Edit className="mr-2 h-4 w-4" /> Edit
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteRequest(vendor.id, vendor.name)}>
+                                            <DropdownMenuItem className="text-destructive" onClick={(e) => {e.stopPropagation(); handleDeleteRequest(vendor.id, vendor.name)}}>
                                                 <Trash2 className="mr-2 h-4 w-4" /> Delete
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
@@ -365,4 +379,3 @@ export default function VendorsPageClient() {
     </>
   );
 }
-
