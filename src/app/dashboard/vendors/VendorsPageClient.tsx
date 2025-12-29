@@ -63,9 +63,8 @@ import { parseISO } from 'date-fns';
 type ViewMode = 'table' | 'card';
 
 const statusStyles: { [key: string]: string } = {
-    Paid: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Active: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
-    Overdue: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
 type VendorLedgerEntry = {
@@ -73,6 +72,7 @@ type VendorLedgerEntry = {
     netPosition: number;
     totalInflow: number; // receivables
     totalOutflow: number; // payables
+    status: 'Active' | 'Pending';
 };
 
 export function VendorPageSkeleton() {
@@ -141,11 +141,13 @@ export default function VendorsPageClient() {
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
     vendors.forEach(vendor => {
+        const hasBusinessInfo = !!vendor.businessName;
         ledgerMap[vendor.id] = {
             vendor,
             netPosition: 0,
             totalInflow: 0,
-            totalOutflow: 0
+            totalOutflow: 0,
+            status: hasBusinessInfo ? 'Active' : 'Pending',
         };
     });
 
@@ -161,7 +163,7 @@ export default function VendorsPageClient() {
     return Object.values(ledgerMap).map(entry => ({
         ...entry,
         netPosition: entry.totalInflow - entry.totalOutflow,
-    })).sort((a,b) => (b.vendor.name || '').localeCompare(a.vendor.name || ''));
+    })).sort((a,b) => (a.vendor.name || '').localeCompare(b.vendor.name || ''));
 
   }, [receivables, vendors]);
   
@@ -198,7 +200,11 @@ export default function VendorsPageClient() {
     }
   }
 
-  const handleRowClick = (vendorId: string) => {
+  const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
+    // Prevent navigation if the click was on the dropdown trigger or its content
+    if ((e.target as HTMLElement).closest('[data-radix-dropdown-menu-trigger]') || (e.target as HTMLElement).closest('[data-radix-dropdown-menu-content]')) {
+        return;
+    }
     router.push(`/dashboard/vendors/${vendorId}`);
   };
 
@@ -257,10 +263,10 @@ export default function VendorsPageClient() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition}) => (
+                        {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition, status}) => (
                             <TableRow 
                                 key={vendor.id} 
-                                onClick={() => handleRowClick(vendor.id)}
+                                onClick={(e) => handleRowClick(e, vendor.id)}
                                 className="cursor-pointer hover:bg-muted/50"
                             >
                                 <TableCell>
@@ -282,12 +288,12 @@ export default function VendorsPageClient() {
                                     {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
                                 </TableCell>
                                 <TableCell>
-                                    <Badge variant="outline" className={cn(statusStyles[vendor.status])}>{vendor.status}</Badge>
+                                    <Badge variant="outline" className={cn(statusStyles[status])}>{status}</Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8">
                                                 <MoreVertical className="h-4 w-4" />
                                             </Button>
                                         </DropdownMenuTrigger>
@@ -298,7 +304,7 @@ export default function VendorsPageClient() {
                                             <DropdownMenuItem disabled>
                                                 <Edit className="mr-2 h-4 w-4" /> Edit
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem className="text-destructive" onClick={(e) => {e.stopPropagation(); handleDeleteRequest(vendor.id, vendor.name)}}>
+                                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); handleDeleteRequest(vendor.id, vendor.name)}}>
                                                 <Trash2 className="mr-2 h-4 w-4" /> Delete
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
@@ -310,8 +316,8 @@ export default function VendorsPageClient() {
                 </Table>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {filteredVendors.map(({vendor, netPosition}) => (
-                        <Card key={vendor.id} onClick={() => handleRowClick(vendor.id)} className="cursor-pointer hover:bg-muted/50">
+                    {filteredVendors.map(({vendor, netPosition, status}) => (
+                        <Card key={vendor.id} onClick={(e) => handleRowClick(e, vendor.id)} className="cursor-pointer hover:bg-muted/50">
                             <CardHeader>
                                 <div className="flex items-center gap-3">
                                     <Avatar className="h-10 w-10">
@@ -332,8 +338,8 @@ export default function VendorsPageClient() {
                                     </span>
                                 </div>
                                  <div className="flex justify-between items-center">
-                                    <Badge variant="outline" className={cn(statusStyles[vendor.status])}>{vendor.status}</Badge>
-                                    <Button variant="outline" size="sm" asChild>
+                                    <Badge variant="outline" className={cn(statusStyles[status])}>{status}</Badge>
+                                    <Button variant="outline" size="sm" asChild onClick={(e) => e.stopPropagation()}>
                                         <Link href={`/dashboard/vendors/${vendor.id}`}>View Ledger</Link>
                                     </Button>
                                 </div>

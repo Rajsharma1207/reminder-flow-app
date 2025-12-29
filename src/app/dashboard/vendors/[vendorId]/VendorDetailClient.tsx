@@ -95,13 +95,13 @@ type ActivityItem = {
 };
 
 function DetailItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value?: string | React.ReactNode }) {
-    if (!value) return null;
+    if (!value && value !== 0) return null;
     return (
         <div className="flex items-start gap-4">
             <Icon className="h-5 w-5 text-muted-foreground mt-1" />
             <div>
                 <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="font-medium">{value}</p>
+                <div className="font-medium">{value}</div>
             </div>
         </div>
     )
@@ -410,7 +410,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                         <DetailItem icon={Building} label="Business Type" value={vendor.businessType || '-'} />
                         <DetailItem icon={Hash} label="GST Number" value={vendor.isGstRegistered ? (vendor.gstNumber || 'Not Provided') : 'Not Registered'} />
                         <DetailItem icon={MapPin} label="State" value={vendor.state || '-'} />
-                        <DetailItem icon={FileText} label="Billing Address" value={<p className="whitespace-pre-wrap">{vendor.billingAddress || '-'}</p>} />
+                        <DetailItem icon={FileText} label="Billing Address" value={<span className="whitespace-pre-wrap">{vendor.billingAddress || '-'}</span>} />
                     </CardContent>
                 </Card>
             </TabsContent>
