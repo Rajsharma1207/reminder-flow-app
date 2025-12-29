@@ -89,7 +89,7 @@ const gstStatusStyles = {
   Unregistered: 'text-muted-foreground',
 };
 
-const gstStatusIcons = {
+const gstStatusIcons: { [key: string]: React.ElementType } = {
   Verified: CheckCircle,
   Invalid: AlertTriangle,
   Unregistered: FileText,
@@ -282,7 +282,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   })();
   
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
-  const GstStatusIcon = vendor.gstStatus ? gstStatusIcons[vendor.gstStatus] : FileText;
+  const GstStatusIcon = (vendor.gstStatus && gstStatusIcons[vendor.gstStatus]) ? gstStatusIcons[vendor.gstStatus] : FileText;
 
   return (
     <>
@@ -499,3 +499,5 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     </>
   );
 }
+
+    
