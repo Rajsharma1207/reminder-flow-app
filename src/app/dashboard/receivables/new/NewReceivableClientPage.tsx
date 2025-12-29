@@ -372,12 +372,12 @@ export default function NewReceivableClientPage() {
                     }}
                     className="grid grid-cols-2 mt-2"
                 >
-                    <ToggleGroupItem value="RECEIVABLE" aria-label="Record an invoice" className="h-16 flex flex-col gap-1">
-                        <ArrowUp className="h-5 w-5 text-green-500" />
+                    <ToggleGroupItem value="RECEIVABLE" aria-label="Record an invoice" className="h-16 flex flex-col gap-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                        <ArrowUp className="h-5 w-5" />
                         <span className="text-sm">An Invoice (Inflow)</span>
                     </ToggleGroupItem>
-                    <ToggleGroupItem value="PAYABLE" aria-label="Record a bill payment" className="h-16 flex flex-col gap-1">
-                        <ArrowDown className="h-5 w-5 text-red-500" />
+                    <ToggleGroupItem value="PAYABLE" aria-label="Record a bill payment" className="h-16 flex flex-col gap-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                        <ArrowDown className="h-5 w-5" />
                         <span className="text-sm">A Bill (Outflow)</span>
                     </ToggleGroupItem>
                 </ToggleGroup>
@@ -416,11 +416,11 @@ export default function NewReceivableClientPage() {
                                     }}
                                     className="grid grid-cols-2 mt-2"
                                 >
-                                    <ToggleGroupItem value="ACCRUED_INCOME" aria-label="Record future payment" className="h-16 flex flex-col gap-1">
+                                    <ToggleGroupItem value="ACCRUED_INCOME" aria-label="Record future payment" className="h-16 flex flex-col gap-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                                         <CheckCircle className="h-5 w-5" />
                                         <span className="text-sm">Accrued Income (Future Payment)</span>
                                     </ToggleGroupItem>
-                                    <ToggleGroupItem value="RECEIPT" aria-label="Record money received" className="h-16 flex flex-col gap-1">
+                                    <ToggleGroupItem value="RECEIPT" aria-label="Record money received" className="h-16 flex flex-col gap-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
                                         <Receipt className="h-5 w-5" />
                                         <span className="text-sm">Receipt (Money Received)</span>
                                     </ToggleGroupItem>
