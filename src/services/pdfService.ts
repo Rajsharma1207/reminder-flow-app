@@ -21,9 +21,7 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
     
     // ReminderFlow Logo SVG Path Data
     const logoPath = "M12 2L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5L12 2z";
-    // The "R" inside the shield
     const logoRPath = "M12 11.5c-1 0-2.3.4-3.5 1.2V10l3.5-2 3.5 2v2.7c-1.2-.8-2.5-1.2-3.5-1.2z";
-    const logoRLetterPath = "M12 16.5 V13 h1.5 a1.5 1.5 0 0 1 0 3 H12";
 
 
     for (let i = 1; i <= pageCount; i++) {
@@ -34,10 +32,10 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
         const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
         const primaryFGColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim();
         
-        const primaryColor = `hsl(${primaryColorValue.replace(/ /g, ', ')})`;
-        const primaryFGColor = `hsl(${primaryFGColorValue.replace(/ /g, ', ')})`;
-        
-        doc.setFillColor(primaryColor || '#3498DB');
+        const [h, s, l] = primaryColorValue.split(' ').map(parseFloat);
+        const [fgH, fgS, fgL] = primaryFGColorValue.split(' ').map(parseFloat);
+
+        doc.setFillColor(h, s, l);
         
         const scale = 0.8;
         const x = 20;
@@ -45,15 +43,15 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
 
         doc.saveGraphicsState();
         doc.setGState(new (doc.GState as any)({opacity: 1}));
-        doc.setFillColor(primaryColor);
+        doc.setFillColor(h, s, l);
         doc.path(logoPath).fill();
         
-        doc.setFillColor(primaryFGColor);
+        doc.setFillColor(fgH, fgS, fgL);
         doc.path(logoRPath).fill();
         
         // This is a simplified "R" for the PDF. A direct text element is better.
         doc.setFontSize(10);
-        doc.setTextColor(primaryFGColor);
+        doc.setTextColor(fgH, fgS, fgL);
         doc.setFont('helvetica', 'bold');
         doc.text('R', x - 2, y + 2, { baseline: 'middle', align: 'center'});
 
