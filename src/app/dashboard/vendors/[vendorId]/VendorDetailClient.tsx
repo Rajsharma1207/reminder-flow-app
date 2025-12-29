@@ -24,7 +24,8 @@ import {
   FileText,
   Loader2,
   AlertTriangle,
-  CheckCircle
+  CheckCircle,
+  Download
 } from 'lucide-react';
 import type { Vendor, Receivable, Payment } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -61,6 +62,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { EditBusinessInfoForm } from './EditBusinessInfoForm';
 import { useToast } from '@/hooks/use-toast';
+import { generateVendorStatementPDF } from '@/services/pdfService';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -101,7 +103,7 @@ const channelIcons = {
     'Email': Mail,
 }
 
-type ActivityItem = {
+export type ActivityItem = {
     id: string;
     type: 'Receivable' | 'Payable' | 'Payment Receipt' | 'Payment';
     date: string;
@@ -271,7 +273,19 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     });
 
     return [...receivableItems, ...paymentItems].sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
-  })()
+  })();
+
+  const handleDownload = () => {
+    if (!vendor || activityItems.length === 0) {
+      toast({
+        title: 'No Data to Export',
+        description: 'This vendor has no transactions to generate a statement.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    generateVendorStatementPDF(vendor, activityItems);
+  };
   
   const chartData = ((): { month: string; sales: number }[] => {
     if (!allPayments || !allReceivables) return [];
@@ -311,18 +325,23 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                     </div>
                 </div>
             </div>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                        <MoreVertical className="h-4 w-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
-                    <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setIsEditModalOpen(true)}><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={handleDownload}>
+                  <Download className="mr-2 h-4 w-4"/> Download Statement
+              </Button>
+              <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                          <MoreVertical className="h-4 w-4" />
+                      </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                      <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
+                      <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setIsEditModalOpen(true)}><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
+                  </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </CardHeader>
       </Card>
       

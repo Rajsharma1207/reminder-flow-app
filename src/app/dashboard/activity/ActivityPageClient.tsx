@@ -2,19 +2,24 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import type { Receivable, Payment, Vendor, MessageLog } from '@/lib/types';
-import { format, parseISO, isToday } from 'date-fns';
+import { format, parseISO, isToday, addDays } from 'date-fns';
+import type { DateRange } from 'react-day-picker';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Search, DollarSign, MessageSquare, AlertTriangle } from 'lucide-react';
+import { Search, DollarSign, MessageSquare, AlertTriangle, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearchParams } from 'next/navigation';
 import { useFirebase, useUser, useCollection } from '@/firebase';
 import { useVendor } from '@/contexts/VendorContext';
 import { collection, query, where } from 'firebase/firestore';
+import { generateActivityReportPDF } from '@/services/pdfService';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { useToast } from '@/hooks/use-toast';
 
 const statusStyles: { [key: string]: string } = {
     // Receivable/Payable Statuses
@@ -45,7 +50,7 @@ const typeIcons: { [key: string]: React.ElementType } = {
     Message: MessageSquare,
 };
 
-type ActivityItem = {
+export type ActivityItem = {
     id: string;
     type: 'Receivable' | 'Payable' | 'Payment Receipt' | 'Payment Made' | 'Message';
     date: string;
@@ -65,8 +70,8 @@ export function ActivitySkeleton() {
                 <CardDescription>Browse and filter all events in the system.</CardDescription>
             </CardHeader>
             <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4">
-                    <div className="relative">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4">
+                    <div className="relative md:col-span-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                         placeholder="Search by vendor, description, or status..."
@@ -74,11 +79,12 @@ export function ActivitySkeleton() {
                         disabled
                         />
                     </div>
-                        <Select disabled>
+                    <Select disabled>
                         <SelectTrigger>
-                        <SelectValue placeholder="Filter by type" />
+                            <SelectValue placeholder="Filter by type" />
                         </SelectTrigger>
                     </Select>
+                     <Skeleton className="h-10 w-full" />
                 </div>
                 <div className="space-y-4 pt-4">
                     {[...Array(10)].map((_, i) => (
@@ -102,6 +108,7 @@ export default function ActivityPageClient() {
     const { firestore } = useFirebase();
     const { user, loading: userLoading } = useUser();
     const { vendors, loading: vendorsLoading } = useVendor();
+    const { toast } = useToast();
     
     const receivablesQuery = useMemo(() => {
         if (!firestore || !user?.uid) return null;
@@ -124,14 +131,17 @@ export default function ActivityPageClient() {
 
     const [searchTerm, setSearchTerm] = useState('');
     const [typeFilter, setTypeFilter] = useState('all');
-    const [dateFilter, setDateFilter] = useState('');
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: addDays(new Date(), -30),
+        to: new Date(),
+    });
     
     const isLoading = userLoading || vendorsLoading || receivablesLoading || paymentsLoading || logsLoading;
 
     useEffect(() => {
         const filter = searchParams.get('filter');
         if (filter === 'today') {
-            setDateFilter('today');
+            setDateRange({ from: new Date(), to: new Date() });
         }
     }, [searchParams]);
 
@@ -204,12 +214,25 @@ export default function ActivityPageClient() {
                 item.status.toLowerCase().includes(searchTerm.toLowerCase());
 
             const itemDate = parseISO(item.date);
-            const matchesDate = !dateFilter || 
-                (dateFilter === 'today' && isToday(itemDate));
+            const matchesDate = !dateRange || 
+                (!dateRange.from || itemDate >= dateRange.from) && 
+                (!dateRange.to || itemDate <= dateRange.to);
 
             return matchesType && matchesSearch && matchesDate;
         });
-    }, [combinedActivity, searchTerm, typeFilter, dateFilter]);
+    }, [combinedActivity, searchTerm, typeFilter, dateRange]);
+    
+     const handleDownload = () => {
+        if (filteredActivity.length === 0) {
+            toast({
+                title: 'No Data to Export',
+                description: 'There is no activity matching your current filters.',
+                variant: 'destructive',
+            });
+            return;
+        }
+        generateActivityReportPDF(filteredActivity, dateRange);
+    }
     
     if (isLoading) {
         return <ActivitySkeleton />;
@@ -218,12 +241,20 @@ export default function ActivityPageClient() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Activity Feed</CardTitle>
-                <CardDescription>Browse and filter all events in the system.</CardDescription>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle>Activity Feed</CardTitle>
+                        <CardDescription>Browse and filter all events in the system.</CardDescription>
+                    </div>
+                    <Button onClick={handleDownload}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Download PDF
+                    </Button>
+                </div>
             </CardHeader>
             <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4">
-                    <div className="relative">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4">
+                    <div className="relative md:col-span-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                         placeholder="Search by vendor, description, or status..."
@@ -232,9 +263,9 @@ export default function ActivityPageClient() {
                         onChange={e => setSearchTerm(e.target.value)}
                         />
                     </div>
-                        <Select value={typeFilter} onValueChange={setTypeFilter}>
+                    <Select value={typeFilter} onValueChange={setTypeFilter}>
                         <SelectTrigger>
-                        <SelectValue placeholder="Filter by type" />
+                            <SelectValue placeholder="Filter by type" />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">All Types</SelectItem>
@@ -243,6 +274,7 @@ export default function ActivityPageClient() {
                             <SelectItem value="message">Messages</SelectItem>
                         </SelectContent>
                     </Select>
+                    <DateRangePicker range={dateRange} onRangeChange={setDateRange} />
                 </div>
                 
                 <Table>
@@ -301,5 +333,3 @@ export default function ActivityPageClient() {
         </Card>
     )
 }
-
-    
