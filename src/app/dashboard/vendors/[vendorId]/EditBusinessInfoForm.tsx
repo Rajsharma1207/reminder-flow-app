@@ -13,9 +13,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, CheckCircle, AlertTriangle } from 'lucide-react';
 import type { Vendor } from '@/lib/types';
 import { indianStates } from '@/lib/indian-states';
-import { verifyGst, GST_REGEX } from '@/services/gstService';
+import { verifyGst } from '@/services/gstService';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+
+// India GST Number Regex
+const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
 
 const businessInfoSchema = z.object({
   businessName: z.string().min(2, { message: "Business name must be at least 2 characters." }),

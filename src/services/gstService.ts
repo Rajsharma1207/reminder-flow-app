@@ -1,8 +1,8 @@
 
 'use server';
 
-// India GST Number Regex
-export const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+// India GST Number Regex - Moved to client component to avoid build errors.
+// export const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
 interface GstVerificationSuccess {
   valid: true;
@@ -28,6 +28,8 @@ type GstVerificationResult = GstVerificationSuccess | GstVerificationFailure;
 export async function verifyGst(gstNumber: string): Promise<GstVerificationResult> {
   // Simulate network delay
   await new Promise(resolve => setTimeout(resolve, 1500));
+
+  const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
   if (!GST_REGEX.test(gstNumber)) {
     return {
