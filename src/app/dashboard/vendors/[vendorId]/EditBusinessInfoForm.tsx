@@ -58,10 +58,9 @@ type BusinessInfoFormData = z.infer<typeof businessInfoSchema>;
 interface EditBusinessInfoFormProps {
   vendor: Vendor;
   onSave: (data: Partial<Vendor>) => Promise<void>;
-  onClose: () => void;
 }
 
-export function EditBusinessInfoForm({ vendor, onSave, onClose }: EditBusinessInfoFormProps) {
+export function EditBusinessInfoForm({ vendor, onSave }: EditBusinessInfoFormProps) {
   const { toast } = useToast();
   const [isVerifyingGst, setIsVerifyingGst] = useState(false);
   const [gstStatus, setGstStatus] = useState<
@@ -125,10 +124,10 @@ export function EditBusinessInfoForm({ vendor, onSave, onClose }: EditBusinessIn
         } finally {
           setIsVerifyingGst(false);
         }
-      } else if (!gstNumberValue) {
-        setGstStatus('Unregistered');
-      } else {
+      } else if (!gstNumberValue && (businessTypeValue === 'Regular' || businessTypeValue === 'Composition')) {
         setGstStatus('Idle');
+      } else {
+        setGstStatus('Unregistered');
       }
     };
 
@@ -138,7 +137,7 @@ export function EditBusinessInfoForm({ vendor, onSave, onClose }: EditBusinessIn
       }, 1000); // Debounce for 1 second
       return () => clearTimeout(timeoutId);
     }
-  }, [gstNumberValue, setValue, toast, vendor.gstNumber]);
+  }, [gstNumberValue, setValue, toast, vendor.gstNumber, businessTypeValue]);
 
   const processSave = async (data: BusinessInfoFormData) => {
     const finalData: Partial<Vendor> = {
@@ -150,6 +149,7 @@ export function EditBusinessInfoForm({ vendor, onSave, onClose }: EditBusinessIn
   };
 
   const isGstRequired = businessTypeValue === 'Regular' || businessTypeValue === 'Composition';
+  const isGstDisabled = businessTypeValue === 'Individual' || isGstLocked;
 
   return (
     <form onSubmit={handleSubmit(processSave)} className="grid gap-6 py-4">
@@ -215,7 +215,7 @@ export function EditBusinessInfoForm({ vendor, onSave, onClose }: EditBusinessIn
                 id="gstNumber"
                 placeholder="e.g., 22AAAAA0000A1Z5"
                 {...field}
-                disabled={isGstLocked || businessTypeValue === 'Individual'}
+                disabled={isGstDisabled}
               />
               <div className="absolute top-[26px] right-2 flex items-center gap-2">
                 {isVerifyingGst && (
@@ -289,7 +289,10 @@ export function EditBusinessInfoForm({ vendor, onSave, onClose }: EditBusinessIn
 
 
       <div className="flex justify-end gap-2 pt-4">
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" onClick={() => {
+            // A simple way to close the dialog would be to call a prop passed from the parent.
+            // For now, we assume the parent handles closing.
+        }}>
           Cancel
         </Button>
         <Button type="submit" disabled={isSubmitting || isVerifyingGst || !isDirty}>

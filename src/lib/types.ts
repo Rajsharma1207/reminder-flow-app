@@ -36,7 +36,6 @@ export type Vendor = {
   lastContacted: string;
   consent: 'Granted' | 'Revoked';
   timezone: string; // e.g., "America/New_York"
-  status: 'Paid' | 'Pending' | 'Overdue';
   responseTimes: number[]; // in hours
   preferredChannel: 'WhatsApp' | 'SMS' | 'Email';
   workingHours: string; // e.g., "09:00-17:00"

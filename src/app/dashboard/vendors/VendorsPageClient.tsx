@@ -12,16 +12,12 @@ import {
   Trash2,
   Users,
   Eye,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
 } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
 } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -61,30 +57,18 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import type { Vendor, Receivable } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AddVendorButton } from './AddVendorButton';
-import { parseISO } from 'date-fns';
+import { VendorStatusBadge } from '@/components/vendors/VendorStatusBadge';
+import { calculateVendorStatus, VendorWithStatus } from '@/lib/VendorStatusUtils';
+
 
 type ViewMode = 'table' | 'card';
-
-type VendorStatus = 'Verified' | 'Unregistered' | 'Incomplete';
-
-const statusStyles: { [key in VendorStatus]: string } = {
-    Verified: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-    Unregistered: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
-    Incomplete: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
-};
-
-const statusIcons: { [key in VendorStatus]: React.ElementType } = {
-    Verified: CheckCircle,
-    Unregistered: AlertCircle,
-    Incomplete: XCircle,
-}
 
 type VendorLedgerEntry = {
     vendor: Vendor;
     netPosition: number;
     totalInflow: number; // receivables
     totalOutflow: number; // payables
-    status: VendorStatus;
+    status: VendorWithStatus;
 };
 
 export function VendorPageSkeleton() {
@@ -153,21 +137,12 @@ export default function VendorsPageClient() {
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
     vendors.forEach(vendor => {
-        let status: VendorStatus;
-        if (vendor.gstStatus === 'Verified') {
-            status = 'Verified';
-        } else if (vendor.businessName) {
-            status = 'Unregistered';
-        } else {
-            status = 'Incomplete';
-        }
-
         ledgerMap[vendor.id] = {
             vendor,
             netPosition: 0,
             totalInflow: 0,
             totalOutflow: 0,
-            status,
+            status: calculateVendorStatus(vendor),
         };
     });
 
@@ -223,7 +198,7 @@ export default function VendorsPageClient() {
   const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
     const target = e.target as HTMLElement;
     // Prevent navigation if the click was on an interactive element inside the row
-    if (target.closest('button, a, [role="menuitem"]')) {
+    if (target.closest('button, a, [role="menuitem"], [role="tooltip"], [data-radix-popper-content-wrapper]')) {
       return;
     }
     router.push(`/dashboard/vendors/${vendorId}`);
@@ -285,7 +260,6 @@ export default function VendorsPageClient() {
                     </TableHeader>
                     <TableBody>
                         {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition, status}) => {
-                          const StatusIcon = statusIcons[status];
                           return (
                             <TableRow 
                                 key={vendor.id} 
@@ -311,10 +285,7 @@ export default function VendorsPageClient() {
                                     {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
                                 </TableCell>
                                 <TableCell>
-                                    <Badge variant="outline" className={cn("flex items-center gap-1.5", statusStyles[status])}>
-                                      <StatusIcon className="h-3 w-3" />
-                                      {status}
-                                    </Badge>
+                                    <VendorStatusBadge vendor={vendor} />
                                 </TableCell>
                                 <TableCell className="text-right">
                                      <DropdownMenu>
@@ -327,7 +298,7 @@ export default function VendorsPageClient() {
                                             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/vendors/${vendor.id}`)}}>
                                                 <Eye className="mr-2 h-4 w-4" /> View Ledger
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem disabled>
+                                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/vendors/${vendor.id}?tab=business-info&edit=true`)}}>
                                                 <Edit className="mr-2 h-4 w-4" /> Edit
                                             </DropdownMenuItem>
                                             <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); handleDeleteRequest(vendor.id, vendor.name)}}>
@@ -343,8 +314,7 @@ export default function VendorsPageClient() {
                 </Table>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {filteredVendors.map(({vendor, netPosition, status}) => {
-                      const StatusIcon = statusIcons[status];
+                    {filteredVendors.map(({vendor, netPosition}) => {
                       return (
                         <Card key={vendor.id} onClick={(e) => handleRowClick(e, vendor.id)} className="cursor-pointer hover:bg-muted/50">
                             <CardHeader>
@@ -367,10 +337,7 @@ export default function VendorsPageClient() {
                                     </span>
                                 </div>
                                  <div className="flex justify-between items-center">
-                                    <Badge variant="outline" className={cn("flex items-center gap-1.5", statusStyles[status])}>
-                                      <StatusIcon className="h-3 w-3" />
-                                      {status}
-                                    </Badge>
+                                    <VendorStatusBadge vendor={vendor} />
                                     <Button variant="outline" size="sm" asChild onClick={(e) => e.stopPropagation()}>
                                         <Link href={`/dashboard/vendors/${vendor.id}`}>View Ledger</Link>
                                     </Button>
@@ -399,7 +366,7 @@ export default function VendorsPageClient() {
             <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete the vendor <span className="font-semibold text-foreground">{vendorToDelete?.name}</span> and all associated transactions.
+                This action cannot be undone.This will permanently delete the vendor <span className="font-semibold text-foreground">{vendorToDelete?.name}</span> and all associated transactions.
             </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

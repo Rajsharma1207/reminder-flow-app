@@ -55,7 +55,7 @@ import {
 import { parseISO, format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useCollection, useUser, useFirebase } from '@/firebase';
-import { notFound, useRouter } from 'next/navigation';
+import { notFound, useRouter, useSearchParams } from 'next/navigation';
 import { query, collection, where, doc, updateDoc } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -83,7 +83,7 @@ const statusStyles: { [key: string]: string } = {
     Failed: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
-const gstStatusStyles = {
+const gstStatusStyles: { [key: string]: string } = {
   Verified: 'text-green-600',
   Invalid: 'text-red-600',
   Unregistered: 'text-muted-foreground',
@@ -149,9 +149,19 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
 
+  const tabFromUrl = searchParams.get('tab');
+  const editFromUrl = searchParams.get('edit');
+
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  
+  useEffect(() => {
+    if (editFromUrl === 'true') {
+        setIsEditModalOpen(true);
+    }
+  }, [editFromUrl]);
 
   const vendorRef = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -316,7 +326,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
           </CardHeader>
       </Card>
       
-        <Tabs defaultValue="overview" className="w-full">
+        <Tabs defaultValue={tabFromUrl || "overview"} className="w-full">
             <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="ledger">Ledger</TabsTrigger>
@@ -499,5 +509,3 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     </>
   );
 }
-
-    
