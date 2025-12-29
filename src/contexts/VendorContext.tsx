@@ -20,7 +20,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
 
-type NewVendorData = Omit<Vendor, 'id' | 'lastContacted' | 'consent' | 'timezone' | 'status' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle' | 'ownerUid'>;
+type NewVendorData = Omit<Vendor, 'id' | 'lastContacted' | 'consent' | 'timezone' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle' | 'ownerUid'>;
 
 interface VendorContextType {
   vendors: Vendor[];
@@ -57,13 +57,17 @@ export function VendorProvider({ children }: { children: ReactNode }) {
       lastContacted: 'Never',
       consent: 'Granted' as const,
       timezone: 'UTC',
-      status: 'Pending' as const,
       responseTimes: [],
       preferredChannel: 'Email' as const,
       workingHours: '09:00-17:00',
       language: 'en',
       paymentCycle: 'Monthly' as const,
       createdAt: serverTimestamp(),
+      // Default business info
+      businessName: vendorData.name,
+      businessType: 'Individual' as const,
+      isGstRegistered: false,
+      gstStatus: 'Unregistered' as const,
     };
     
     try {

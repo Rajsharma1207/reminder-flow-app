@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, Edit, Trash2, Eye, Loader2 } from 'lucide-react';
+import { PlusCircle, MoreVertical, Edit, Trash2, Eye, Loader2, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -40,10 +40,12 @@ import {
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor, Payment } from '@/lib/types';
 import { useUser, useFirebase, useCollection } from '@/firebase';
-import { parseISO } from 'date-fns';
+import { parseISO, format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import { where, collection, query } from 'firebase/firestore';
+import { where, collection, query, getDocs } from 'firebase/firestore';
+import { generateVendorStatementPDF } from '@/services/pdfService';
+import type { ActivityItem } from '@/app/dashboard/activity/ActivityPageClient';
 
 const typeStyles: { [key: string]: string } = {
     RECEIVABLE: 'text-green-600 dark:text-green-400',
@@ -53,12 +55,13 @@ const typeStyles: { [key: string]: string } = {
 type VendorLedgerEntry = {
     vendor: Vendor;
     transactions: Receivable[];
+    payments: Payment[];
     netPosition: number;
     totalInflow: number;
     totalOutflow: number;
 };
 
-function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void }) {
+function VendorLedgerRow({ ledgerEntry, onDelete, onDownload }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void, onDownload: (vendorId: string) => void }) {
   const router = useRouter();
 
   const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
@@ -101,6 +104,9 @@ function VendorLedgerRow({ ledgerEntry, onDelete }: { ledgerEntry: VendorLedgerE
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => router.push(`/dashboard/vendors/${vendor.id}`)}>
               <Eye className="mr-2 h-4 w-4" /> View Details
+            </DropdownMenuItem>
+             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDownload(vendor.id); }}>
+                <Download className="mr-2 h-4 w-4" /> Download Statement
             </DropdownMenuItem>
             <DropdownMenuItem disabled>
               <Edit className="mr-2 h-4 w-4" /> Edit Vendor
@@ -171,12 +177,18 @@ export default function LedgerPageClient() {
   }, [firestore, user?.uid]);
   const { data: receivables, loading: receivablesLoading } = useCollection<Receivable>(receivablesQuery);
 
+  const paymentsQuery = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return query(collection(firestore, 'payments'), where('ownerUid', '==', user.uid));
+  }, [firestore, user?.uid]);
+  const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(paymentsQuery);
+
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
 
-  const isLoading = vendorContextLoading || receivablesLoading;
+  const isLoading = vendorContextLoading || receivablesLoading || paymentsLoading;
   
   const vendorLedger = useMemo<VendorLedgerEntry[]>(() => {
-    if (!receivables || !vendors) return [];
+    if (!receivables || !vendors || !allPayments) return [];
     
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
@@ -184,6 +196,7 @@ export default function LedgerPageClient() {
         ledgerMap[vendor.id] = {
             vendor,
             transactions: [],
+            payments: [],
             netPosition: 0,
             totalInflow: 0,
             totalOutflow: 0
@@ -192,8 +205,8 @@ export default function LedgerPageClient() {
 
     receivables.forEach(item => {
         if (!ledgerMap[item.vendorId]) return;
+        ledgerMap[item.vendorId].transactions.push(item);
 
-        // Total business value, not cash flow
         if (item.type === 'RECEIVABLE') {
             ledgerMap[item.vendorId].totalInflow += item.amount;
         } else if (item.type === 'PAYABLE') {
@@ -201,18 +214,19 @@ export default function LedgerPageClient() {
         }
     });
 
+    allPayments.forEach(payment => {
+        const receivable = receivables.find(r => r.id === payment.receivableId);
+        if (receivable && ledgerMap[receivable.vendorId]) {
+            ledgerMap[receivable.vendorId].payments.push(payment);
+        }
+    });
+
     return Object.values(ledgerMap).map(entry => ({
         ...entry,
         netPosition: entry.totalInflow - entry.totalOutflow,
-        transactions: receivables
-            .filter(r => r.vendorId === entry.vendor.id)
-            .sort((a, b) => {
-                if (!a.dueDate || !b.dueDate) return 0;
-                return parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime()
-            })
     })).sort((a,b) => b.netPosition - a.netPosition);
 
-  }, [receivables, vendors]);
+  }, [receivables, vendors, allPayments]);
 
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
@@ -231,6 +245,62 @@ export default function LedgerPageClient() {
         setVendorToDelete(null);
     }
   };
+
+  const handleDownloadStatement = (vendorId: string) => {
+    const ledgerEntry = vendorLedger.find(entry => entry.vendor.id === vendorId);
+    if (!ledgerEntry) {
+      toast({ title: 'Error', description: 'Could not find vendor data to generate statement.', variant: 'destructive' });
+      return;
+    }
+
+    const { vendor, transactions, payments } = ledgerEntry;
+    
+    const receivableItems: ActivityItem[] = transactions.map(r => ({
+      id: r.id,
+      type: r.type,
+      date: r.dueDate,
+      description: `${r.type === 'RECEIVABLE' ? 'Invoice' : 'Bill'} #${r.invoiceId}`,
+      amount: r.amount,
+      status: r.status,
+      notes: r.notes,
+      receivableId: r.id,
+      vendorName: vendor.name,
+      direction: r.type === 'RECEIVABLE' ? 'inflow' : 'outflow',
+      original: r,
+    }));
+  
+    const paymentItems: ActivityItem[] = payments.map(p => {
+      const parentReceivable = transactions.find(r => r.id === p.receivableId);
+      const type = parentReceivable?.type === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made';
+      return {
+        id: p.id,
+        type: type,
+        date: p.paymentDate,
+        description: `Payment for Invoice #${parentReceivable?.invoiceId || 'N/A'}`,
+        amount: p.amount,
+        status: type,
+        notes: p.notes,
+        receivableId: p.receivableId,
+        vendorName: vendor.name,
+        direction: type === 'Payment Receipt' ? 'settlement' : 'outflow',
+        original: p,
+      };
+    });
+
+    const combinedActivities = [...receivableItems, ...paymentItems].sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+
+    if (combinedActivities.length === 0) {
+      toast({
+        title: 'No Data to Export',
+        description: 'This vendor has no transactions to generate a statement.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    generateVendorStatementPDF(vendor, combinedActivities);
+  };
+
 
   if (isLoading) {
     return <LedgerSkeleton />;
@@ -260,7 +330,7 @@ export default function LedgerPageClient() {
                     <TableBody>
                         {vendorLedger.length > 0 ? (
                             vendorLedger.map((entry) => (
-                            <VendorLedgerRow key={entry.vendor.id} ledgerEntry={entry} onDelete={handleDeleteRequest} />
+                            <VendorLedgerRow key={entry.vendor.id} ledgerEntry={entry} onDelete={handleDeleteRequest} onDownload={handleDownloadStatement} />
                             ))
                         ) : (
                             <TableRow>
@@ -297,5 +367,3 @@ export default function LedgerPageClient() {
     </>
   );
 }
-
-    
