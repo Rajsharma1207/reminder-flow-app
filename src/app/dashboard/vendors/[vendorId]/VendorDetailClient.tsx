@@ -21,7 +21,10 @@ import {
   Briefcase,
   Hash,
   MapPin,
-  FileText
+  FileText,
+  Loader2,
+  AlertTriangle,
+  CheckCircle
 } from 'lucide-react';
 import type { Vendor, Receivable, Payment } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -53,8 +56,11 @@ import { parseISO, format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useCollection, useUser, useFirebase } from '@/firebase';
 import { notFound, useRouter } from 'next/navigation';
-import { query, collection, where, doc } from 'firebase/firestore';
+import { query, collection, where, doc, updateDoc } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { EditBusinessInfoForm } from './EditBusinessInfoForm';
+import { useToast } from '@/hooks/use-toast';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -77,6 +83,18 @@ const statusStyles: { [key: string]: string } = {
     Failed: 'border-red-500/50 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300',
 };
 
+const gstStatusStyles = {
+  Verified: 'text-green-600',
+  Invalid: 'text-red-600',
+  Unregistered: 'text-muted-foreground',
+};
+
+const gstStatusIcons = {
+  Verified: CheckCircle,
+  Invalid: AlertTriangle,
+  Unregistered: FileText,
+};
+
 const channelIcons = {
     'WhatsApp': MessageCircle,
     'SMS': MessageCircle,
@@ -94,14 +112,14 @@ type ActivityItem = {
     receivableId: string; // The parent receivable/invoice ID
 };
 
-function DetailItem({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value?: string | React.ReactNode }) {
-    if (!value && value !== 0) return null;
+function DetailItem({ icon: Icon, label, value, children }: { icon: React.ElementType, label: string, value?: string | React.ReactNode, children?: React.ReactNode }) {
+    if (!value && !children) return null;
     return (
         <div className="flex items-start gap-4">
-            <Icon className="h-5 w-5 text-muted-foreground mt-1" />
-            <div>
+            <Icon className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
+            <div className="flex-grow">
                 <p className="text-sm text-muted-foreground">{label}</p>
-                <div className="font-medium">{value}</div>
+                <div className="font-medium">{value || children}</div>
             </div>
         </div>
     )
@@ -131,6 +149,9 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   const { firestore } = useFirebase();
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
+  const { toast } = useToast();
+
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   const vendorRef = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -169,6 +190,25 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
 
   if (!vendor) {
       notFound();
+  }
+
+  const onBusinessInfoSave = async (updatedData: Partial<Vendor>) => {
+    if (!vendorRef) return;
+    try {
+      await updateDoc(vendorRef, updatedData);
+      toast({
+        title: 'Business Info Updated',
+        description: `Details for ${vendor.name} have been saved.`
+      });
+      setIsEditModalOpen(false);
+    } catch (error) {
+      console.error("Failed to update vendor:", error);
+      toast({
+        title: 'Update Failed',
+        description: 'Could not save business information. Please try again.',
+        variant: 'destructive',
+      });
+    }
   }
   
   const { totalInflow, totalOutflow, netPosition } = (() => {
@@ -242,6 +282,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
   })();
   
   const ChannelIcon = vendor.preferredChannel ? channelIcons[vendor.preferredChannel] : MessageCircle;
+  const GstStatusIcon = vendor.gstStatus ? gstStatusIcons[vendor.gstStatus] : FileText;
 
   return (
     <>
@@ -255,8 +296,8 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                 <div>
                     <CardTitle className="text-3xl font-headline tracking-tight">{vendor.name}</CardTitle>
                     <div className="flex gap-4 text-muted-foreground mt-2">
-                        <div className='flex items-center gap-2'><Mail className='h-4 w-4'/> {vendor.email}</div>
-                        <div className='flex items-center gap-2'><Phone className='h-4 w-4'/> {vendor.phone}</div>
+                        <div className='flex items-center gap-2'><Mail className='h-4 w-4'/> {vendor.email || '-'}</div>
+                        <div className='flex items-center gap-2'><Phone className='h-4 w-4'/> {vendor.phone || '-'}</div>
                     </div>
                 </div>
             </div>
@@ -269,7 +310,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem><Send className="mr-2 h-4 w-4" /> Send Message</DropdownMenuItem>
                     <DropdownMenuItem><AlarmClock className="mr-2 h-4 w-4" /> Snooze Reminder</DropdownMenuItem>
-                    <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setIsEditModalOpen(true)}><Edit className="mr-2 h-4 w-4" /> Edit Vendor</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
           </CardHeader>
@@ -403,14 +444,38 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                             Official business and tax details for {vendor.name}.
                             </CardDescription>
                         </div>
-                        <Button variant="outline" disabled><Edit className="mr-2 h-4 w-4" /> Edit</Button>
+                        <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+                          <DialogTrigger asChild>
+                            <Button variant="outline"><Edit className="mr-2 h-4 w-4" /> Edit</Button>
+                          </DialogTrigger>
+                          <DialogContent className="max-w-2xl">
+                             <DialogHeader>
+                                <DialogTitle>Edit Business Information</DialogTitle>
+                                <DialogDescription>Update the legal and tax details for {vendor.name}.</DialogDescription>
+                              </DialogHeader>
+                              <EditBusinessInfoForm vendor={vendor} onSave={onBusinessInfoSave} />
+                          </DialogContent>
+                        </Dialog>
+
                     </CardHeader>
                     <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 pt-6">
-                        <DetailItem icon={Briefcase} label="Business Name" value={vendor.businessName || '-'} />
+                        <DetailItem icon={Briefcase} label="Legal Business Name" value={vendor.businessName || '-'} />
                         <DetailItem icon={Building} label="Business Type" value={vendor.businessType || '-'} />
-                        <DetailItem icon={Hash} label="GST Number" value={vendor.isGstRegistered ? (vendor.gstNumber || 'Not Provided') : 'Not Registered'} />
+                        <DetailItem icon={Hash} label="GST Number">
+                           <div className="flex items-center gap-2 font-medium">
+                                <GstStatusIcon className={cn("h-5 w-5", vendor.gstStatus ? gstStatusStyles[vendor.gstStatus] : 'text-muted-foreground')} />
+                                <span>{vendor.gstNumber || 'Not Provided'}</span>
+                                {vendor.gstStatus && vendor.gstStatus !== 'Unregistered' && (
+                                    <Badge variant={vendor.gstStatus === 'Verified' ? 'default' : 'destructive'} className={cn(vendor.gstStatus === 'Verified' && "bg-green-600")}>
+                                        {vendor.gstStatus}
+                                    </Badge>
+                                )}
+                            </div>
+                        </DetailItem>
                         <DetailItem icon={MapPin} label="State" value={vendor.state || '-'} />
-                        <DetailItem icon={FileText} label="Billing Address" value={<span className="whitespace-pre-wrap">{vendor.billingAddress || '-'}</span>} />
+                        <DetailItem icon={FileText} label="Billing Address">
+                          <span className="whitespace-pre-wrap font-medium">{vendor.billingAddress || '-'}</span>
+                        </DetailItem>
                     </CardContent>
                 </Card>
             </TabsContent>

@@ -12,6 +12,9 @@ import {
   Trash2,
   Users,
   Eye,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
 } from 'lucide-react';
 import {
   Avatar,
@@ -62,17 +65,26 @@ import { parseISO } from 'date-fns';
 
 type ViewMode = 'table' | 'card';
 
-const statusStyles: { [key: string]: string } = {
-    Active: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
-    Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
+type VendorStatus = 'Verified' | 'Unregistered' | 'Incomplete';
+
+const statusStyles: { [key in VendorStatus]: string } = {
+    Verified: 'border-green-500/50 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-300',
+    Unregistered: 'border-blue-500/50 bg-blue-50 text-blue-800 dark:bg-blue-900/20 dark:text-blue-300',
+    Incomplete: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
 };
+
+const statusIcons: { [key in VendorStatus]: React.ElementType } = {
+    Verified: CheckCircle,
+    Unregistered: AlertCircle,
+    Incomplete: XCircle,
+}
 
 type VendorLedgerEntry = {
     vendor: Vendor;
     netPosition: number;
     totalInflow: number; // receivables
     totalOutflow: number; // payables
-    status: 'Active' | 'Pending';
+    status: VendorStatus;
 };
 
 export function VendorPageSkeleton() {
@@ -141,13 +153,21 @@ export default function VendorsPageClient() {
     const ledgerMap: Record<string, VendorLedgerEntry> = {};
 
     vendors.forEach(vendor => {
-        const hasBusinessInfo = !!vendor.businessName;
+        let status: VendorStatus;
+        if (vendor.gstStatus === 'Verified') {
+            status = 'Verified';
+        } else if (vendor.businessName) {
+            status = 'Unregistered';
+        } else {
+            status = 'Incomplete';
+        }
+
         ledgerMap[vendor.id] = {
             vendor,
             netPosition: 0,
             totalInflow: 0,
             totalOutflow: 0,
-            status: hasBusinessInfo ? 'Active' : 'Pending',
+            status,
         };
     });
 
@@ -201,9 +221,10 @@ export default function VendorsPageClient() {
   }
 
   const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
-    // Prevent navigation if the click was on the dropdown trigger or its content
-    if ((e.target as HTMLElement).closest('[data-radix-dropdown-menu-trigger]') || (e.target as HTMLElement).closest('[data-radix-dropdown-menu-content]')) {
-        return;
+    const target = e.target as HTMLElement;
+    // Prevent navigation if the click was on an interactive element inside the row
+    if (target.closest('button, a, [role="menuitem"]')) {
+      return;
     }
     router.push(`/dashboard/vendors/${vendorId}`);
   };
@@ -263,7 +284,9 @@ export default function VendorsPageClient() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition, status}) => (
+                        {filteredVendors.map(({vendor, totalInflow, totalOutflow, netPosition, status}) => {
+                          const StatusIcon = statusIcons[status];
+                          return (
                             <TableRow 
                                 key={vendor.id} 
                                 onClick={(e) => handleRowClick(e, vendor.id)}
@@ -288,7 +311,10 @@ export default function VendorsPageClient() {
                                     {netPosition < 0 ? '-' : ''}${Math.abs(netPosition).toLocaleString()}
                                 </TableCell>
                                 <TableCell>
-                                    <Badge variant="outline" className={cn(statusStyles[status])}>{status}</Badge>
+                                    <Badge variant="outline" className={cn("flex items-center gap-1.5", statusStyles[status])}>
+                                      <StatusIcon className="h-3 w-3" />
+                                      {status}
+                                    </Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
                                      <DropdownMenu>
@@ -311,12 +337,15 @@ export default function VendorsPageClient() {
                                     </DropdownMenu>
                                 </TableCell>
                             </TableRow>
-                        ))}
+                          )
+                        })}
                     </TableBody>
                 </Table>
             ) : (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {filteredVendors.map(({vendor, netPosition, status}) => (
+                    {filteredVendors.map(({vendor, netPosition, status}) => {
+                      const StatusIcon = statusIcons[status];
+                      return (
                         <Card key={vendor.id} onClick={(e) => handleRowClick(e, vendor.id)} className="cursor-pointer hover:bg-muted/50">
                             <CardHeader>
                                 <div className="flex items-center gap-3">
@@ -338,14 +367,18 @@ export default function VendorsPageClient() {
                                     </span>
                                 </div>
                                  <div className="flex justify-between items-center">
-                                    <Badge variant="outline" className={cn(statusStyles[status])}>{status}</Badge>
+                                    <Badge variant="outline" className={cn("flex items-center gap-1.5", statusStyles[status])}>
+                                      <StatusIcon className="h-3 w-3" />
+                                      {status}
+                                    </Badge>
                                     <Button variant="outline" size="sm" asChild onClick={(e) => e.stopPropagation()}>
                                         <Link href={`/dashboard/vendors/${vendor.id}`}>View Ledger</Link>
                                     </Button>
                                 </div>
                             </CardContent>
                         </Card>
-                    ))}
+                      )
+                    })}
                 </div>
             )
         ) : (
