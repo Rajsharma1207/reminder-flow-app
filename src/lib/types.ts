@@ -46,7 +46,7 @@ export type Vendor = {
 
   // Business Info
   businessName?: string;
-  businessType?: 'Individual' | 'Proprietorship' | 'Partnership' | 'LLP' | 'Pvt Ltd';
+  businessType?: 'Individual' | 'Regular' | 'Composition';
   isGstRegistered?: boolean;
   gstNumber?: string;
   gstStatus?: 'Verified' | 'Invalid' | 'Unregistered';
