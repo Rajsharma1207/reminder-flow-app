@@ -28,32 +28,24 @@ function addHeaderAndFooter(doc: jsPDF, title: string, dateRange?: DateRange) {
         doc.setPage(i);
 
         // ==== HEADER ====
-        // Logo
-        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
-        const primaryFGColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim();
+        const primaryColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim().split(' ').map(parseFloat);
+        const primaryFGColorValue = getComputedStyle(document.documentElement).getPropertyValue('--primary-foreground').trim().split(' ').map(parseFloat);
         
-        const [h, s, l] = primaryColorValue.split(' ').map(parseFloat);
-        const [fgH, fgS, fgL] = primaryFGColorValue.split(' ').map(parseFloat);
-
-        doc.setFillColor(h, s, l);
+        doc.setFillColor(primaryColorValue[0], primaryColorValue[1], primaryColorValue[2]);
         
-        const scale = 0.8;
-        const x = 20;
-        const y = 20;
-
         doc.saveGraphicsState();
         doc.setGState(new (doc.GState as any)({opacity: 1}));
-        doc.setFillColor(h, s, l);
+        doc.setFillColor(primaryColorValue[0], primaryColorValue[1], primaryColorValue[2]);
         doc.path(logoPath).fill();
         
-        doc.setFillColor(fgH, fgS, fgL);
+        doc.setFillColor(primaryFGColorValue[0], primaryFGColorValue[1], primaryFGColorValue[2]);
         doc.path(logoRPath).fill();
         
         // This is a simplified "R" for the PDF. A direct text element is better.
         doc.setFontSize(10);
-        doc.setTextColor(fgH, fgS, fgL);
+        doc.setTextColor(primaryFGColorValue[0], primaryFGColorValue[1], primaryFGColorValue[2]);
         doc.setFont('helvetica', 'bold');
-        doc.text('R', x - 2, y + 2, { baseline: 'middle', align: 'center'});
+        doc.text('R', 11, 14.5, { baseline: 'middle', align: 'center'});
 
         doc.restoreGraphicsState();
 
@@ -101,12 +93,14 @@ export function generateActivityReportPDF(activities: ActivityItem[], dateRange?
     let totalInflow = 0;
     let totalOutflow = 0;
     
+    // Corrected logic: only sum primary transactions (receivables/payables)
     activities.forEach(item => {
-        if(item.direction === 'inflow' || item.direction === 'settlement') {
+        if(item.direction === 'inflow') {
             totalInflow += item.amount || 0;
         } else if (item.direction === 'outflow') {
             totalOutflow += item.amount || 0;
         }
+        // 'settlement' transactions are ignored in the grand total
     });
 
     const netTotal = totalInflow - totalOutflow;
@@ -140,8 +134,8 @@ export function generateActivityReportPDF(activities: ActivityItem[], dateRange?
         startY: finalY + 20,
         head: [['Summary', 'Amount']],
         body: [
-            ['Total Inflows', `$${totalInflow.toLocaleString()}`],
-            ['Total Outflows', `$${totalOutflow.toLocaleString()}`],
+            ['Total Inflows (from Invoices)', `$${totalInflow.toLocaleString()}`],
+            ['Total Outflows (from Bills)', `$${totalOutflow.toLocaleString()}`],
             ['Net Total', `$${netTotal.toLocaleString()}`]
         ],
         theme: 'grid',
