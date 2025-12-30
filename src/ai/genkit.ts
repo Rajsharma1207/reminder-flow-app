@@ -1,11 +1,22 @@
+import { genkit, configureGenkit } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
+import { devLogger } from 'genkit/dev';
 
-import {genkit} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
+configureGenkit({
+  plugins: [
+    devLogger(),
+    googleAI({
+      apiKey: process.env.GEMINI_API_KEY,
+    }),
+  ],
+  logLevel: 'debug',
+  enableTracingAndMetrics: true,
+});
 
 export const ai = genkit({
   plugins: [
     googleAI({
-      apiKey: "AIzaSyCKPMEapgxgndeP7JVm_ikess8kk7cnbfg",
+      apiKey: process.env.GEMINI_API_KEY,
     }),
   ],
 });
