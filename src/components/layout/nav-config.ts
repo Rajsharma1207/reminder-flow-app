@@ -1,10 +1,13 @@
 
-import { Home, Users, Workflow, FileText, Activity, BookUser } from 'lucide-react';
+import { Home, Users, Workflow, FileText, Activity, BookUser, Settings } from 'lucide-react';
 
 export const navItems = [
   { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/dashboard/ledger', label: 'Ledger', icon: BookUser },
+  { href: '/dashboard/receivables', label: 'Accounting', icon: BookUser },
   { href: '/dashboard/vendors', label: 'Vendors', icon: Users },
-  { href: '/dashboard/flows', label: 'Automations', icon: Workflow },
+  { href: '/dashboard/flows', label: 'Templates', icon: Workflow },
   { href: '/dashboard/activity', label: 'Activity', icon: Activity },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];
+
+    

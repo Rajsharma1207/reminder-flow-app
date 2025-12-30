@@ -29,6 +29,8 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { generateReminderMessage } from '@/ai/flows/generate-reminder-message';
+import { VendorSelector } from '@/components/vendors/VendorSelector';
+import { useVendor } from '@/contexts/VendorContext';
 
 const flowBuilderChannels = [
     { id: 'Email', name: 'Email' },
@@ -112,9 +114,11 @@ export default function NewAutomationPage() {
     const router = useRouter();
     const { firestore } = useFirebase();
     const { user } = useUser();
+    const { vendors, loading: vendorsLoading } = useVendor();
     const { toast } = useToast();
 
     const [name, setName] = useState('');
+    const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([]);
     const [channels, setChannels] = useState<Automation['channels']>(['Email']);
     const [message, setMessage] = useState('Hi {{vendor_name}}, this is a friendly reminder that your payment of {{amount}} is due on {{due_date}}.');
     const [isLoading, setIsLoading] = useState(false);
@@ -196,6 +200,7 @@ export default function NewAutomationPage() {
         const automationData: Omit<Automation, 'id'|'ownerUid'|'createdAt'|'status'> = {
             name,
             triggerType: 'SCHEDULED',
+            vendors: selectedVendorIds,
             schedule: {
                 startDate: schedule.startDate,
                 time: schedule.time,
@@ -238,7 +243,7 @@ export default function NewAutomationPage() {
         <div className="flex flex-col w-full pb-24 max-w-2xl mx-auto">
             <header className="mb-8">
                 <Button variant="ghost" asChild>
-                    <Link href="/dashboard/flows"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Automations</Link>
+                    <Link href="/dashboard/flows"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Templates</Link>
                 </Button>
                 <h1 className="text-3xl font-bold font-headline tracking-tight mt-2">Create New Template</h1>
                 <p className="text-muted-foreground">Create a reusable template for your payment reminders.</p>
@@ -259,6 +264,39 @@ export default function NewAutomationPage() {
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
                                 />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="vendor">Vendors (Optional)</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    Assign this template to specific vendors. Leave blank to make it available for all.
+                                </p>
+                                <VendorSelector
+                                    vendors={vendors}
+                                    selectedVendorId={selectedVendorIds[0] || ''} // Simplified for single selection UI
+                                    onSelectVendor={(vendorId) => {
+                                        // This is a simplified UI for multiple vendors. 
+                                        // A multi-select component would be better for a future iteration.
+                                        setSelectedVendorIds(prev => 
+                                            prev.includes(vendorId) 
+                                                ? prev.filter(id => id !== vendorId)
+                                                : [...prev, vendorId]
+                                        );
+                                    }}
+                                    loading={vendorsLoading}
+                                />
+                                 {selectedVendorIds.length > 0 && (
+                                    <div className="pt-2">
+                                        <p className="text-sm font-medium">Selected Vendors:</p>
+                                        <div className="flex flex-wrap gap-2 pt-2">
+                                            {selectedVendorIds.map(id => {
+                                                const vendor = vendors?.find(v => v.id === id);
+                                                return vendor ? (
+                                                    <Badge key={id} variant="secondary">{vendor.name}</Badge>
+                                                ) : null;
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </CardContent>
                     </Card>
@@ -289,7 +327,7 @@ export default function NewAutomationPage() {
                                         <PopoverContent className="w-auto p-0">
                                             <Calendar
                                                 mode="single"
-                                                selected={schedule.startDate}
+                                                selected={schedule.startDate as Date}
                                                 onSelect={(date) => handleScheduleChange('startDate', date || new Date())}
                                                 initialFocus
                                             />
@@ -440,3 +478,5 @@ export default function NewAutomationPage() {
         </div>
     );
 }
+
+    

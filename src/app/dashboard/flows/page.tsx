@@ -17,7 +17,7 @@ function FlowSkeleton() {
     return (
         <div className="text-center py-12 text-muted-foreground">
             <Workflow className="mx-auto h-12 w-12 mb-4 animate-pulse" />
-            <h3 className="text-lg font-semibold text-foreground">Loading Automations...</h3>
+            <h3 className="text-lg font-semibold text-foreground">Loading Templates...</h3>
             <p>Please wait while we fetch your templates.</p>
         </div>
     )
@@ -58,3 +58,5 @@ export default async function AutomationsPage() {
     </div>
   );
 }
+
+    
