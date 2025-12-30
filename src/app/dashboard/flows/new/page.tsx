@@ -31,6 +31,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { generateReminderMessage } from '@/ai/flows/generate-reminder-message';
 import { VendorSelector } from '@/components/vendors/VendorSelector';
 import { useVendor } from '@/contexts/VendorContext';
+import { Badge } from '@/components/ui/badge';
 
 const flowBuilderChannels = [
     { id: 'Email', name: 'Email' },
@@ -478,5 +479,6 @@ export default function NewAutomationPage() {
         </div>
     );
 }
+
 
     
