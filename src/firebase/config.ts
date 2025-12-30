@@ -1,4 +1,3 @@
-
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 
@@ -8,7 +7,7 @@ import { initializeApp } from "firebase/app";
 // 3. For your web app, click the "Config" radio button.
 // 4. Copy the `firebaseConfig` object and paste it here.
 export const firebaseConfig = {
-  apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
+  apiKey: "YOUR_API_KEY",
   authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
   projectId: "coffee-spark-ai-barista-c7863",
   storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
