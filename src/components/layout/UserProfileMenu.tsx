@@ -35,6 +35,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { MoreVertical } from 'lucide-react';
+import { SidebarTrigger } from '../ui/sidebar';
 
 const getInitials = (name?: string | null, email?: string | null) => {
   if (name) {
@@ -284,7 +285,7 @@ export function UserProfileMenu({
             {TriggerAvatar}
           </Button>
         </SheetTrigger>
-        <SheetContent side="bottom" className="h-[80%] rounded-t-2xl p-0">
+        <SheetContent side="left" className="p-0">
           <MobileProfileMenuContent />
         </SheetContent>
       </Sheet>

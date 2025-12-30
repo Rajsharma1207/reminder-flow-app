@@ -1,12 +1,27 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useRouter } from 'next/navigation';
-import SideNav from '@/components/layout/SideNav';
-import MobileNav from '@/components/layout/MobileNav';
 import { VendorProvider } from '@/contexts/VendorContext';
 import { useUser, useUserProfile } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { 
+    SidebarProvider,
+    Sidebar,
+    SidebarHeader,
+    SidebarContent,
+    SidebarFooter,
+    SidebarMenu,
+    SidebarMenuItem,
+    SidebarMenuButton,
+    SidebarTrigger,
+    SidebarInset
+} from '@/components/ui/sidebar';
+import { AppIcon } from '@/components/icons/AppIcon';
+import { UserProfileButton } from '@/components/layout/UserProfileButton';
+import { navItems } from '@/components/layout/nav-config';
 
 function DashboardSkeleton() {
     return (
@@ -52,6 +67,7 @@ export default function DashboardLayout({
   const { user, loading: authLoading } = useUser();
   const { profile, loading: profileLoading } = useUserProfile();
   const router = useRouter();
+  const pathname = usePathname();
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
@@ -74,17 +90,52 @@ export default function DashboardLayout({
   
   return (
     <VendorProvider>
-      <div className={cn("flex min-h-screen w-full bg-background transition-colors duration-300")}>
-        <SideNav />
-        <div className="flex flex-col flex-1 sm:pl-64">
-            <MobileNav />
-            <main className="flex-1 pb-16 sm:pb-0">
-                <div className="p-4 sm:p-6 lg:p-8">
-                  {children}
-                </div>
-            </main>
-        </div>
-      </div>
+        <SidebarProvider>
+            <Sidebar>
+                <SidebarHeader>
+                     <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+                        <AppIcon className="h-6 w-6 text-primary" />
+                        <span className="font-headline text-lg">ReminderFlow</span>
+                    </Link>
+                </SidebarHeader>
+                <SidebarContent>
+                    <SidebarMenu>
+                         {navItems.map((item) => (
+                            <SidebarMenuItem key={item.href}>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))}
+                                    tooltip={item.label}
+                                >
+                                     <Link href={item.href}>
+                                        <item.icon />
+                                        <span>{item.label}</span>
+                                    </Link>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                         ))}
+                    </SidebarMenu>
+                </SidebarContent>
+                <SidebarFooter>
+                    <UserProfileButton />
+                </SidebarFooter>
+            </Sidebar>
+            <SidebarInset>
+                <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm md:hidden">
+                    <UserProfileButton />
+                     <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+                        <AppIcon className="h-6 w-6 text-primary" />
+                        <span className="font-headline text-lg">ReminderFlow</span>
+                    </Link>
+                    <SidebarTrigger />
+                </header>
+                 <main className="flex-1 pb-16 md:pb-0">
+                    <div className="p-4 sm:p-6 lg:p-8">
+                        {children}
+                    </div>
+                </main>
+            </SidebarInset>
+        </SidebarProvider>
     </VendorProvider>
   );
 }
