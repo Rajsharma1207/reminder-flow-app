@@ -8,5 +8,4 @@ export const ai = genkit({
       apiKey: "AIzaSyAle5XehjRLwjSqgkzJQEGvp020sJDfo1g",
     }),
   ],
-  model: 'gemini-pro',
 });
