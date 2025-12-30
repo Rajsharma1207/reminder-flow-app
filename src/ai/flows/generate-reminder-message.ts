@@ -63,12 +63,7 @@ const generateReminderMessageFlow = ai.defineFlow(
     outputSchema: GenerateReminderMessageOutputSchema,
   },
   async (input) => {
-    if (!process.env.GEMINI_API_KEY) {
-      throw new Error(
-        'The GEMINI_API_KEY environment variable is not set. Please set it in the .env file.'
-      );
-    }
-    const { output } = await prompt(input, { model: 'gemini-pro' });
+    const { output } = await prompt(input, { model: 'googleai/gemini-pro' });
     return output!;
   }
 );
