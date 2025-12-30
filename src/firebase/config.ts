@@ -6,12 +6,12 @@ import { initializeApp } from "firebase/app";
 
 // Your web app's Firebase configuration
 export const firebaseConfig = {
-  apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
-  authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
-  projectId: "coffee-spark-ai-barista-c7863",
-  storageBucket: "coffee-spark-ai-barista-c7863.firebasestorage.app",
-  messagingSenderId: "242030546202",
-  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3"
+  apiKey: "AIzaSyCKPMEapgxgndeP7JVm_ikess8kk7cnbfg",
+  authDomain: "reminderflow-a49a1.firebaseapp.com",
+  projectId: "reminderflow-a49a1",
+  storageBucket: "reminderflow-a49a1.appspot.com",
+  messagingSenderId: "1091583842593",
+  appId: "1:1091583842593:web:73c2b336e68078864a73b5",
 };
 
 // 🔥 VERY IMPORTANT: export app
