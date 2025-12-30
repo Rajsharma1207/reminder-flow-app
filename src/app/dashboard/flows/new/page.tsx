@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Bot, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
+import { ChevronLeft, Bot, Calendar as CalendarIcon, Loader2, Info, Workflow } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser } from '@/firebase';
+import { useFirebase, useUser, useCollection } from '@/firebase';
 import { createAutomation } from '@/firebase/firestore/automations';
 import {
   Select,
@@ -24,14 +24,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import type { Automation, Schedule } from '@/lib/types';
+import type { Automation, Schedule, Receivable } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, isPast, parseISO } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { generateReminderMessage } from '@/ai/flows/generate-reminder-message';
 import { VendorSelector } from '@/components/vendors/VendorSelector';
 import { useVendor } from '@/contexts/VendorContext';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { query, where, collection } from 'firebase/firestore';
 
 const flowBuilderChannels = [
     { id: 'Email', name: 'Email' },
@@ -110,6 +112,81 @@ function AiMessageGenerator({ onMessageGenerated }: { onMessageGenerated: (messa
     )
 }
 
+function VendorSummary({ vendorId }: { vendorId: string }) {
+    const { firestore } = useFirebase();
+    const { user } = useUser();
+
+    const receivablesQuery = useMemo(() => {
+        if (!firestore || !user || !vendorId) return null;
+        return query(
+            collection(firestore, 'receivables'),
+            where('ownerUid', '==', user.uid),
+            where('vendorId', '==', vendorId),
+            where('type', '==', 'RECEIVABLE')
+        );
+    }, [firestore, user, vendorId]);
+
+    const { data: receivables, loading } = useCollection<Receivable>(receivablesQuery);
+
+    const summary = useMemo(() => {
+        if (!receivables) return { outstanding: 0, overdue: 0, activeInvoices: 0 };
+        
+        const now = new Date();
+        const activeReceivables = receivables.filter(r => r.status !== 'Received' && r.status !== 'Paid');
+        
+        const outstanding = activeReceivables.reduce((sum, r) => sum + (r.remainingAmount || 0), 0);
+        
+        const overdue = activeReceivables
+            .filter(r => isPast(parseISO(r.dueDate)))
+            .reduce((sum, r) => sum + (r.remainingAmount || 0), 0);
+
+        return {
+            outstanding,
+            overdue,
+            activeInvoices: activeReceivables.length
+        };
+
+    }, [receivables]);
+
+    if (loading) {
+        return (
+            <Card className="bg-muted/50 p-4 mt-4">
+                <CardHeader className="p-0 mb-4">
+                    <CardTitle className="text-base">Vendor Summary (Fetching...)</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0 grid grid-cols-3 gap-4 text-center">
+                   {[...Array(3)].map((_, i) => <div key={i} className="space-y-1"><Loader2 className="h-4 w-4 mx-auto animate-spin" /><p className="text-xs text-muted-foreground">Loading</p></div>)}
+                </CardContent>
+            </Card>
+        )
+    }
+
+    if (!receivables || receivables.length === 0) {
+        return null; // Don't show summary if there are no receivables
+    }
+
+    return (
+        <Card className="bg-muted/50 p-4 mt-4">
+            <CardHeader className="p-0 mb-4">
+                <CardTitle className="text-base">Vendor Summary (Auto-fetched)</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0 grid grid-cols-3 gap-4 text-center">
+                <div>
+                    <p className="font-bold text-lg">${summary.outstanding.toLocaleString()}</p>
+                    <p className="text-xs text-muted-foreground">Outstanding Amount</p>
+                </div>
+                <div>
+                    <p className="font-bold text-lg text-destructive">${summary.overdue.toLocaleString()}</p>
+                    <p className="text-xs text-muted-foreground">Overdue Amount</p>
+                </div>
+                 <div>
+                    <p className="font-bold text-lg">{summary.activeInvoices}</p>
+                    <p className="text-xs text-muted-foreground">Active Invoices</p>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
 
 export default function NewAutomationPage() {
     const router = useRouter();
@@ -121,7 +198,7 @@ export default function NewAutomationPage() {
     const [name, setName] = useState('');
     const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([]);
     const [channels, setChannels] = useState<Automation['channels']>(['Email']);
-    const [message, setMessage] = useState('Hi {{vendor_name}}, this is a friendly reminder that your payment of {{amount}} is due on {{due_date}}.');
+    const [message, setMessage] = useState('Hi {{vendor_name}}, this is a friendly reminder that your outstanding balance of {{outstanding_amount}} is due on {{due_date}}.');
     const [isLoading, setIsLoading] = useState(false);
 
     // Scheduler State
@@ -239,6 +316,16 @@ export default function NewAutomationPage() {
                 : [...prev, channelId as any]
         );
     }
+    
+    const handleSelectVendor = (vendorId: string) => {
+        // This is a simplified UI for multiple vendors. 
+        // A multi-select component would be better for a future iteration.
+        setSelectedVendorIds(prev => 
+            prev.includes(vendorId) 
+                ? prev.filter(id => id !== vendorId)
+                : [...prev, vendorId]
+        );
+    }
 
     return (
         <div className="flex flex-col w-full pb-24 max-w-2xl mx-auto">
@@ -267,27 +354,18 @@ export default function NewAutomationPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="vendor">Vendors (Optional)</Label>
+                                <Label htmlFor="vendor">Assign Vendors (Optional)</Label>
                                 <p className="text-sm text-muted-foreground">
-                                    Assign this template to specific vendors. Leave blank to make it available for all.
+                                    Select vendors to see a preview of their outstanding balance. Leave blank to make the template available for all.
                                 </p>
                                 <VendorSelector
                                     vendors={vendors}
-                                    selectedVendorId={selectedVendorIds[0] || ''} // Simplified for single selection UI
-                                    onSelectVendor={(vendorId) => {
-                                        // This is a simplified UI for multiple vendors. 
-                                        // A multi-select component would be better for a future iteration.
-                                        setSelectedVendorIds(prev => 
-                                            prev.includes(vendorId) 
-                                                ? prev.filter(id => id !== vendorId)
-                                                : [...prev, vendorId]
-                                        );
-                                    }}
+                                    selectedVendorId={selectedVendorIds[0] || ''}
+                                    onSelectVendor={handleSelectVendor}
                                     loading={vendorsLoading}
                                 />
                                  {selectedVendorIds.length > 0 && (
                                     <div className="pt-2">
-                                        <p className="text-sm font-medium">Selected Vendors:</p>
                                         <div className="flex flex-wrap gap-2 pt-2">
                                             {selectedVendorIds.map(id => {
                                                 const vendor = vendors?.find(v => v.id === id);
@@ -296,6 +374,7 @@ export default function NewAutomationPage() {
                                                 ) : null;
                                             })}
                                         </div>
+                                         {selectedVendorIds.length === 1 && <VendorSummary vendorId={selectedVendorIds[0]} />}
                                     </div>
                                 )}
                             </div>
@@ -305,7 +384,7 @@ export default function NewAutomationPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle>Scheduler</CardTitle>
-                             <CardDescription>Define when this automation should run. This can be linked to receivables later.</CardDescription>
+                             <CardDescription>Define a default schedule for this template. This can be overridden when applying it to a receivable.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -461,10 +540,20 @@ export default function NewAutomationPage() {
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
                                 />
-                                <p className="text-sm text-muted-foreground">
-                                    Use variables like {"{{vendor_name}}"}, {"{{amount}}"}, and {"{{due_date}}"} for personalization.
-                                </p>
+                                <div className="text-sm text-muted-foreground space-y-1">
+                                    <p>
+                                        Use variables like {"{{vendor_name}}"}, {"{{outstanding_amount}}"}, {"{{invoice_number}}"}, and {"{{due_date}}"} for personalization.
+                                    </p>
+                                    <p className="text-xs italic">Amounts and invoice details are automatically fetched when this template is applied.</p>
+                                </div>
                              </div>
+                             <Alert>
+                                <Info className="h-4 w-4" />
+                                <AlertTitle>Trust & Safety</AlertTitle>
+                                <AlertDescription>
+                                    This reminder will only be sent if the outstanding amount for an invoice is greater than zero at the time of sending.
+                                </AlertDescription>
+                            </Alert>
                         </CardContent>
                     </Card>
 
@@ -479,6 +568,3 @@ export default function NewAutomationPage() {
         </div>
     );
 }
-
-
-    

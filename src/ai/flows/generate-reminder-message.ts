@@ -24,7 +24,7 @@ const GenerateReminderMessageOutputSchema = z.object({
   message: z
     .string()
     .describe(
-      'The generated reminder message template. It must include the variables {{vendor_name}}, {{amount}}, and {{due_date}}.'
+      'The generated reminder message template. It must include the variables {{vendor_name}}, {{outstanding_amount}}, and {{due_date}}.'
     ),
 });
 type GenerateReminderMessageOutput = z.infer<
@@ -48,11 +48,11 @@ Based on this objective, write a clear, professional, and effective reminder mes
 
 CRITICAL: The generated message MUST include the following three template variables exactly as written:
 1. {{vendor_name}} - for the recipient's name
-2. {{amount}} - for the outstanding amount
+2. {{outstanding_amount}} - for the outstanding amount due
 3. {{due_date}} - for the payment due date
 
-Do not use any other variables. The message should be easily understandable and ready to be used in an automated system.
-Example for a "friendly reminder" objective: "Hi {{vendor_name}}, this is a friendly reminder that your payment of {{amount}} is due on {{due_date}}. Thank you!"
+Do not use any other variables like {{amount}}. The message should be easily understandable and ready to be used in an automated system.
+Example for a "friendly reminder" objective: "Hi {{vendor_name}}, this is a friendly reminder that your outstanding balance of {{outstanding_amount}} is due on {{due_date}}. Thank you!"
 `,
 });
 
