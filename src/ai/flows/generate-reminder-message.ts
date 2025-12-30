@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI agent for generating reminder message templates.
@@ -10,7 +11,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
-export const GenerateReminderMessageInputSchema = z.object({
+const GenerateReminderMessageInputSchema = z.object({
   objective: z
     .string()
     .describe(
@@ -21,7 +22,7 @@ export type GenerateReminderMessageInput = z.infer<
   typeof GenerateReminderMessageInputSchema
 >;
 
-export const GenerateReminderMessageOutputSchema = z.object({
+const GenerateReminderMessageOutputSchema = z.object({
   message: z
     .string()
     .describe(
