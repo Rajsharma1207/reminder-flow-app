@@ -1,8 +1,7 @@
-
-import { genkit } from 'genkit';
+import { genkit, configureGenkit } from 'genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 
-export const ai = genkit({
+configureGenkit({
   plugins: [
     googleAI({
       apiKey: process.env.GEMINI_API_KEY,
@@ -10,3 +9,5 @@ export const ai = genkit({
     }),
   ],
 });
+
+export const ai = genkit();
