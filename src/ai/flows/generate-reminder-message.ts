@@ -4,8 +4,6 @@
  * @fileOverview An AI agent for generating reminder message templates.
  *
  * - generateReminderMessage - A function that creates a reminder message based on an objective.
- * - GenerateReminderMessageInput - The input type for the generateReminderMessage function.
- * - GenerateReminderMessageOutput - The return type for the generateReminderMessage function.
  */
 
 import { ai } from '@/ai/genkit';
@@ -18,7 +16,7 @@ const GenerateReminderMessageInputSchema = z.object({
       'The user-provided objective for the reminder message (e.g., "a gentle nudge", "a final warning").'
     ),
 });
-export type GenerateReminderMessageInput = z.infer<
+type GenerateReminderMessageInput = z.infer<
   typeof GenerateReminderMessageInputSchema
 >;
 
@@ -29,7 +27,7 @@ const GenerateReminderMessageOutputSchema = z.object({
       'The generated reminder message template. It must include the variables {{vendor_name}}, {{amount}}, and {{due_date}}.'
     ),
 });
-export type GenerateReminderMessageOutput = z.infer<
+type GenerateReminderMessageOutput = z.infer<
   typeof GenerateReminderMessageOutputSchema
 >;
 
@@ -65,6 +63,11 @@ const generateReminderMessageFlow = ai.defineFlow(
     outputSchema: GenerateReminderMessageOutputSchema,
   },
   async (input) => {
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error(
+        'The GEMINI_API_KEY environment variable is not set. Please set it in the .env file.'
+      );
+    }
     const { output } = await prompt(input);
     return output!;
   }
