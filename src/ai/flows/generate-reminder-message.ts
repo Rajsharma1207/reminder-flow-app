@@ -7,7 +7,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 const GenerateReminderMessageInputSchema = z.object({
   objective: z
@@ -68,7 +68,7 @@ const generateReminderMessageFlow = ai.defineFlow(
         'The GEMINI_API_KEY environment variable is not set. Please set it in the .env file.'
       );
     }
-    const { output } = await prompt(input);
+    const { output } = await prompt(input, { model: 'gemini-pro' });
     return output!;
   }
 );
