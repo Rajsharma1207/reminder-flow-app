@@ -10,9 +10,6 @@ import {
   updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  type ConfirmationResult,
   type User,
 } from 'firebase/auth';
 import {
@@ -27,8 +24,6 @@ import { firebaseApp } from '../config';
 const auth = getAuth(firebaseApp);
 const firestore = getFirestore(firebaseApp);
 
-// Store the confirmation result for phone auth
-let confirmationResult: ConfirmationResult | null = null;
 
 /* ---------------- TYPES ---------------- */
 export type CreateUserProfileData = {
@@ -112,47 +107,6 @@ export const signInWithGoogle = async () => {
     return result;
 }
 
-
-/* ---------------- PHONE AUTH ---------------- */
-const getRecaptchaVerifier = () => {
-    if ((window as any).recaptchaVerifier) {
-        return (window as any).recaptchaVerifier;
-    }
-    const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-      'size': 'invisible',
-      'callback': (response: any) => {
-        // reCAPTCHA solved, allow signInWithPhoneNumber.
-      }
-    });
-    (window as any).recaptchaVerifier = recaptchaVerifier;
-    return recaptchaVerifier;
-};
-
-export const signInWithPhone = async (phoneNumber: string) => {
-    const appVerifier = getRecaptchaVerifier();
-    confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-    return confirmationResult;
-};
-
-export const verifyOtp = async (otp: string) => {
-    if (!confirmationResult) {
-        throw new Error("No phone number sign-in attempt in progress. Please request an OTP first.");
-    }
-    const result = await confirmationResult.confirm(otp);
-    const user = result.user;
-
-     await createUserProfile({
-        uid: user.uid,
-        email: user.email, // Phone users might not have an email
-        displayName: user.displayName || user.phoneNumber, // Use phone number as name if not set
-        photoURL: user.photoURL,
-        providerId: user.providerData[0]?.providerId,
-    });
-
-    // Clear the confirmation result after use
-    confirmationResult = null;
-    return result;
-}
 
 /* ---------------- COMMON ---------------- */
 export const signOutUser = () => {

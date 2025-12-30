@@ -19,9 +19,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmail, signInWithGoogle, signInWithPhone, verifyOtp } from '@/firebase/auth/auth';
+import { signInWithEmail, signInWithGoogle } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 
@@ -34,14 +33,6 @@ const emailFormSchema = z.object({
   }),
 });
 
-const phoneFormSchema = z.object({
-  phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Please enter a valid phone number with country code (e.g., +12223334444).'),
-});
-
-const otpFormSchema = z.object({
-    otp: z.string().length(6, 'OTP must be 6 digits.'),
-});
-
 
 export function LoginForm() {
   const router = useRouter();
@@ -49,24 +40,11 @@ export function LoginForm() {
   
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isPhoneLoading, setIsPhoneLoading] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
 
   const emailForm = useForm<z.infer<typeof emailFormSchema>>({
     resolver: zodResolver(emailFormSchema),
     defaultValues: { email: '', password: '' },
   });
-
-  const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
-    resolver: zodResolver(phoneFormSchema),
-    defaultValues: { phone: '' },
-  });
-  
-  const otpForm = useForm<z.infer<typeof otpFormSchema>>({
-    resolver: zodResolver(otpFormSchema),
-    defaultValues: { otp: '' },
-  });
-
 
   async function onEmailSubmit(values: z.infer<typeof emailFormSchema>) {
     setIsLoading(true);
@@ -100,40 +78,6 @@ export function LoginForm() {
     }
   }
 
-  async function onPhoneSubmit(values: z.infer<typeof phoneFormSchema>) {
-    setIsPhoneLoading(true);
-    try {
-      await signInWithPhone(values.phone);
-      setOtpSent(true);
-      toast({ title: 'OTP Sent!', description: `An OTP has been sent to ${values.phone}.` });
-    } catch (error: any) {
-        console.error(error);
-         toast({
-            title: 'Phone Sign-In Failed',
-            description: error.message || 'Could not send OTP. Check the phone number or try again.',
-            variant: 'destructive',
-        });
-    } finally {
-        setIsPhoneLoading(false);
-    }
-  }
-
-  async function onOtpSubmit(values: z.infer<typeof otpFormSchema>) {
-    setIsPhoneLoading(true);
-    try {
-      await verifyOtp(values.otp);
-      router.push('/dashboard');
-    } catch (error: any) {
-        toast({
-            title: 'OTP Verification Failed',
-            description: error.message || 'The OTP is incorrect. Please try again.',
-            variant: 'destructive',
-        });
-    } finally {
-        setIsPhoneLoading(false);
-    }
-  }
-
 
   return (
     <Card className="w-full shadow-2xl shadow-primary/10">
@@ -143,99 +87,43 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         <div id="recaptcha-container"></div>
-        <Tabs defaultValue="email" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="email">Email</TabsTrigger>
-                <TabsTrigger value="phone">Phone</TabsTrigger>
-            </TabsList>
-            <TabsContent value="email">
-                <Form {...emailForm}>
-                <form onSubmit={emailForm.handleSubmit(onEmailSubmit)} className="space-y-6 pt-4">
-                    <FormField
-                    control={emailForm.control}
-                    name="email"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                            <Input placeholder="name@example.com" {...field} disabled={isLoading}/>
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <FormField
-                    control={emailForm.control}
-                    name="password"
-                    render={({ field }) => (
-                        <FormItem>
-                        <div className="flex justify-between items-baseline">
-                            <FormLabel>Password</FormLabel>
-                            <Link href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">Forgot password?</Link>
-                        </div>
-                        <FormControl>
-                            <Input type="password" placeholder="••••••••" {...field} disabled={isLoading}/>
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
-                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Sign In
-                    </Button>
-                </form>
-                </Form>
-            </TabsContent>
-             <TabsContent value="phone">
-                {!otpSent ? (
-                    <Form {...phoneForm}>
-                        <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
-                            <FormField
-                            control={phoneForm.control}
-                            name="phone"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Phone Number</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="+1 555-555-5555" {...field} disabled={isPhoneLoading}/>
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                            />
-                            <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
-                                {isPhoneLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Send OTP'}
-                            </Button>
-                        </form>
-                    </Form>
-                ) : (
-                     <Form {...otpForm}>
-                        <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-6 pt-4">
-                            <FormField
-                            control={otpForm.control}
-                            name="otp"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Enter OTP</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="123456" {...field} disabled={isPhoneLoading}/>
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                            />
-                            <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
-                                {isPhoneLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Verify OTP & Sign In'}
-                            </Button>
-                             <Button variant="link" size="sm" onClick={() => setOtpSent(false)} className="w-full text-muted-foreground">
-                                Back to phone number entry
-                            </Button>
-                        </form>
-                    </Form>
-                )}
-            </TabsContent>
-        </Tabs>
+        <Form {...emailForm}>
+        <form onSubmit={emailForm.handleSubmit(onEmailSubmit)} className="space-y-6 pt-4">
+            <FormField
+            control={emailForm.control}
+            name="email"
+            render={({ field }) => (
+                <FormItem>
+                <FormLabel>Email</FormLabel>
+                <FormControl>
+                    <Input placeholder="name@example.com" {...field} disabled={isLoading}/>
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <FormField
+            control={emailForm.control}
+            name="password"
+            render={({ field }) => (
+                <FormItem>
+                <div className="flex justify-between items-baseline">
+                    <FormLabel>Password</FormLabel>
+                    <Link href="#" className="text-sm text-muted-foreground hover:text-primary transition-colors">Forgot password?</Link>
+                </div>
+                <FormControl>
+                    <Input type="password" placeholder="••••••••" {...field} disabled={isLoading}/>
+                </FormControl>
+                <FormMessage />
+                </FormItem>
+            )}
+            />
+            <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Sign In
+            </Button>
+        </form>
+        </Form>
         
         <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
