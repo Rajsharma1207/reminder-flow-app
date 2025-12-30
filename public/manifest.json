@@ -1,0 +1,21 @@
+{
+  "name": "ReminderFlow",
+  "short_name": "ReminderFlow",
+  "description": "Automated Sales Tracking & Reminders",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1f1d1c",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

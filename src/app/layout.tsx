@@ -1,4 +1,3 @@
-
 import type { Metadata } from 'next';
 import { PT_Sans as FontSans, Space_Grotesk as FontHeadline } from 'next/font/google';
 import './globals.css';
@@ -10,6 +9,7 @@ import { FirebaseClientProvider } from '@/firebase/provider';
 export const metadata: Metadata = {
   title: 'ReminderFlow',
   description: 'Automated Sales Tracking & Reminders',
+  manifest: '/manifest.json',
 };
 
 const fontSans = FontSans({
