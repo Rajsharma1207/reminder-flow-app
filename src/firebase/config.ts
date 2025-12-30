@@ -8,7 +8,7 @@ import { initializeApp } from "firebase/app";
 // 4. Copy the `firebaseConfig` object and paste it here.
 export const firebaseConfig = {
   apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
-  authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
+  authDomain: "reminderflow.com",
   projectId: "coffee-spark-ai-barista-c7863",
   storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
   messagingSenderId: "242030546202",
