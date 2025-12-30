@@ -140,7 +140,7 @@
     }
   },
   "auth": {
-    "providers": ["password"]
+    "providers": ["password", "google.com", "phone"]
   },
   "firestore": {
     "/users/{userId}": {
