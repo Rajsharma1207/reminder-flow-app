@@ -63,7 +63,7 @@ const generateReminderMessageFlow = ai.defineFlow(
     outputSchema: GenerateReminderMessageOutputSchema,
   },
   async (input) => {
-    const { output } = await prompt(input, { model: 'googleai/gemini-pro' });
+    const { output } = await prompt(input);
     return output!;
   }
 );
