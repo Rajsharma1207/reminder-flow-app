@@ -19,9 +19,11 @@ export default async function LedgerPage() {
                     A vendor-wise breakdown of all your inflows and outflows.
                     </p>
                 </div>
-                <Button asChild>
-                    <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button asChild>
+                        <Link href="/dashboard/receivables/new"><PlusCircle className="mr-2 h-4 w-4" /> Add Transaction</Link>
+                    </Button>
+                </div>
             </header>
             <main>
                 <Suspense fallback={<LedgerSkeleton />}>

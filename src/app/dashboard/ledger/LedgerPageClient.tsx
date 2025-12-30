@@ -44,7 +44,7 @@ import { parseISO, format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
 import { where, collection, query, getDocs } from 'firebase/firestore';
-import { generateVendorStatementPDF } from '@/services/pdfService';
+import { generateVendorStatementPDF, generateActivityReportPDF } from '@/services/pdfService';
 import type { ActivityItem } from '@/app/dashboard/activity/ActivityPageClient';
 
 const typeStyles: { [key: string]: string } = {
@@ -300,6 +300,58 @@ export default function LedgerPageClient() {
 
     generateVendorStatementPDF(vendor, combinedActivities);
   };
+  
+    const handleDownloadAll = () => {
+    if (!receivables || !allPayments || !vendors) {
+      toast({ title: 'Data not ready', description: 'Please wait for all data to load before exporting.', variant: 'destructive' });
+      return;
+    }
+    
+    const vendorsMap = vendors.reduce((acc, v) => ({ ...acc, [v.id]: v }), {} as Record<string, Vendor>);
+    const receivablesMap = receivables.reduce((acc, r) => ({ ...acc, [r.id]: r }), {} as Record<string, Receivable>);
+
+    const receivableItems: ActivityItem[] = receivables.map(r => ({
+        id: r.id,
+        type: r.type === 'PAYABLE' ? 'Payable' : 'Receivable',
+        date: r.dueDate,
+        vendorName: vendorsMap[r.vendorId]?.name || 'Unknown',
+        description: `${r.type === 'PAYABLE' ? 'Bill to pay to' : 'Invoice sent to'} ${vendorsMap[r.vendorId]?.name || 'Unknown'}`,
+        amount: r.amount,
+        status: r.status,
+        original: r,
+        direction: r.type === 'RECEIVABLE' ? 'inflow' : 'outflow',
+    }));
+    
+    const paymentItems: ActivityItem[] = allPayments.map(p => {
+        const parentReceivable = receivablesMap[p.receivableId];
+        const parentType = parentReceivable?.type;
+        
+        const direction = parentType === 'RECEIVABLE' ? 'settlement' : 'outflow';
+        const type = parentType === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made';
+
+        return {
+            id: p.id,
+            type: type,
+            date: p.paymentDate,
+            vendorName: vendorsMap[parentReceivable?.vendorId]?.name || 'Unknown',
+            description: type === 'Payment Receipt' ? 'Payment received against invoice' : 'Bill payment made',
+            amount: p.amount,
+            status: type,
+            original: p,
+            direction: direction,
+        };
+    });
+
+    const allActivities = [...receivableItems, ...paymentItems]
+        .sort((a, b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
+        
+    if (allActivities.length === 0) {
+        toast({ title: 'No Data to Export', description: 'There are no transactions to include in the report.', variant: 'destructive' });
+        return;
+    }
+
+    generateActivityReportPDF(allActivities);
+  };
 
 
   if (isLoading) {
@@ -310,11 +362,16 @@ export default function LedgerPageClient() {
   return (
     <>
         <Card>
-            <CardHeader>
-                <CardTitle>Vendor Statements</CardTitle>
-                <CardDescription>
-                A vendor-wise summary of the total business value of your receivables and payables.
-                </CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>Vendor Statements</CardTitle>
+                    <CardDescription>
+                    A vendor-wise summary of the total business value of your receivables and payables.
+                    </CardDescription>
+                </div>
+                 <Button onClick={handleDownloadAll} variant="outline">
+                    <Download className="mr-2 h-4 w-4" /> Download Report
+                </Button>
             </CardHeader>
             <CardContent>
                 <Table>
