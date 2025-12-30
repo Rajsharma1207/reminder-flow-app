@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, Edit, Trash2, Eye, Loader2, Download } from 'lucide-react';
+import { PlusCircle, MoreVertical, Edit, Trash2, Eye, Loader2, Download, FileText, GanttChartSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -37,15 +37,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { cn } from '@/lib/utils';
 import type { Receivable, Vendor, Payment } from '@/lib/types';
 import { useUser, useFirebase, useCollection } from '@/firebase';
-import { parseISO, format } from 'date-fns';
+import { parseISO, format, addDays } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useVendor } from '@/contexts/VendorContext';
-import { where, collection, query, getDocs } from 'firebase/firestore';
+import { where, collection, query } from 'firebase/firestore';
 import { generateVendorStatementPDF, generateActivityReportPDF } from '@/services/pdfService';
 import type { ActivityItem } from '@/app/dashboard/activity/ActivityPageClient';
+import type { DateRange } from 'react-day-picker';
+
 
 const typeStyles: { [key: string]: string } = {
     RECEIVABLE: 'text-green-600 dark:text-green-400',
@@ -61,7 +67,12 @@ type VendorLedgerEntry = {
     totalOutflow: number;
 };
 
-function VendorLedgerRow({ ledgerEntry, onDelete, onDownload }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void, onDownload: (vendorId: string) => void }) {
+type StatementOptions = {
+    type: 'invoice' | 'net';
+    dateRange: DateRange;
+}
+
+function VendorLedgerRow({ ledgerEntry, onDelete, onDownloadRequest }: { ledgerEntry: VendorLedgerEntry, onDelete: (vendorId: string, vendorName: string) => void, onDownloadRequest: (vendor: Vendor) => void }) {
   const router = useRouter();
 
   const handleRowClick = (e: React.MouseEvent, vendorId: string) => {
@@ -105,7 +116,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete, onDownload }: { ledgerEntry: V
             <DropdownMenuItem onClick={() => router.push(`/dashboard/vendors/${vendor.id}`)}>
               <Eye className="mr-2 h-4 w-4" /> View Details
             </DropdownMenuItem>
-             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDownload(vendor.id); }}>
+             <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDownloadRequest(vendor); }}>
                 <Download className="mr-2 h-4 w-4" /> Download Statement
             </DropdownMenuItem>
             <DropdownMenuItem disabled>
@@ -184,6 +195,11 @@ export default function LedgerPageClient() {
   const { data: allPayments, loading: paymentsLoading } = useCollection<Payment>(paymentsQuery);
 
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
+  const [statementVendor, setStatementVendor] = useState<Vendor | null>(null);
+  const [statementOptions, setStatementOptions] = useState<StatementOptions>({
+      type: 'invoice',
+      dateRange: { from: addDays(new Date(), -30), to: new Date() }
+  });
 
   const isLoading = vendorContextLoading || receivablesLoading || paymentsLoading;
   
@@ -231,6 +247,10 @@ export default function LedgerPageClient() {
   const handleDeleteRequest = (vendorId: string, vendorName: string) => {
     setVendorToDelete({ id: vendorId, name: vendorName });
   };
+  
+  const handleDownloadRequest = (vendor: Vendor) => {
+    setStatementVendor(vendor);
+  }
 
   const handleConfirmDelete = async () => {
     if (!vendorToDelete) return;
@@ -246,16 +266,31 @@ export default function LedgerPageClient() {
     }
   };
 
-  const handleDownloadStatement = (vendorId: string) => {
-    const ledgerEntry = vendorLedger.find(entry => entry.vendor.id === vendorId);
-    if (!ledgerEntry) {
+  const handleGenerateStatement = () => {
+    if (!statementVendor) {
       toast({ title: 'Error', description: 'Could not find vendor data to generate statement.', variant: 'destructive' });
       return;
+    }
+    const ledgerEntry = vendorLedger.find(entry => entry.vendor.id === statementVendor.id);
+    if (!ledgerEntry) {
+        toast({ title: 'Error', description: 'Could not find vendor ledger data.', variant: 'destructive' });
+        return;
     }
 
     const { vendor, transactions, payments } = ledgerEntry;
     
-    const receivableItems: ActivityItem[] = transactions.map(r => ({
+    // Filter transactions and payments based on the date range
+    const filteredTransactions = transactions.filter(t => {
+        const itemDate = parseISO(t.dueDate);
+        return (!statementOptions.dateRange.from || itemDate >= statementOptions.dateRange.from) && 
+               (!statementOptions.dateRange.to || itemDate <= statementOptions.dateRange.to);
+    });
+
+    const filteredTransactionIds = new Set(filteredTransactions.map(t => t.id));
+
+    const filteredPayments = payments.filter(p => filteredTransactionIds.has(p.receivableId));
+    
+    const receivableItems: ActivityItem[] = filteredTransactions.map(r => ({
       id: r.id,
       type: r.type,
       date: r.dueDate,
@@ -269,7 +304,7 @@ export default function LedgerPageClient() {
       original: r,
     }));
   
-    const paymentItems: ActivityItem[] = payments.map(p => {
+    const paymentItems: ActivityItem[] = filteredPayments.map(p => {
       const parentReceivable = transactions.find(r => r.id === p.receivableId);
       const type = parentReceivable?.type === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made';
       return {
@@ -292,13 +327,16 @@ export default function LedgerPageClient() {
     if (combinedActivities.length === 0) {
       toast({
         title: 'No Data to Export',
-        description: 'This vendor has no transactions to generate a statement.',
+        description: 'This vendor has no transactions in the selected date range.',
         variant: 'destructive',
       });
       return;
     }
-
-    generateVendorStatementPDF(vendor, combinedActivities);
+    
+    // NOTE: PDF generation logic will be refined in the next step based on statement type.
+    // For now, it uses the existing invoice-wise logic.
+    generateVendorStatementPDF(vendor, combinedActivities, statementOptions.dateRange);
+    setStatementVendor(null); // Close dialog
   };
   
     const handleDownloadAll = () => {
@@ -387,7 +425,7 @@ export default function LedgerPageClient() {
                     <TableBody>
                         {vendorLedger.length > 0 ? (
                             vendorLedger.map((entry) => (
-                            <VendorLedgerRow key={entry.vendor.id} ledgerEntry={entry} onDelete={handleDeleteRequest} onDownload={handleDownloadStatement} />
+                            <VendorLedgerRow key={entry.vendor.id} ledgerEntry={entry} onDelete={handleDeleteRequest} onDownloadRequest={handleDownloadRequest} />
                             ))
                         ) : (
                             <TableRow>
@@ -404,6 +442,8 @@ export default function LedgerPageClient() {
                 </Table>
             </CardContent>
         </Card>
+
+        {/* Delete Vendor Confirmation */}
         <AlertDialog open={!!vendorToDelete} onOpenChange={(open) => !open && setVendorToDelete(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
@@ -421,6 +461,59 @@ export default function LedgerPageClient() {
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+
+        {/* Download Statement Options */}
+        <Dialog open={!!statementVendor} onOpenChange={(open) => !open && setStatementVendor(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Download Statement for {statementVendor?.name}</DialogTitle>
+                    <DialogDescription>
+                        Select the type of statement and the date range you wish to export.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-6 py-4">
+                    <div className='space-y-3'>
+                        <Label>Statement Type</Label>
+                         <RadioGroup 
+                            defaultValue={statementOptions.type} 
+                            onValueChange={(val: 'invoice' | 'net') => setStatementOptions(prev => ({...prev, type: val}))}
+                            className="grid grid-cols-2 gap-4"
+                        >
+                            <div>
+                                <RadioGroupItem value="invoice" id="r1" className="peer sr-only" />
+                                <Label htmlFor="r1" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                                    <FileText className="mb-3 h-6 w-6" />
+                                    Invoice-wise
+                                    <span className="text-xs font-normal text-muted-foreground mt-1 text-center">Detailed view of each transaction.</span>
+                                </Label>
+                            </div>
+                            <div>
+                                <RadioGroupItem value="net" id="r2" className="peer sr-only" />
+                                <Label htmlFor="r2" className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary">
+                                    <GanttChartSquare className="mb-3 h-6 w-6" />
+                                    Net Summary
+                                    <span className="text-xs font-normal text-muted-foreground mt-1 text-center">Set-off view with a single net balance.</span>
+                                </Label>
+                            </div>
+                        </RadioGroup>
+                    </div>
+                    <div className='space-y-3'>
+                        <Label>Date Range</Label>
+                        <DateRangePicker 
+                            range={statementOptions.dateRange}
+                            onRangeChange={(range) => setStatementOptions(prev => ({...prev, dateRange: range || {from: undefined, to: undefined}}))}
+                        />
+                    </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={() => setStatementVendor(null)}>Cancel</Button>
+                    <Button onClick={handleGenerateStatement}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Generate & Download
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
     </>
   );
 }
