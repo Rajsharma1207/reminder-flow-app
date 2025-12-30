@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Bot, Calendar as CalendarIcon } from 'lucide-react';
+import { ChevronLeft, Bot, Calendar as CalendarIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { Automation, Schedule } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { generateReminderMessage } from '@/ai/flows/generate-reminder-message';
 
 const flowBuilderChannels = [
     { id: 'Email', name: 'Email' },
@@ -43,6 +45,67 @@ const daysOfWeek: {id: Schedule['days'][number], name: string, longName: string}
     { id: 'FRI', name: 'F', longName: 'Friday' },
     { id: 'SAT', name: 'S', longName: 'Saturday' },
 ];
+
+function AiMessageGenerator({ onMessageGenerated }: { onMessageGenerated: (message: string) => void }) {
+    const [objective, setObjective] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
+    const { toast } = useToast();
+
+    const handleGenerate = async () => {
+        if (!objective) {
+            toast({ title: 'Please enter an objective.', variant: 'destructive' });
+            return;
+        }
+        setIsLoading(true);
+        try {
+            const result = await generateReminderMessage({ objective });
+            if (result.message) {
+                onMessageGenerated(result.message);
+                toast({ title: 'Message Generated!', description: 'The AI has created a new message for you.' });
+                setIsOpen(false);
+            } else {
+                 toast({ title: 'Generation failed', description: 'The AI could not generate a message. Please try again.', variant: 'destructive' });
+            }
+        } catch (error) {
+            console.error("AI message generation failed:", error);
+            toast({ title: 'Error', description: 'Could not connect to the AI service.', variant: 'destructive' });
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button type="button" variant="outline" size="sm">
+                    <Bot className="mr-2 h-4 w-4" /> Ask AI
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Generate Message with AI</DialogTitle>
+                    <DialogDescription>Describe the kind of reminder you want to send, and the AI will write it for you.</DialogDescription>
+                </DialogHeader>
+                <div className="py-4 space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="ai-objective">Objective</Label>
+                        <Input 
+                            id="ai-objective"
+                            placeholder="e.g., A friendly first reminder"
+                            value={objective}
+                            onChange={(e) => setObjective(e.target.value)}
+                        />
+                    </div>
+                     <Button onClick={handleGenerate} disabled={isLoading} className="w-full">
+                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Generate Message
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 
 export default function NewAutomationPage() {
@@ -350,9 +413,7 @@ export default function NewAutomationPage() {
                              <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="message">Message</Label>
-                                    <Button type="button" variant="outline" size="sm" disabled>
-                                        <Bot className="mr-2 h-4 w-4" /> Ask AI
-                                    </Button>
+                                    <AiMessageGenerator onMessageGenerated={setMessage} />
                                 </div>
                                 <Textarea
                                     id="message"
