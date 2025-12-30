@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
@@ -140,7 +141,7 @@ export default function SettingsPageClient() {
   const [workingHoursEnd, setWorkingHoursEnd] = useState(initialProfile?.workingHoursEnd || '17:00');
   const [allowWeekendReminders, setAllowWeekendReminders] = useState(initialProfile?.allowWeekendReminders === undefined ? true : initialProfile.allowWeekendReminders);
 
-  // Activity Log State
+  // Automation History Log State
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -267,7 +268,7 @@ export default function SettingsPageClient() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', 'activity_logs.csv');
+    link.setAttribute('download', 'automation_history.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -419,7 +420,7 @@ export default function SettingsPageClient() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Activity Log</CardTitle>
+            <CardTitle>Automation History</CardTitle>
             <CardDescription>
               A complete log of every message sent, scheduled, or failed.
             </CardDescription>
@@ -533,7 +534,7 @@ export default function SettingsPageClient() {
               <div className="text-center py-20 text-muted-foreground">
                 <History className="mx-auto h-12 w-12 mb-4" />
                 <h3 className="text-lg font-semibold text-foreground">
-                  No Message Logs Found
+                  No Automation History Found
                 </h3>
                 <p>Messages will appear here once automations are running.</p>
                 {activityLogs && activityLogs.length > 0 && <p className="mt-2 text-sm">Try adjusting or clearing your filters.</p>}
