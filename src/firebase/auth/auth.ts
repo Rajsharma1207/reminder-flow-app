@@ -59,6 +59,7 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
     const finalPhotoURL =
       photoURL || `https://i.pravatar.cc/150?u=${uid}`;
       
+    // Prioritize displayName, then email, then phone number for a fallback.
     const finalDisplayName = displayName || email?.split('@')[0] || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : 'New User');
 
 
@@ -153,28 +154,6 @@ export const signInWithGoogle = async () => {
 /* ---------------- PHONE AUTH ---------------- */
 export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
     const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-    
-    // Store name from sign-up form if available
-    if (typeof window !== 'undefined') {
-        const displayName = window.localStorage.getItem('displayNameForPhoneAuth');
-        if (displayName) {
-            confirmationResult.confirm = new Proxy(confirmationResult.confirm, {
-                apply: async (target, thisArg, args) => {
-                    const result = await Reflect.apply(target, thisArg, args);
-                    const user = result.user;
-                    await createUserProfile({
-                        uid: user.uid,
-                        email: null,
-                        displayName: displayName,
-                        phoneNumber: user.phoneNumber,
-                        providerId: 'phone'
-                    });
-                     window.localStorage.removeItem('displayNameForPhoneAuth');
-                    return result;
-                }
-            });
-        }
-    }
     return confirmationResult;
 }
 
