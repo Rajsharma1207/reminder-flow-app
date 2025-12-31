@@ -55,11 +55,22 @@ export function FirebaseClientProvider({
     };
 
     const setupMessaging = async () => {
-        if ('serviceWorker' in navigator && Notification.permission !== 'denied') {
+        if (Notification.permission === 'denied') {
+            console.log('Notification permission has been blocked. FCM will not be initialized.');
+            return;
+        }
+
+        if ('serviceWorker' in navigator) {
+            const vapidKey = 'BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ';
+            if (vapidKey.includes('BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ')) {
+                console.warn('Firebase Messaging: VAPID key is a placeholder. Push notifications will not work. Please replace it in src/firebase/provider.tsx.');
+                return;
+            }
+
             const messaging = getMessaging(app);
             try {
                 const currentToken = await getToken(messaging, {
-                    vapidKey: 'BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ', // Replace with your VAPID key
+                    vapidKey: vapidKey, 
                 });
                 if (currentToken) {
                     console.log('FCM Token:', currentToken);
@@ -70,8 +81,6 @@ export function FirebaseClientProvider({
             } catch (err) {
                 console.error('An error occurred while retrieving token. ', err);
             }
-        } else if (Notification.permission === 'denied') {
-            console.log('Notification permission has been blocked. FCM will not be initialized.');
         }
     }
 
