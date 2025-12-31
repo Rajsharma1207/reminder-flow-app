@@ -1,0 +1,175 @@
+
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Represents a user's profile in the system.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID from Firebase Auth." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "photoURL": { "type": "string", "format": "uri", "description": "URL of the user's profile picture." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "The timestamp when the user profile was created." },
+        "language": { "type": "string", "description": "The user's preferred language code.", "default": "en" },
+        "workingHoursStart": { "type": "string", "description": "Start of the user's working hours.", "default": "09:00" },
+        "workingHoursEnd": { "type": "string", "description": "End of the user's working hours.", "default": "17:00" },
+        "allowWeekendReminders": { "type": "boolean", "description": "Whether to allow reminders on weekends.", "default": true },
+        "lastInvoiceNumber": { "type": "number", "description": "The last invoice number generated for the user. Used for sequential, unique invoice IDs.", "default": 0 },
+        "onboardingCompleted": { "type": "boolean", "description": "Flag to indicate if the user has completed the onboarding flow.", "default": false },
+        "accountType": { "type": "string", "enum": ["INDIVIDUAL", "BUSINESS"], "description": "The type of account the user has selected." },
+        "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
+        "businessName": { "type": "string", "description": "The name of the user's business." },
+        "hasGst": { "type": "boolean", "description": "Whether the user's business has a GST number." },
+        "gstNumber": { "type": "string", "description": "The user's GST number." }
+      },
+      "required": ["uid", "email"]
+    },
+    "UserSettings": {
+        "title": "User Settings",
+        "description": "Stores user-specific settings, including sensitive API keys.",
+        "type": "object",
+        "properties": {
+            "ownerUid": { "type": "string" },
+            "twilioSid": { "type": "string" },
+            "twilioToken": { "type": "string" },
+            "whatsappToken": { "type": "string" }
+        },
+        "required": ["ownerUid"]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Represents a vendor, client, or payer entity. This is the single source of truth for payer information.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "consent": { "type": "string", "enum": ["Granted", "Revoked"] },
+        "timezone": { "type": "string" },
+        "preferredChannel": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] },
+        "language": { "type": "string" },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this vendor record." },
+        "businessName": { "type": "string", "description": "The legal name of the business." },
+        "businessType": { "type": "string", "enum": ["Individual", "Regular", "Composition"], "description": "The type of business entity." },
+        "isGstRegistered": { "type": "boolean", "description": "Whether the vendor is registered for GST." },
+        "gstNumber": { "type": "string", "description": "The vendor's GST identification number." },
+        "gstStatus": { "type": "string", "enum": ["Verified", "Invalid", "Unregistered"] },
+        "state": { "type": "string", "description": "The state where the vendor is located." },
+        "billingAddress": { "type": "string", "description": "The vendor's primary billing address." }
+      },
+      "required": ["name", "ownerUid"]
+    },
+    "Receivable": {
+      "title": "Receivable",
+      "description": "Represents an expected future income or payment. This is the core trigger source for reminders.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this receivable." },
+        "vendorId": { "type": "string", "description": "The ID of the vendor/payer associated with this receivable." },
+        "automationId": { "type": "string", "description": "The ID of the automation template to use for this receivable." },
+        "amount": { "type": "number", "description": "The fixed, total monetary amount of the receivable, set at creation." },
+        "receivedAmount": { "type": "number", "description": "The auto-calculated sum of all payments made against this receivable." },
+        "remainingAmount": { "type": "number", "description": "The auto-calculated remaining balance (amount - receivedAmount)." },
+        "dueDate": { "type": "string", "format": "date-time", "description": "The date and time the payment is due." },
+        "incomeType": { "type": "string", "enum": ["Salary", "Client Payment", "Commission", "Rent", "Loan Recovery", "Other"] },
+        "status": { "type": "string", "enum": ["Pending", "Partially Received", "Received", "Overdue", "Paid"], "description": "The auto-calculated status of the receivable." },
+        "notes": { "type": "string", "description": "Optional user notes for the receivable."},
+        "createdAt": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["RECEIVABLE", "PAYABLE"], "description": "The type of transaction." },
+        "invoiceId": { "type": "string", "description": "A unique, editable invoice number for the transaction." }
+      },
+      "required": ["ownerUid", "vendorId", "amount", "dueDate", "incomeType", "status", "type"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Records a single payment made against a receivable.",
+      "type": "object",
+      "properties": {
+        "receivableId": { "type": "string", "description": "The ID of the parent receivable." },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this payment." },
+        "amount": { "type": "number", "description": "The amount paid in this transaction." },
+        "paymentDate": { "type": "string", "format": "date-time", "description": "When the payment was made." },
+        "notes": { "type": "string", "description": "Optional notes for this specific payment." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receivableId", "ownerUid", "amount", "paymentDate"]
+    },
+    "Automation": {
+      "title": "Automation",
+      "description": "Defines a template for an automated messaging workflow. This is not the trigger itself, but the rules for how a trigger should behave.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "User-defined name for the template, e.g., 'Gentle Reminder'." },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this automation template." },
+        "triggerType": { "type": "string", "enum": ["SCHEDULED"], "description": "The event that this template is designed for." },
+        "schedule": {
+            "type": "object",
+            "properties": {
+                "startDate": { "type": "string", "format": "date-time" },
+                "time": { "type": "string", "format": "time" },
+                "repeat": { "type": "string", "enum": ["ONCE", "DAILY", "WEEKLY", "MONTHLY", "CUSTOM"] },
+                "days": { "type": "array", "items": { "type": "string", "enum": ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] } },
+                "monthOption": { "type": "string", "enum": ["specific_date", "last_day"] },
+                "monthDay": { "type": "number" }
+            }
+        },
+        "channels": { "type": "array", "items": { "type": "string", "enum": ["WhatsApp", "SMS", "Email"] } },
+        "message": { "type": "string", "description": "The message template, with variables like {{vendor_name}}, {{amount}}, {{due_date}}." },
+        "status": { "type": "string", "enum": ["Active", "Archived"], "default": "Active", "description": "The status of the template." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerUid", "triggerType", "channels", "message", "status"]
+    },
+    "MessageLog": {
+        "title": "Message Log",
+        "description": "Logs every message sent as a result of a triggered receivable and automation.",
+        "type": "object",
+        "properties": {
+            "ownerUid": { "type": "string" },
+            "receivableId": { "type": "string" },
+            "automationId": { "type": "string" },
+            "vendorId": { "type": "string" },
+            "status": { "type": "string", "enum": ["Scheduled", "Sent", "Delivered", "Read", "Failed"] },
+            "channel": { "type": "string", "enum": ["SMS", "WhatsApp", "Email"]},
+            "content": { "type": "string" },
+            "sentAt": { "type": "string", "format": "date-time" },
+            "error": { "type": "string" }
+        },
+        "required": ["ownerUid", "receivableId", "automationId", "vendorId", "status", "channel", "content", "sentAt"]
+    }
+  },
+  "auth": {
+    "providers": ["password", "google.com", "emailLink"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores public profiles for users."
+    },
+    "/users/{userId}/settings/{settingId}": {
+        "schema": { "$ref": "#/entities/UserSettings" },
+        "description": "Stores user-specific settings, including sensitive API keys. Should be heavily restricted."
+    },
+    "/users/{userId}/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/Vendor" },
+      "description": "Stores vendors (payers/clients) created by a specific user."
+    },
+    "/receivables/{receivableId}": {
+        "schema": { "$ref": "#/entities/Receivable" },
+        "description": "Root collection for all receivables. Enables efficient querying by Cloud Functions for scheduled jobs. The 'ownerUid' property links the receivable to its owner."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Root collection for all payments. The 'ownerUid' property links the payment to its owner, and 'receivableId' links it to the specific receivable."
+    },
+    "/automations/{automationId}": {
+        "schema": { "$ref": "#/entities/Automation" },
+        "description": "Root collection for all automation templates. Enables efficient querying by Cloud Functions. The 'ownerUid' property links the template to its owner."
+    },
+    "/messageLogs/{logId}": {
+        "schema": { "$ref": "#/entities/MessageLog" },
+        "description": "Root collection for all message logs for auditing. The 'ownerUid' property links the log to its owner."
+    }
+  }
+}
