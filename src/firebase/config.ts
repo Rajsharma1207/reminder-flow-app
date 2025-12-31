@@ -6,7 +6,7 @@ import { initializeApp } from "firebase/app";
 
 // Your web app's Firebase configuration
 export const firebaseConfig = {
-  apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
+  apiKey: "AIzaSyAQtuX_shA8OzktzpvNRQKtPpqBdmEKB00",
   authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
   projectId: "coffee-spark-ai-barista-c7863",
   storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
