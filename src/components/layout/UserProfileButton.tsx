@@ -1,3 +1,4 @@
+
 'use client';
 import { useUser } from '@/firebase';
 import { UserProfileMenu } from './UserProfileMenu';

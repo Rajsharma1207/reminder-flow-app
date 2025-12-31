@@ -178,12 +178,12 @@ export default function DashboardLayout({
             </Sidebar>
             <SidebarInset>
                 <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm md:hidden">
-                    <UserProfileButton />
+                    <div></div>
                      <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
                         <AppIcon className="h-6 w-6 text-primary" />
                         <span className="font-headline text-lg">ReminderFlow</span>
                     </Link>
-                    {isMobile ? <div></div> : <SidebarTrigger />}
+                    <SidebarTrigger />
                 </header>
                  <main className="flex-1 pb-24 md:pb-0">
                     <div className="p-4 sm:p-6 lg:p-8">

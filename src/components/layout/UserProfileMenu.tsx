@@ -261,7 +261,7 @@ function DesktopProfileMenuContent() {
 }
 
 
-export function UserProfileButton({
+export function UserProfileMenu({
   triggerType,
 }: {
   triggerType: 'desktop' | 'mobile';
