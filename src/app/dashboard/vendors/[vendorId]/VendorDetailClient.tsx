@@ -63,6 +63,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { EditBusinessInfoForm } from './EditBusinessInfoForm';
 import { useToast } from '@/hooks/use-toast';
 import { generateVendorStatementPDF } from '@/services/pdfService';
+import type { DateRange } from 'react-day-picker';
 
 
 const statusStyles: { [key: string]: string } = {
@@ -275,7 +276,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     return [...receivableItems, ...paymentItems].sort((a,b) => parseISO(b.date).getTime() - parseISO(a.date).getTime());
   })();
 
-  const handleDownload = () => {
+  const handleDownload = (range?: DateRange) => {
     if (!vendor || activityItems.length === 0) {
       toast({
         title: 'No Data to Export',
@@ -284,7 +285,15 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
       });
       return;
     }
-    generateVendorStatementPDF(vendor, activityItems);
+    
+    const filteredActivities = range?.from && range.to
+    ? activityItems.filter(item => {
+        const itemDate = new Date(item.date);
+        return itemDate >= range.from! && itemDate <= range.to!;
+      })
+    : activityItems;
+    
+    generateVendorStatementPDF(vendor, filteredActivities, range);
   };
   
   const chartData = ((): { month: string; sales: number }[] => {
@@ -326,7 +335,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                 </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={handleDownload}>
+              <Button variant="outline" onClick={() => handleDownload()}>
                   <Download className="mr-2 h-4 w-4"/> Download Statement
               </Button>
               <DropdownMenu>
@@ -492,7 +501,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                         <DetailItem icon={Building} label="Business Type" value={vendor.businessType || '-'} />
                         <DetailItem icon={Hash} label="GST Number">
                            <div className="flex items-center gap-2 font-medium">
-                                <GstStatusIcon className={cn("h-5 w-5", vendor.gstStatus ? gstStatusStyles[vendor.gstStatus] : 'text-muted-foreground')} />
+                                {vendor.gstStatus && <GstStatusIcon className={cn("h-5 w-5", gstStatusStyles[vendor.gstStatus])} />}
                                 <span>{vendor.gstNumber || 'Not Provided'}</span>
                                 {vendor.gstStatus && vendor.gstStatus !== 'Unregistered' && (
                                     <Badge variant={vendor.gstStatus === 'Verified' ? 'default' : 'destructive'} className={cn(vendor.gstStatus === 'Verified' && "bg-green-600")}>
@@ -528,3 +537,5 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     </>
   );
 }
+
+    

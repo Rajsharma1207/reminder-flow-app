@@ -1,3 +1,4 @@
+
 'use client';
 import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
@@ -61,3 +62,5 @@ export default function SalesActivityChart({ data }: SalesActivityChartProps) {
         </ChartContainer>
     );
 }
+
+    

@@ -23,6 +23,7 @@ import { verifyGst } from '@/services/gstService';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useRouter } from 'next/navigation';
 
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
@@ -58,9 +59,10 @@ type BusinessInfoFormData = z.infer<typeof businessInfoSchema>;
 interface EditBusinessInfoFormProps {
   vendor: Vendor;
   onSave: (data: Partial<Vendor>) => Promise<void>;
+  onCancel: () => void;
 }
 
-export function EditBusinessInfoForm({ vendor, onSave }: EditBusinessInfoFormProps) {
+export function EditBusinessInfoForm({ vendor, onSave, onCancel }: EditBusinessInfoFormProps) {
   const { toast } = useToast();
   const [isVerifyingGst, setIsVerifyingGst] = useState(false);
   const [gstStatus, setGstStatus] = useState<
@@ -289,10 +291,7 @@ export function EditBusinessInfoForm({ vendor, onSave }: EditBusinessInfoFormPro
 
 
       <div className="flex justify-end gap-2 pt-4">
-        <Button type="button" variant="ghost" onClick={() => {
-            // A simple way to close the dialog would be to call a prop passed from the parent.
-            // For now, we assume the parent handles closing.
-        }}>
+        <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={isSubmitting || isVerifyingGst || !isDirty}>
@@ -306,3 +305,5 @@ export function EditBusinessInfoForm({ vendor, onSave }: EditBusinessInfoFormPro
     </form>
   );
 }
+
+    

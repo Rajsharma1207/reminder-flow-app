@@ -34,8 +34,8 @@ export default async function VendorDetailPage({ params }: { params: { vendorId:
     <div className="flex w-full flex-col max-w-4xl mx-auto pb-24">
       <header className="mb-8">
         <Button variant="ghost" asChild>
-          <Link href="/dashboard/ledger">
-            <ChevronLeft className="mr-2 h-4 w-4" /> Back to Vendor Ledger
+          <Link href="/dashboard/vendors">
+            <ChevronLeft className="mr-2 h-4 w-4" /> Back to All Vendors
           </Link>
         </Button>
       </header>
@@ -47,3 +47,5 @@ export default async function VendorDetailPage({ params }: { params: { vendorId:
     </div>
   );
 }
+
+    

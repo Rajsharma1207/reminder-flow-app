@@ -96,7 +96,7 @@ export function VendorStatusBadge({ vendor }: VendorStatusBadgeProps) {
   const Icon = statusIcons[status.name];
 
   const navigateToBusinessInfo = () => {
-    router.push(`/dashboard/vendors/${vendor.id}?tab=business-info`);
+    router.push(`/dashboard/vendors/${vendor.id}?tab=business-info&edit=true`);
   };
 
   if (status.name === 'Complete') {
@@ -160,3 +160,5 @@ export function VendorStatusBadge({ vendor }: VendorStatusBadgeProps) {
     </Popover>
   );
 }
+
+    

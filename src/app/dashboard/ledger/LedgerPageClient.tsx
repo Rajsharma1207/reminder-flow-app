@@ -119,7 +119,7 @@ function VendorLedgerRow({ ledgerEntry, onDelete, onDownloadRequest }: { ledgerE
              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDownloadRequest(vendor); }}>
                 <Download className="mr-2 h-4 w-4" /> Download Statement
             </DropdownMenuItem>
-            <DropdownMenuItem disabled>
+            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/vendors/${vendor.id}?tab=business-info&edit=true`)}}>
               <Edit className="mr-2 h-4 w-4" /> Edit Vendor
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -305,7 +305,7 @@ export default function LedgerPageClient() {
     }));
   
     const paymentItems: ActivityItem[] = filteredPayments.map(p => {
-      const parentReceivable = transactions.find(r => r.id === p.receivableId);
+      const parentReceivable = transactions.find(r => r.id === payment.receivableId);
       const type = parentReceivable?.type === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made';
       return {
         id: p.id,
@@ -517,3 +517,5 @@ export default function LedgerPageClient() {
     </>
   );
 }
+
+    

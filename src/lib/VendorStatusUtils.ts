@@ -66,3 +66,5 @@ export function calculateVendorStatus(vendor: Vendor): VendorWithStatus {
   // If no rules for Incomplete or Unregistered match, it's Complete
   return { name: 'Complete', missingFields: [] };
 }
+
+    
