@@ -11,6 +11,8 @@ import {
   User as UserIcon,
   Moon,
   Sun,
+  Activity,
+  MoreHorizontal
 } from 'lucide-react';
 import { useUser } from '@/firebase';
 import { signOutUser } from '@/firebase/auth/auth';
@@ -34,8 +36,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { MoreVertical } from 'lucide-react';
+
 import { SidebarTrigger } from '../ui/sidebar';
+import { moreMenuItems } from './nav-config';
 
 const getInitials = (name?: string | null, email?: string | null) => {
   if (name) {
@@ -258,7 +261,7 @@ function DesktopProfileMenuContent() {
 }
 
 
-export function UserProfileMenu({
+export function UserProfileButton({
   triggerType,
 }: {
   triggerType: 'desktop' | 'mobile';
@@ -286,6 +289,9 @@ export function UserProfileMenu({
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className="p-0">
+           <SheetHeader className="sr-only">
+            <SheetTitle>User Profile Menu</SheetTitle>
+          </SheetHeader>
           <MobileProfileMenuContent />
         </SheetContent>
       </Sheet>
@@ -298,7 +304,7 @@ export function UserProfileMenu({
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <MoreVertical className="h-4 w-4" />
+                    <MoreHorizontal className="h-4 w-4" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64" align="end" forceMount>

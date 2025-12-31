@@ -1,3 +1,4 @@
+
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -21,7 +22,17 @@ import {
 } from '@/components/ui/sidebar';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { UserProfileButton } from '@/components/layout/UserProfileButton';
-import { navItems } from '@/components/layout/nav-config';
+import { mainNavItems, moreMenuItems } from '@/components/layout/nav-config';
+import { MoreHorizontal } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
+
 
 function DashboardSkeleton() {
     return (
@@ -59,6 +70,50 @@ function DashboardSkeleton() {
     );
 }
 
+function MobileBottomNav() {
+    const pathname = usePathname();
+    return (
+        <div className="fixed bottom-0 left-0 z-50 w-full h-16 bg-background border-t md:hidden">
+            <div className="grid h-full max-w-lg grid-cols-5 mx-auto font-medium">
+                 {mainNavItems.map((item) => (
+                    <Link
+                        key={item.label}
+                        href={item.href}
+                        className={cn(
+                            'inline-flex flex-col items-center justify-center px-5 hover:bg-muted group',
+                             (pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))) ? 'text-primary' : 'text-muted-foreground'
+                        )}
+                    >
+                        <item.icon className="w-5 h-5 mb-1" />
+                        <span className="text-xs">{item.label}</span>
+                    </Link>
+                ))}
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <button
+                            type='button'
+                            className='inline-flex flex-col items-center justify-center px-5 hover:bg-muted group text-muted-foreground'
+                        >
+                            <MoreHorizontal className="w-5 h-5 mb-1" />
+                            <span className="text-xs">More</span>
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" side="top" className="mb-2">
+                        {moreMenuItems.map((item) => (
+                        <DropdownMenuItem key={item.label} asChild>
+                            <Link href={item.href}>
+                            <item.icon className="mr-2 h-4 w-4" />
+                            {item.label}
+                            </Link>
+                        </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </div>
+    )
+}
+
 export default function DashboardLayout({
   children,
 }: {
@@ -69,6 +124,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const [authChecked, setAuthChecked] = useState(false);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!authLoading) {
@@ -100,7 +156,7 @@ export default function DashboardLayout({
                 </SidebarHeader>
                 <SidebarContent>
                     <SidebarMenu>
-                         {navItems.map((item) => (
+                         {[...mainNavItems, ...moreMenuItems].map((item) => (
                             <SidebarMenuItem key={item.href}>
                                 <SidebarMenuButton
                                     asChild
@@ -127,13 +183,14 @@ export default function DashboardLayout({
                         <AppIcon className="h-6 w-6 text-primary" />
                         <span className="font-headline text-lg">ReminderFlow</span>
                     </Link>
-                    <SidebarTrigger />
+                    {isMobile ? <div></div> : <SidebarTrigger />}
                 </header>
-                 <main className="flex-1 pb-16 md:pb-0">
+                 <main className="flex-1 pb-24 md:pb-0">
                     <div className="p-4 sm:p-6 lg:p-8">
                         {children}
                     </div>
                 </main>
+                {isMobile && <MobileBottomNav />}
             </SidebarInset>
         </SidebarProvider>
     </VendorProvider>
