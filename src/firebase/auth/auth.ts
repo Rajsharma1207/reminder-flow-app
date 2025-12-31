@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
   updateProfile,
   GoogleAuthProvider,
-  signInWithRedirect,
+  signInWithPopup,
   sendSignInLinkToEmail,
   isSignInWithEmailLink as isFirebaseSignInWithEmailLink,
   signInWithEmailLink as firebaseSignInWithEmailLink,
@@ -60,7 +60,12 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
       photoURL || `https://i.pravatar.cc/150?u=${uid}`;
       
     // Prioritize displayName, then email, then phone number for a fallback.
-    const finalDisplayName = displayName || email?.split('@')[0] || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : 'New User');
+    const storedDisplayName = typeof window !== 'undefined' ? window.localStorage.getItem('displayNameForPhoneAuth') : null;
+    const finalDisplayName = displayName || storedDisplayName || email?.split('@')[0] || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : 'New User');
+
+    if(storedDisplayName) {
+        window.localStorage.removeItem('displayNameForPhoneAuth');
+    }
 
 
     await setDoc(userRef, {
@@ -145,9 +150,18 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 /* ---------------- GOOGLE AUTH ---------------- */
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    // Use signInWithRedirect instead of signInWithPopup for better mobile compatibility
-    await signInWithRedirect(auth, provider);
-    // The result is handled by getRedirectResult in the FirebaseClientProvider
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+
+    await createUserProfile({
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      photoURL: user.photoURL,
+      providerId: result.providerId,
+    });
+    
+    return result;
 }
 
 

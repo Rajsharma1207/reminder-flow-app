@@ -3,7 +3,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { initializeFirebase } from './index';
-import { getAuth, getRedirectResult } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getMessaging, getToken } from 'firebase/messaging';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getFirestore } from 'firebase/firestore';
@@ -28,40 +28,19 @@ export function FirebaseClientProvider({
         });
     }
 
-    const handleRedirect = async () => {
-      try {
-        const result = await getRedirectResult(auth);
-        if (result?.user) {
-            const user = result.user;
-            // Use the centralized createUserProfile function
-            await createUserProfile({
-              uid: user.uid,
-              email: user.email,
-              displayName: user.displayName,
-              photoURL: user.photoURL,
-              providerId: result.providerId,
-            });
-        }
-      } catch (error) {
-          // This can happen if the user clicks the sign-in button multiple times
-          // before the redirect is complete. It's safe to ignore in most cases.
-          console.error("Error handling redirect result:", error);
-      }
-    };
-
     const setupMessaging = async () => {
         if (Notification.permission === 'denied') {
             console.log('Notification permission has been blocked. FCM will not be initialized.');
             return;
         }
+        
+        const vapidKey = 'BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ';
+        if (vapidKey.includes('BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ')) {
+            console.warn('Firebase Messaging: VAPID key is a placeholder. Push notifications will not work. Please replace it in src/firebase/provider.tsx.');
+            return;
+        }
 
         if ('serviceWorker' in navigator) {
-            const vapidKey = 'BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ';
-            if (vapidKey.includes('BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ')) {
-                console.warn('Firebase Messaging: VAPID key is a placeholder. Push notifications will not work. Please replace it in src/firebase/provider.tsx.');
-                return;
-            }
-
             const messaging = getMessaging(app);
             try {
                 const currentToken = await getToken(messaging, {
@@ -80,7 +59,6 @@ export function FirebaseClientProvider({
     }
 
 
-    handleRedirect();
     setupMessaging();
 
   }, [app, auth, firestore]);
