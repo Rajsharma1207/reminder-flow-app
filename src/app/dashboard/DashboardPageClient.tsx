@@ -91,7 +91,7 @@ export function DashboardSkeleton() {
                 <CardDescription>
                 Payments you are expecting to receive soon.
                 </CardDescription>
-            </Header>
+            </CardHeader>
              <CardContent>
                 <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
@@ -175,10 +175,6 @@ export default function DashboardPageClient() {
   paymentsRef.current = allPayments;
 
   useEffect(() => {
-    // We can't use process.env.GEMINI_API_KEY on the client,
-    // so we'll pass a flag from the server component or use a different method.
-    // For this example, let's assume we have a way to know this.
-    // A simple (but not perfectly secure) way is to check if it was set during build.
     const geminiKeyExists = process.env.NEXT_PUBLIC_GEMINI_API_KEY_EXISTS === 'true';
     setIsAiEnabled(geminiKeyExists);
 
