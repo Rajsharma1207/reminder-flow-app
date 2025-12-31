@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -12,6 +11,9 @@ import {
   signInWithPopup,
   RecaptchaVerifier,
   signInWithPhoneNumber,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink as isFirebaseSignInWithEmailLink,
+  signInWithEmailLink as firebaseSignInWithEmailLink,
   type ConfirmationResult,
   type User,
 } from 'firebase/auth';
@@ -106,6 +108,35 @@ export const signInWithEmail = (email: string, password: string) => {
   return signInWithEmailAndPassword(auth, email, password);
 };
 
+const actionCodeSettings = {
+    url: typeof window !== 'undefined' ? `${window.location.origin}/login` : 'http://localhost:9002/login',
+    handleCodeInApp: true,
+};
+
+export const sendSignInLink = (email: string) => {
+    return sendSignInLinkToEmail(auth, email, actionCodeSettings);
+}
+
+export const isSignInWithEmailLink = (url: string) => {
+    return isFirebaseSignInWithEmailLink(auth, url);
+}
+
+export const signInWithEmailLink = async (email: string, url: string) => {
+    const result = await firebaseSignInWithEmailLink(auth, email, url);
+    const user = result.user;
+
+    await createUserProfile({
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+        providerId: 'emailLink',
+    });
+
+    return result;
+}
+
+
 /* ---------------- GOOGLE AUTH ---------------- */
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
@@ -170,5 +201,6 @@ export const onAuthChange = (callback: (user: User | null) => void) => {
 declare global {
   interface Window {
     recaptchaVerifier?: RecaptchaVerifier;
+    emailForSignIn?: string;
   }
 }
