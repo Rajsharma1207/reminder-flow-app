@@ -125,7 +125,7 @@ export const signInWithGoogle = async () => {
 
 /* ---------------- PHONE AUTH ---------------- */
 export const setUpRecaptcha = () => {
-    if (typeof window === 'undefined' || !window.recaptchaVerifier) {
+    if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
         window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => {

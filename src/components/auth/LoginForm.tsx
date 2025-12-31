@@ -62,9 +62,11 @@ export function LoginForm() {
   const [isCodeSent, setIsCodeSent] = useState(false);
 
   useEffect(() => {
-    // Initialize reCAPTCHA as soon as the component is mounted.
+    // Initialize reCAPTCHA as soon as the component is mounted and the container is in the DOM.
     // This ensures the verifier is ready before the user submits the form.
-    setUpRecaptcha();
+    if (!window.recaptchaVerifier) {
+      setUpRecaptcha();
+    }
   }, []);
 
   const emailForm = useForm<z.infer<typeof emailFormSchema>>({
@@ -283,5 +285,3 @@ export function LoginForm() {
     </Card>
   );
 }
-
-    
