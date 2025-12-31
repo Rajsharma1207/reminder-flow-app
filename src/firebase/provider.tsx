@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
@@ -54,7 +55,7 @@ export function FirebaseClientProvider({
     };
 
     const setupMessaging = async () => {
-        if ('serviceWorker' in navigator) {
+        if ('serviceWorker' in navigator && Notification.permission !== 'denied') {
             const messaging = getMessaging(app);
             try {
                 const currentToken = await getToken(messaging, {
@@ -69,6 +70,8 @@ export function FirebaseClientProvider({
             } catch (err) {
                 console.error('An error occurred while retrieving token. ', err);
             }
+        } else if (Notification.permission === 'denied') {
+            console.log('Notification permission has been blocked. FCM will not be initialized.');
         }
     }
 
