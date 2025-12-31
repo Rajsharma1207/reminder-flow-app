@@ -5,8 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -20,11 +20,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmail, signInWithGoogle, sendSignInLink, isSignInWithEmailLink, signInWithEmailLink, setUpRecaptcha, signInWithPhone, confirmPhoneCode } from '@/firebase/auth/auth';
+import {
+    signInWithEmail,
+    signInWithGoogle,
+    sendSignInLink,
+    isSignInWithEmailLink,
+    signInWithEmailLink,
+    signInWithPhone,
+    confirmPhoneCode
+} from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { ConfirmationResult } from 'firebase/auth';
+import { getAuth, RecaptchaVerifier, type ConfirmationResult } from 'firebase/auth';
 
 
 const emailPasswordSchema = z.object({
@@ -57,16 +65,19 @@ const codeSchema = z.object({
 
 export function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { toast } = useToast();
+  const auth = getAuth();
   
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isPhoneLoading, setIsPhoneLoading] = useState(false);
 
+  const [activeTab, setActiveTab] = useState('email');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [isCodeSent, setIsCodeSent] = useState(false);
-
+  
+  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -96,11 +107,20 @@ export function LoginForm() {
     handleEmailLinkSignIn();
   }, [router, toast]);
   
-  // Set up reCAPTCHA on component mount
   useEffect(() => {
-    // Pass a callback to enable the button upon verification
-    setUpRecaptcha();
-  }, []);
+    if (activeTab === 'phone' && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'normal',
+            'callback': (response: any) => {
+                // reCAPTCHA solved
+            },
+            'expired-callback': () => {
+                // Response expired.
+            }
+        });
+        recaptchaVerifierRef.current = verifier;
+    }
+  }, [activeTab, auth]);
 
 
   const emailPasswordForm = useForm<z.infer<typeof emailPasswordSchema>>({
@@ -156,11 +176,15 @@ export function LoginForm() {
   }
   
   async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
+      if (!recaptchaVerifierRef.current) {
+          toast({ title: 'Sign In Failed', description: 'reCAPTCHA not initialized. Please wait a moment and try again.', variant: 'destructive'});
+          return;
+      }
       setIsPhoneLoading(true);
       const fullPhoneNumber = `+91${values.phone}`;
       
       try {
-          const appVerifier = window.recaptchaVerifier!;
+          const appVerifier = recaptchaVerifierRef.current;
           const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
           setConfirmationResult(confirmation);
           setIsCodeSent(true);
@@ -168,10 +192,6 @@ export function LoginForm() {
       } catch (error: any) {
           console.error("Phone sign-in error:", error);
           toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
-          // Reset reCAPTCHA on failure
-          if (window.grecaptcha && window.recaptchaVerifier) {
-            window.grecaptcha.reset(window.recaptchaVerifier.widgetId);
-          }
       } finally {
           setIsPhoneLoading(false);
       }
@@ -226,7 +246,7 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="email" className="w-full">
+        <Tabs defaultValue="email" className="w-full" onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="email">Email</TabsTrigger>
                 <TabsTrigger value="phone">Phone</TabsTrigger>
@@ -323,7 +343,7 @@ export function LoginForm() {
                                     </FormItem>
                                 )}
                             />
-                            <div id="recaptcha-container" className="flex justify-center"></div>
+                            <div ref={recaptchaContainerRef} className="flex justify-center"></div>
                              <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
                                 {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Send Verification Code
