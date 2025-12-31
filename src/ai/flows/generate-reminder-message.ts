@@ -42,7 +42,6 @@ const prompt = ai.definePrompt({
   name: 'generateReminderMessagePrompt',
   input: { schema: GenerateReminderMessageInputSchema },
   output: { schema: GenerateReminderMessageOutputSchema },
-  model: googleAI.model('gemini-1.5-flash'),
   prompt: `You are an expert in writing effective payment reminder messages.
 A user wants to create a new reminder template. Their stated objective is: "{{objective}}".
 

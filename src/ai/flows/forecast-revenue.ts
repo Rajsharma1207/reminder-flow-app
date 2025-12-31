@@ -44,7 +44,6 @@ const prompt = ai.definePrompt({
   name: 'forecastRevenuePrompt',
   input: {schema: ForecastRevenueInputSchema},
   output: {schema: ForecastRevenueOutputSchema},
-  model: googleAI.model('gemini-1.5-flash'),
   prompt: `You are a financial analyst AI. Your task is to forecast today's revenue based on historical payment data.
 
 Analyze the provided historical payments data for trends, seasonality, and recent performance.
