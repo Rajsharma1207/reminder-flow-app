@@ -305,7 +305,7 @@ export default function LedgerPageClient() {
     }));
   
     const paymentItems: ActivityItem[] = filteredPayments.map(p => {
-      const parentReceivable = transactions.find(r => r.id === payment.receivableId);
+      const parentReceivable = transactions.find(r => r.id === p.receivableId);
       const type = parentReceivable?.type === 'RECEIVABLE' ? 'Payment Receipt' : 'Payment Made';
       return {
         id: p.id,
@@ -517,5 +517,3 @@ export default function LedgerPageClient() {
     </>
   );
 }
-
-    
