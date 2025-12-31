@@ -10,6 +10,9 @@ import {
   updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult,
   type User,
 } from 'firebase/auth';
 import {
@@ -32,6 +35,7 @@ export type CreateUserProfileData = {
   displayName?: string | null;
   photoURL?: string | null;
   providerId?: string;
+  phoneNumber?: string | null;
 };
 
 /* ---------------- FIRESTORE PROFILE ---------------- */
@@ -40,22 +44,34 @@ const createUserProfile = async (userData: CreateUserProfileData) => {
   const snap = await getDoc(userRef);
 
   if (!snap.exists()) {
-    const photoURL =
-      userData.photoURL || `https://i.pravatar.cc/150?u=${userData.uid}`;
+    const {
+      uid,
+      email,
+      displayName,
+      photoURL,
+      providerId,
+      phoneNumber
+    } = userData;
+
+    const finalPhotoURL =
+      photoURL || `https://i.pravatar.cc/150?u=${uid}`;
+      
+    const finalDisplayName = displayName || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : email?.split('@')[0]) || 'New User';
+
 
     await setDoc(userRef, {
-      uid: userData.uid,
-      email: userData.email,
-      displayName:
-        userData.displayName || userData.email?.split('@')[0] || 'User',
-      photoURL: photoURL,
-      providerId: userData.providerId || 'password',
+      uid: uid,
+      email: email,
+      displayName: finalDisplayName,
+      photoURL: finalPhotoURL,
+      providerId: providerId || 'password',
+      phoneNumber: phoneNumber || null,
       createdAt: serverTimestamp(),
       lastInvoiceNumber: 0,
     });
 
-    if (auth.currentUser && auth.currentUser.photoURL !== photoURL) {
-      await updateProfile(auth.currentUser, { photoURL });
+    if (auth.currentUser && (auth.currentUser.photoURL !== finalPhotoURL || auth.currentUser.displayName !== finalDisplayName)) {
+      await updateProfile(auth.currentUser, { photoURL: finalPhotoURL, displayName: finalDisplayName });
     }
   }
 };
@@ -107,6 +123,39 @@ export const signInWithGoogle = async () => {
     return result;
 }
 
+/* ---------------- PHONE AUTH ---------------- */
+export const setUpRecaptcha = () => {
+    if (typeof window === 'undefined' || !window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, allow signInWithPhoneNumber.
+            }
+        });
+    }
+    return window.recaptchaVerifier;
+}
+
+export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
+    return signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+}
+
+export const confirmPhoneCode = async (confirmationResult: ConfirmationResult, code: string) => {
+    const result = await confirmationResult.confirm(code);
+    const user = result.user;
+
+    await createUserProfile({
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+        providerId: 'phone',
+        phoneNumber: user.phoneNumber,
+    });
+
+    return result;
+}
+
 
 /* ---------------- COMMON ---------------- */
 export const signOutUser = () => {
@@ -116,3 +165,10 @@ export const signOutUser = () => {
 export const onAuthChange = (callback: (user: User | null) => void) => {
   return onAuthStateChanged(auth, callback);
 };
+
+// Extend the Window interface
+declare global {
+  interface Window {
+    recaptchaVerifier?: RecaptchaVerifier;
+  }
+}
