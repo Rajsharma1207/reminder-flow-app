@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -76,8 +76,24 @@ export function LoginForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [isCodeSent, setIsCodeSent] = useState(false);
   
-  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+
+  // This callback ref ensures the reCAPTCHA is created only once the div is rendered.
+  const recaptchaContainerRef = useCallback((node: HTMLDivElement | null) => {
+    if (node && !recaptchaVerifierRef.current) {
+        const verifier = new RecaptchaVerifier(auth, node, {
+            'size': 'normal',
+            'callback': (response: any) => {
+                // reCAPTCHA solved, allow user to proceed
+            },
+            'expired-callback': () => {
+                // Response expired. Ask user to solve reCAPTCHA again.
+            }
+        });
+        recaptchaVerifierRef.current = verifier;
+    }
+  }, [auth]);
+
 
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -106,21 +122,6 @@ export function LoginForm() {
     };
     handleEmailLinkSignIn();
   }, [router, toast]);
-  
-  useEffect(() => {
-    if (activeTab === 'phone' && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'normal',
-            'callback': (response: any) => {
-                // reCAPTCHA solved
-            },
-            'expired-callback': () => {
-                // Response expired.
-            }
-        });
-        recaptchaVerifierRef.current = verifier;
-    }
-  }, [activeTab, auth]);
 
 
   const emailPasswordForm = useForm<z.infer<typeof emailPasswordSchema>>({
