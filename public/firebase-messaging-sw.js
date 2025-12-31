@@ -1,36 +1,34 @@
-// This file needs to be in the public directory to work as a service worker.
+// This file must be in the public directory.
 
-// Import the Firebase app and messaging libraries.
-// See: https://firebase.google.com/docs/web/messaging/js/init
-import { initializeApp } from "firebase/app";
-import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
+// Import and initialize the Firebase SDK
+// These scripts are dynamically imported by the Firebase SDK.
+importScripts('https://www.gstatic.com/firebasejs/9.2.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/9.2.0/firebase-messaging-compat.js');
 
-// Your web app's Firebase configuration.
-// This is the same config from your src/firebase/config.ts
+// Initialize the Firebase app in the service worker
+// Be sure to replace the config values with your own
 const firebaseConfig = {
   apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
   authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
   projectId: "coffee-spark-ai-barista-c7863",
   storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
   messagingSenderId: "242030546202",
-  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3",
+  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3"
 };
 
-const app = initializeApp(firebaseConfig);
-const messaging = getMessaging(app);
+firebase.initializeApp(firebaseConfig);
 
-// This function will be triggered when the app is in the background or closed.
-onBackgroundMessage(messaging, (payload) => {
-  console.log(
-    "[firebase-messaging-sw.js] Received background message ",
-    payload
-  );
+// Retrieve an instance of Firebase Messaging so that it can handle background
+// messages.
+const messaging = firebase.messaging();
 
-  // Customize the notification appearance.
+messaging.onBackgroundMessage((payload) => {
+  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+  
   const notificationTitle = payload.notification.title;
   const notificationOptions = {
     body: payload.notification.body,
-    icon: "/icon-192x192.png", // Make sure you have an icon in your public folder.
+    icon: '/icon-192x192.png'
   };
 
   self.registration.showNotification(notificationTitle, notificationOptions);
