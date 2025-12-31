@@ -37,7 +37,6 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 
-import { SidebarTrigger } from '../ui/sidebar';
 import { moreMenuItems } from './nav-config';
 
 const getInitials = (name?: string | null, email?: string | null) => {
@@ -116,7 +115,7 @@ function MobileProfileMenuContent() {
   return (
     <div className="flex flex-col h-full">
       <SheetHeader className="p-4 sm:p-6 border-b">
-        <SheetTitle className="sr-only">User Profile Menu</SheetTitle>
+        <SheetTitle>User Profile Menu</SheetTitle>
         <div className="flex items-center gap-4">
           <Avatar className="h-12 w-12">
             <AvatarImage
@@ -269,7 +268,7 @@ export function UserProfileMenu({
   const { user } = useUser();
 
   const TriggerAvatar = (
-    <Avatar className={triggerType === 'desktop' ? 'h-9 w-9' : 'h-10 w-10'}>
+    <Avatar className={triggerType === 'desktop' ? 'h-9 w-9' : 'h-8 w-8'}>
       <AvatarImage
         src={user?.photoURL || undefined}
         alt={user?.displayName || 'User'}
@@ -288,10 +287,7 @@ export function UserProfileMenu({
             {TriggerAvatar}
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="p-0">
-           <SheetHeader className="sr-only">
-            <SheetTitle>User Profile Menu</SheetTitle>
-          </SheetHeader>
+        <SheetContent side="right" className="p-0">
           <MobileProfileMenuContent />
         </SheetContent>
       </Sheet>
@@ -300,12 +296,11 @@ export function UserProfileMenu({
 
   return (
     <div className="flex items-center gap-2">
-       {TriggerAvatar}
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
+              <Button variant="ghost" className="flex items-center gap-2 p-1 h-auto rounded-full">
+                {TriggerAvatar}
+              </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-64" align="end" forceMount>
                 <DesktopProfileMenuContent />

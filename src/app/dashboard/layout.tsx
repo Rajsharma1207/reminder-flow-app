@@ -17,8 +17,6 @@ import {
     SidebarMenu,
     SidebarMenuItem,
     SidebarMenuButton,
-    SidebarTrigger,
-    SidebarInset
 } from '@/components/ui/sidebar';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { UserProfileButton } from '@/components/layout/UserProfileButton';
@@ -30,8 +28,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { UserProfileMenu } from '@/components/layout/UserProfileMenu';
 
 
 function DashboardSkeleton() {
@@ -176,14 +174,14 @@ export default function DashboardLayout({
                     <UserProfileButton />
                 </SidebarFooter>
             </Sidebar>
-            <SidebarInset>
+            <div className="md:pl-64 flex flex-col flex-1">
                 <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b bg-background/95 px-4 backdrop-blur-sm md:hidden">
-                    <div></div>
+                    <div/>
                      <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
                         <AppIcon className="h-6 w-6 text-primary" />
                         <span className="font-headline text-lg">ReminderFlow</span>
                     </Link>
-                    <SidebarTrigger />
+                    <UserProfileMenu triggerType='mobile' />
                 </header>
                  <main className="flex-1 pb-24 md:pb-0">
                     <div className="p-4 sm:p-6 lg:p-8">
@@ -191,7 +189,7 @@ export default function DashboardLayout({
                     </div>
                 </main>
                 {isMobile && <MobileBottomNav />}
-            </SidebarInset>
+            </div>
         </SidebarProvider>
     </VendorProvider>
   );
