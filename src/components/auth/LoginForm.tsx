@@ -37,8 +37,8 @@ const emailFormSchema = z.object({
 });
 
 const phoneFormSchema = z.object({
-    phone: z.string().regex(/^\+[1-9]\d{1,14}$/, {
-        message: 'Please enter a valid phone number with country code (e.g., +14155552671).'
+    phone: z.string().regex(/^[6-9]\d{9}$/, {
+        message: 'Please enter a valid 10-digit Indian mobile number.'
     })
 });
 
@@ -111,9 +111,10 @@ export function LoginForm() {
 
   async function onPhoneSubmit(values: z.infer<typeof phoneFormSchema>) {
       setIsPhoneLoading(true);
+      const fullPhoneNumber = `+91${values.phone}`;
       try {
           const appVerifier = setUpRecaptcha();
-          const confirmation = await signInWithPhone(values.phone, appVerifier);
+          const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
           setConfirmationResult(confirmation);
           setIsCodeSent(true);
           toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
@@ -205,7 +206,12 @@ export function LoginForm() {
                                     <FormItem>
                                     <FormLabel>Phone Number</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="+1 415 555 2671" {...field} disabled={isPhoneLoading}/>
+                                        <div className="flex items-center gap-2">
+                                            <div className="flex h-10 w-auto items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm">
+                                                +91
+                                            </div>
+                                            <Input placeholder="9876543210" {...field} disabled={isPhoneLoading} type="tel" />
+                                        </div>
                                     </FormControl>
                                     <FormMessage />
                                     </FormItem>
