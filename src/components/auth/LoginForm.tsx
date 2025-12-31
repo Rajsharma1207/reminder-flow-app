@@ -76,29 +76,19 @@ export function LoginForm() {
   // Phone Auth State
   const [isCodeSent, setIsCodeSent] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
-  
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  // We need a visible element for the invisible reCAPTCHA to bind to.
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
 
-  // This effect now specifically triggers when the phone tab becomes active.
   useEffect(() => {
-    // Only initialize if the tab is 'phone', the container exists, and there's no verifier yet.
-    if (activeTab === 'phone' && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'normal',
+    if (activeTab === 'phone' && !recaptchaVerifierRef.current) {
+        // Use an invisible reCAPTCHA
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
             'callback': (response: any) => {
-                console.log("reCAPTCHA solved");
-            },
-            'expired-callback': () => {
-                console.log("reCAPTCHA expired, re-rendering");
-                // Clear the verifier ref so it can be re-initialized
-                if (recaptchaVerifierRef.current) {
-                    recaptchaVerifierRef.current.clear();
-                    recaptchaVerifierRef.current = null;
-                }
+                console.log("reCAPTCHA solved, proceeding with phone sign-in.");
             }
         });
-        recaptchaVerifierRef.current.render();
     }
   }, [auth, activeTab]);
   
@@ -149,7 +139,6 @@ export function LoginForm() {
 
   const codeForm = useForm<z.infer<typeof codeSchema>>({
     resolver: zodResolver(codeSchema),
-    defaultValues: { code: '' },
   });
 
 
@@ -198,10 +187,6 @@ export function LoginForm() {
     } catch (error: any) {
       console.error("Phone sign-in error:", error);
       toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
-      // Reset reCAPTCHA on failure
-       if (recaptchaVerifierRef.current) {
-          recaptchaVerifierRef.current.render().catch(console.error);
-       }
     } finally {
       setIsLoading(false);
     }
@@ -218,7 +203,6 @@ export function LoginForm() {
         const result = await confirmationResult.confirm(values.code);
         const user = result.user;
         
-        // This is where we create the profile if it doesn't exist
         await createUserProfile({
             uid: user.uid,
             email: null,
@@ -239,7 +223,6 @@ export function LoginForm() {
     setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
-      // The redirect is handled by the FirebaseClientProvider
     } catch (error: any) {
         toast({
             title: 'Google Sign-In Failed',
@@ -268,6 +251,8 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
+        {/* This div is now used for the invisible reCAPTCHA */}
+        <div id="recaptcha-container"></div>
         <Tabs defaultValue="email" className="w-full" onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="email">Email</TabsTrigger>
@@ -363,7 +348,6 @@ export function LoginForm() {
                                     </FormItem>
                                 )}
                             />
-                            <div ref={recaptchaContainerRef}></div>
                             <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
                                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Send Verification Code'}
                             </Button>
