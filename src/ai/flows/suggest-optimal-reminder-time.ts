@@ -31,7 +31,7 @@ const SuggestOptimalReminderTimeOutputSchema = z.object({
     .describe('The suggested reminder time (ISO format).'),
   reasoning: z
     .string()
-    .describe('The reasoning behind the suggested reminder time.'),
+o   .describe('The reasoning behind the suggested reminder time.'),
 });
 export type SuggestOptimalReminderTimeOutput = z.infer<
   typeof SuggestOptimalReminderTimeOutputSchema
@@ -47,6 +47,7 @@ const prompt = ai.definePrompt({
   name: 'suggestOptimalReminderTimePrompt',
   input: {schema: SuggestOptimalReminderTimeInputSchema},
   output: {schema: SuggestOptimalReminderTimeOutputSchema},
+  model: googleAI.model('gemini-1.5-flash'),
   prompt: `You are an AI assistant that suggests the optimal time to send a reminder to a vendor, to increase the likelihood of a timely response.
 
 You are provided with the vendor ID, a list of past response times (in hours), and the invoice due date.
