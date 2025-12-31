@@ -6,8 +6,9 @@ import { initializeFirebase } from './index';
 import { getAuth, getRedirectResult } from 'firebase/auth';
 import { getMessaging, getToken } from 'firebase/messaging';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
+import { createUserProfile } from './auth/auth';
 
 export function FirebaseClientProvider({
   children,
@@ -32,20 +33,14 @@ export function FirebaseClientProvider({
         const result = await getRedirectResult(auth);
         if (result?.user) {
             const user = result.user;
-            const ref = doc(firestore, `users/${user.uid}`);
-            const snap = await getDoc(ref);
-
-            if (!snap.exists()) {
-            await setDoc(ref, {
-                uid: user.uid,
-                email: user.email,
-                displayName:
-                user.displayName || user.email?.split('@')[0] || 'User',
-                photoURL: user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`,
-                providerId: user.providerData[0]?.providerId,
-                createdAt: serverTimestamp(),
+            // Use the centralized createUserProfile function
+            await createUserProfile({
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+              providerId: result.providerId,
             });
-            }
         }
       } catch (error) {
           // This can happen if the user clicks the sign-in button multiple times
