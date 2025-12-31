@@ -77,20 +77,35 @@ export function LoginForm() {
   const [isCodeSent, setIsCodeSent] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const isRecaptchaReady = useRef(false);
+
   // We need a visible element for the invisible reCAPTCHA to bind to.
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
 
+  const setupRecaptcha = useCallback(() => {
+    if (recaptchaVerifierRef.current || !recaptchaContainerRef.current) return;
+    
+    recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+        'size': 'invisible',
+        'callback': (response: any) => {
+            console.log("reCAPTCHA solved, proceeding with phone sign-in.");
+            isRecaptchaReady.current = true;
+        },
+        'expired-callback': () => {
+            console.log("reCAPTCHA expired, please solve it again.");
+            isRecaptchaReady.current = false;
+        }
+    });
+    recaptchaVerifierRef.current.render();
+  }, [auth]);
+
   useEffect(() => {
-    if (activeTab === 'phone' && !recaptchaVerifierRef.current) {
-        // Use an invisible reCAPTCHA
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                console.log("reCAPTCHA solved, proceeding with phone sign-in.");
-            }
-        });
+    if (activeTab === 'phone') {
+        // Delay setup to ensure the container is in the DOM
+        const timeoutId = setTimeout(setupRecaptcha, 100);
+        return () => clearTimeout(timeoutId);
     }
-  }, [auth, activeTab]);
+  }, [activeTab, setupRecaptcha]);
   
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -252,7 +267,7 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         {/* This div is now used for the invisible reCAPTCHA */}
-        <div id="recaptcha-container"></div>
+        <div ref={recaptchaContainerRef}></div>
         <Tabs defaultValue="email" className="w-full" onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="email">Email</TabsTrigger>
