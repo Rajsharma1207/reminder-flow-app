@@ -91,7 +91,7 @@ export function DashboardSkeleton() {
                 <CardDescription>
                 Payments you are expecting to receive soon.
                 </CardDescription>
-            </CardHeader>
+            </Header>
              <CardContent>
                 <div className="space-y-4">
                 {[...Array(3)].map((_, i) => (
@@ -143,6 +143,7 @@ export default function DashboardPageClient() {
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<LeaderboardPeriod>('month');
   const [forecast, setForecast] = useState<{amount: number, reasoning: string} | null>(null);
   const [isForecastLoading, setIsForecastLoading] = useState(true);
+  const [isAiEnabled, setIsAiEnabled] = useState(false);
   
   const receivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -174,7 +175,20 @@ export default function DashboardPageClient() {
   paymentsRef.current = allPayments;
 
   useEffect(() => {
+    // We can't use process.env.GEMINI_API_KEY on the client,
+    // so we'll pass a flag from the server component or use a different method.
+    // For this example, let's assume we have a way to know this.
+    // A simple (but not perfectly secure) way is to check if it was set during build.
+    const geminiKeyExists = process.env.NEXT_PUBLIC_GEMINI_API_KEY_EXISTS === 'true';
+    setIsAiEnabled(geminiKeyExists);
+
     const fetchForecast = async () => {
+      if (!geminiKeyExists) {
+        setForecast({ amount: 0, reasoning: 'AI features disabled. Add GEMINI_API_KEY to .env file.' });
+        setIsForecastLoading(false);
+        return;
+      }
+      
       const payments = paymentsRef.current;
       if (!payments) {
         setForecast({ amount: 0, reasoning: 'No payment data available.' });
@@ -315,7 +329,7 @@ export default function DashboardPageClient() {
       value: isForecastLoading ? <Skeleton className="h-8 w-24" /> : `$${forecast?.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) ?? '0'}`,
       icon: Bot,
       description: isForecastLoading ? <Skeleton className="h-3 w-full" /> : (forecast?.reasoning ?? 'Not enough data.'),
-      badge: forecast?.reasoning.startsWith('AI features disabled') ? "Disabled" : "AI Predicted",
+      badge: !isAiEnabled ? "Disabled" : "AI Predicted",
       href: '/dashboard/activity'
     },
     {
@@ -349,7 +363,7 @@ export default function DashboardPageClient() {
                 <card.icon className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold flex items-center gap-2">{card.value} {card.badge && <Badge variant="outline" className="text-xs border-primary/50 text-primary">{card.badge}</Badge>}</div>
+                <div className="text-2xl font-bold flex items-center gap-2">{card.value} {card.badge && <Badge variant={card.badge === 'Disabled' ? 'destructive' : 'outline'} className={cn(card.badge !== 'Disabled' && "border-primary/50 text-primary")}>{card.badge}</Badge>}</div>
                 <div className="text-xs text-muted-foreground truncate h-4">
                   {card.description}
                 </div>
@@ -514,5 +528,3 @@ export default function DashboardPageClient() {
     </>
   );
 }
-
-    

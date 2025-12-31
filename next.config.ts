@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 import withPWA from '@ducanh2912/next-pwa';
 
@@ -38,6 +39,9 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  env: {
+    NEXT_PUBLIC_GEMINI_API_KEY_EXISTS: (process.env.GEMINI_API_KEY || '').length > 0 ? 'true' : 'false',
+  }
 };
 
 export default pwaConfig(nextConfig);

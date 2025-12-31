@@ -1,6 +1,6 @@
 
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, Bot, Calendar as CalendarIcon, Loader2, Info, Workflow } from 'lucide-react';
@@ -51,7 +51,7 @@ const daysOfWeek: {id: Schedule['days'][number], name: string, longName: string}
     { id: 'SAT', name: 'S', longName: 'Saturday' },
 ];
 
-function AiMessageGenerator({ onMessageGenerated }: { onMessageGenerated: (message: string) => void }) {
+function AiMessageGenerator({ onMessageGenerated, isAiEnabled }: { onMessageGenerated: (message: string) => void; isAiEnabled: boolean; }) {
     const [objective, setObjective] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
@@ -83,7 +83,7 @@ function AiMessageGenerator({ onMessageGenerated }: { onMessageGenerated: (messa
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button type="button" variant="outline" size="sm">
+                <Button type="button" variant="outline" size="sm" disabled={!isAiEnabled}>
                     <Bot className="mr-2 h-4 w-4" /> Ask AI
                 </Button>
             </DialogTrigger>
@@ -194,7 +194,8 @@ export default function NewAutomationPage() {
     const { user } = useUser();
     const { vendors, loading: vendorsLoading } = useVendor();
     const { toast } = useToast();
-
+    
+    const [isAiEnabled, setIsAiEnabled] = useState(false);
     const [name, setName] = useState('');
     const [selectedVendorIds, setSelectedVendorIds] = useState<string[]>([]);
     const [channels, setChannels] = useState<Automation['channels']>(['Email']);
@@ -210,6 +211,11 @@ export default function NewAutomationPage() {
         monthOption: 'specific_date',
         monthDay: 1
     });
+
+    useEffect(() => {
+        const geminiKeyExists = process.env.NEXT_PUBLIC_GEMINI_API_KEY_EXISTS === 'true';
+        setIsAiEnabled(geminiKeyExists);
+    }, []);
 
     const handleScheduleChange = <K extends keyof Schedule>(key: K, value: Schedule[K]) => {
         setSchedule(prev => ({ ...prev, [key]: value }));
@@ -531,7 +537,7 @@ export default function NewAutomationPage() {
                              <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <Label htmlFor="message">Message</Label>
-                                    <AiMessageGenerator onMessageGenerated={setMessage} />
+                                    <AiMessageGenerator onMessageGenerated={setMessage} isAiEnabled={isAiEnabled} />
                                 </div>
                                 <Textarea
                                     id="message"
@@ -545,6 +551,7 @@ export default function NewAutomationPage() {
                                         Use variables like {"{{vendor_name}}"}, {"{{outstanding_amount}}"}, {"{{invoice_number}}"}, and {"{{due_date}}"} for personalization.
                                     </p>
                                     <p className="text-xs italic">Amounts and invoice details are automatically fetched when this template is applied.</p>
+                                    {!isAiEnabled && <p className="text-xs text-amber-600">To enable AI, set the GEMINI_API_KEY in the .env file.</p>}
                                 </div>
                              </div>
                              <Alert>
