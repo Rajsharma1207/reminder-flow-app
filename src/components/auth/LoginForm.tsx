@@ -76,30 +76,25 @@ export function LoginForm() {
   const [isCodeSent, setIsCodeSent] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  
+  // Use a ref to hold the verifier instance
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
-  const setupRecaptcha = useCallback(() => {
-    if (recaptchaVerifierRef.current || !recaptchaContainerRef.current) return;
-    
-    recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'normal', // Use a visible reCAPTCHA
-        'callback': () => {
-            // This callback is triggered when the user completes the reCAPTCHA
-            console.log("reCAPTCHA solved");
-        },
-        'expired-callback': () => {
-            // Reset reCAPTCHA
-            recaptchaVerifierRef.current?.clear();
-        }
-    });
-    recaptchaVerifierRef.current.render();
-  }, [auth]);
-
-  useEffect(() => {
-    if (activeTab === 'phone' && !recaptchaVerifierRef.current) {
-        setupRecaptcha();
+  // Use a callback ref to initialize the verifier only once
+  const recaptchaContainerCallbackRef = useCallback((node: HTMLDivElement) => {
+    if (node && !recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, node, {
+            'size': 'normal',
+            'callback': (response: any) => {
+                console.log("reCAPTCHA solved, response:", response);
+            },
+            'expired-callback': () => {
+                console.log("reCAPTCHA expired");
+            }
+        });
+        recaptchaVerifierRef.current.render();
     }
-  }, [activeTab, setupRecaptcha]);
+  }, [auth]);
   
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -197,8 +192,6 @@ export function LoginForm() {
     } catch (error: any) {
       console.error("Phone sign-in error:", error);
       toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
-      // Reset reCAPTCHA on error
-      recaptchaVerifierRef.current?.clear();
     } finally {
       setIsLoading(false);
     }
@@ -349,7 +342,7 @@ export function LoginForm() {
                                     </FormItem>
                                 )}
                             />
-                            <div ref={recaptchaContainerRef}></div>
+                            <div ref={recaptchaContainerCallbackRef}></div>
                             <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
                                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Send Verification Code'}
                             </Button>
@@ -357,10 +350,11 @@ export function LoginForm() {
                     </Form>
                 ) : (
                     <Form {...codeForm}>
-                        <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4">
+                        <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4" key={isCodeSent ? 'code-form' : 'phone-form'}>
                             <FormField
                                 control={codeForm.control}
                                 name="code"
+                                defaultValue=""
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Verification Code</FormLabel>
@@ -405,3 +399,5 @@ export function LoginForm() {
     </Card>
   );
 }
+
+    
