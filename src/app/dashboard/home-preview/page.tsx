@@ -70,10 +70,10 @@ export default function HomePreviewPage() {
         <Suspense fallback={<PreviewSkeleton />}>
             <GreetingHeader />
             <SummaryCards />
-            <AiZone />
             <ActionZone />
             <TrendsChart />
             <RecentActivityPreview />
+            <AiZone />
 
             <div className="pt-8 text-center">
                  <Button asChild variant="ghost">
