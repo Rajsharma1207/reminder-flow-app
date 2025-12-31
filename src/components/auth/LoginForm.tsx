@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -65,7 +66,6 @@ export function LoginForm() {
 
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [isCodeSent, setIsCodeSent] = useState(false);
-  const [isRecaptchaVerified, setIsRecaptchaVerified] = useState(false);
 
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export function LoginForm() {
   // Set up reCAPTCHA on component mount
   useEffect(() => {
     // Pass a callback to enable the button upon verification
-    setUpRecaptcha(() => setIsRecaptchaVerified(true));
+    setUpRecaptcha();
   }, []);
 
 
@@ -169,9 +169,8 @@ export function LoginForm() {
           console.error("Phone sign-in error:", error);
           toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
           // Reset reCAPTCHA on failure
-          if (window.grecaptcha) {
-            window.grecaptcha.reset();
-            setIsRecaptchaVerified(false);
+          if (window.grecaptcha && window.recaptchaVerifier) {
+            window.grecaptcha.reset(window.recaptchaVerifier.widgetId);
           }
       } finally {
           setIsPhoneLoading(false);
@@ -325,7 +324,7 @@ export function LoginForm() {
                                 )}
                             />
                             <div id="recaptcha-container" className="flex justify-center"></div>
-                             <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading || !isRecaptchaVerified}>
+                             <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
                                 {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Send Verification Code
                             </Button>
