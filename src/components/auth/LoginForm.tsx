@@ -238,14 +238,21 @@ export function LoginForm() {
     setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
+      // Successful sign-in is handled by the auth state listener
     } catch (error: any) {
-        toast({
-            title: 'Google Sign-In Failed',
-            description: error.message || 'Could not sign in with Google. Please try again.',
-            variant: 'destructive',
-        });
+      // Don't show an error toast if the user simply closed the popup
+      if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+        console.log('Google sign-in popup closed by user.');
+        return;
+      }
+      toast({
+        title: 'Google Sign-In Failed',
+        description:
+          error.message || 'Could not sign in with Google. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
-        setIsGoogleLoading(false);
+      setIsGoogleLoading(false);
     }
   }
 
@@ -418,3 +425,5 @@ export function LoginForm() {
     </Card>
   );
 }
+
+    
