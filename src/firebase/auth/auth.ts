@@ -59,7 +59,7 @@ const createUserProfile = async (userData: CreateUserProfileData) => {
     const finalPhotoURL =
       photoURL || `https://i.pravatar.cc/150?u=${uid}`;
       
-    const finalDisplayName = displayName || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : email?.split('@')[0]) || 'New User';
+    const finalDisplayName = displayName || email?.split('@')[0] || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : 'New User');
 
 
     await setDoc(userRef, {
