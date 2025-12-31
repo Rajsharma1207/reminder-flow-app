@@ -157,14 +157,23 @@ export const signInWithGoogle = async () => {
 /* ---------------- PHONE AUTH ---------------- */
 export const setUpRecaptcha = () => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => {
-                // reCAPTCHA solved, allow signInWithPhoneNumber.
-            }
-        });
+        // Ensure the container exists before trying to render.
+        const recaptchaContainer = document.getElementById('recaptcha-container');
+        if (recaptchaContainer) {
+            window.recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainer, {
+                'size': 'normal', // Use a visible reCAPTCHA
+                'callback': (response: any) => {
+                    // reCAPTCHA solved. You can now enable the sign-in button.
+                    console.log('reCAPTCHA solved');
+                },
+                'expired-callback': () => {
+                    // Response expired. Ask user to solve reCAPTCHA again.
+                     console.log('reCAPTCHA expired');
+                }
+            });
+            window.recaptchaVerifier.render(); // Explicitly render the verifier
+        }
     }
-    return window.recaptchaVerifier;
 }
 
 export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
@@ -201,6 +210,7 @@ export const onAuthChange = (callback: (user: User | null) => void) => {
 declare global {
   interface Window {
     recaptchaVerifier?: RecaptchaVerifier;
+    grecaptcha?: any;
     emailForSignIn?: string;
   }
 }

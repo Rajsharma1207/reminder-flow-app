@@ -19,10 +19,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmail, signInWithGoogle, sendSignInLink, isSignInWithEmailLink, signInWithEmailLink } from '@/firebase/auth/auth';
+import { signInWithEmail, signInWithGoogle, sendSignInLink, isSignInWithEmailLink, signInWithEmailLink, setUpRecaptcha, signInWithPhone, confirmPhoneCode } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { ConfirmationResult } from 'firebase/auth';
 
 
 const emailPasswordSchema = z.object({
@@ -34,9 +35,15 @@ const emailPasswordSchema = z.object({
   }),
 });
 
-const emailLinkSchema = z.object({
-    email: z.string().email({
-        message: 'Please enter a valid email address.'
+const phoneSchema = z.object({
+    phone: z.string().length(10, {
+        message: 'Phone number must be 10 digits.'
+    }),
+});
+
+const codeSchema = z.object({
+    code: z.string().length(6, {
+        message: 'Verification code must be 6 digits.'
     })
 });
 
@@ -48,7 +55,11 @@ export function LoginForm() {
   
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isLinkLoading, setIsLinkLoading] = useState(false);
+  const [isPhoneLoading, setIsPhoneLoading] = useState(false);
+
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [isCodeSent, setIsCodeSent] = useState(false);
+
 
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -56,8 +67,6 @@ export function LoginForm() {
         if (isSignInWithEmailLink(href)) {
             let email = window.localStorage.getItem('emailForSignIn');
             if (!email) {
-                // User opened the link on a different device. To prevent session fixation
-                // attacks, ask the user to provide the email again.
                 email = window.prompt('Please provide your email for confirmation');
             }
             if (!email) {
@@ -79,6 +88,11 @@ export function LoginForm() {
     };
     handleEmailLinkSignIn();
   }, [router, toast]);
+  
+  // Set up reCAPTCHA on component mount
+  useEffect(() => {
+    setUpRecaptcha();
+  }, []);
 
 
   const emailPasswordForm = useForm<z.infer<typeof emailPasswordSchema>>({
@@ -86,9 +100,14 @@ export function LoginForm() {
     defaultValues: { email: '', password: '' },
   });
 
-  const emailLinkForm = useForm<z.infer<typeof emailLinkSchema>>({
-    resolver: zodResolver(emailLinkSchema),
-    defaultValues: { email: '' },
+  const phoneForm = useForm<z.infer<typeof phoneSchema>>({
+    resolver: zodResolver(phoneSchema),
+    defaultValues: { phone: '' },
+  });
+
+  const codeForm = useForm<z.infer<typeof codeSchema>>({
+    resolver: zodResolver(codeSchema),
+    defaultValues: { code: '' },
   });
 
 
@@ -107,21 +126,42 @@ export function LoginForm() {
       setIsLoading(false);
     }
   }
+  
+  async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
+      setIsPhoneLoading(true);
+      const fullPhoneNumber = `+91${values.phone}`;
+      
+      try {
+          const appVerifier = window.recaptchaVerifier!;
+          const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
+          setConfirmationResult(confirmation);
+          setIsCodeSent(true);
+          toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
+      } catch (error: any) {
+          console.error("Phone sign-in error:", error);
+          toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
+          // Reset reCAPTCHA on failure
+          if (window.grecaptcha) {
+            window.grecaptcha.reset();
+          }
+      } finally {
+          setIsPhoneLoading(false);
+      }
+  }
 
-  async function onEmailLinkSubmit(values: z.infer<typeof emailLinkSchema>) {
-    setIsLinkLoading(true);
+  async function onCodeSubmit(values: z.infer<typeof codeSchema>) {
+    if (!confirmationResult) {
+        toast({ title: 'Sign In Failed', description: 'No confirmation data found. Please try again.', variant: 'destructive' });
+        return;
+    }
+    setIsPhoneLoading(true);
     try {
-        await sendSignInLink(values.email);
-        window.localStorage.setItem('emailForSignIn', values.email);
-        toast({
-            title: 'Check Your Email',
-            description: `A sign-in link has been sent to ${values.email}.`,
-        });
-        emailLinkForm.reset();
+        await confirmPhoneCode(confirmationResult, values.code);
+        router.push('/dashboard');
     } catch (error: any) {
-        toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
+        toast({ title: 'Verification Failed', description: error.message, variant: 'destructive' });
     } finally {
-        setIsLinkLoading(false);
+        setIsPhoneLoading(false);
     }
   }
   
@@ -158,12 +198,12 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="password" className="w-full">
+        <Tabs defaultValue="email" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="password">Password</TabsTrigger>
-                <TabsTrigger value="link">Passwordless</TabsTrigger>
+                <TabsTrigger value="email">Email</TabsTrigger>
+                <TabsTrigger value="phone">Phone</TabsTrigger>
             </TabsList>
-            <TabsContent value="password">
+            <TabsContent value="email">
                  <Form {...emailPasswordForm}>
                     <form onSubmit={emailPasswordForm.handleSubmit(onEmailPasswordSubmit)} className="space-y-6 pt-4">
                         <FormField
@@ -202,31 +242,58 @@ export function LoginForm() {
                     </form>
                 </Form>
             </TabsContent>
-            <TabsContent value="link">
-                 <Form {...emailLinkForm}>
-                    <form onSubmit={emailLinkForm.handleSubmit(onEmailLinkSubmit)} className="space-y-6 pt-4">
-                         <FormField
-                            control={emailLinkForm.control}
-                            name="email"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Email</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="name@example.com" {...field} disabled={isLinkLoading}/>
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <Button type="submit" className="w-full" size="lg" disabled={isLinkLoading}>
-                            {isLinkLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Send Sign-In Link
-                        </Button>
-                         <p className="text-xs text-muted-foreground text-center pt-2">
-                            We'll send you a magic link to your email. No password needed.
-                        </p>
-                    </form>
-                </Form>
+            <TabsContent value="phone">
+                 {!isCodeSent ? (
+                     <Form {...phoneForm}>
+                        <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
+                            <FormField
+                                control={phoneForm.control}
+                                name="phone"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Phone Number</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <div className="h-10 w-12 flex items-center justify-center rounded-md border bg-muted">
+                                            <span className="text-sm font-medium">+91</span>
+                                        </div>
+                                        <FormControl>
+                                            <Input placeholder="9876543210" {...field} disabled={isPhoneLoading}/>
+                                        </FormControl>
+                                    </div>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <div id="recaptcha-container" className="flex justify-center"></div>
+                             <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
+                                {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Send Verification Code
+                            </Button>
+                        </form>
+                     </Form>
+                 ) : (
+                    <Form {...codeForm}>
+                        <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4">
+                             <FormField
+                                control={codeForm.control}
+                                name="code"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Verification Code</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="123456" {...field} disabled={isPhoneLoading}/>
+                                    </FormControl>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
+                                {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Verify & Sign In
+                            </Button>
+                        </form>
+                    </Form>
+                 )}
             </TabsContent>
         </Tabs>
         
