@@ -180,7 +180,7 @@ export default function DashboardPageClient() {
 
     const fetchForecast = async () => {
       if (!geminiKeyExists) {
-        setForecast({ amount: 0, reasoning: 'AI features disabled. Add GEMINI_API_KEY to .env file.' });
+        setForecast({ amount: 0, reasoning: 'AI key not set. Add GEMINI_API_KEY to .env file.' });
         setIsForecastLoading(false);
         return;
       }
