@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
 
 import { Button } from '@/components/ui/button';
@@ -61,6 +61,12 @@ export function LoginForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [isCodeSent, setIsCodeSent] = useState(false);
 
+  useEffect(() => {
+    // Initialize reCAPTCHA as soon as the component is mounted.
+    // This ensures the verifier is ready before the user submits the form.
+    setUpRecaptcha();
+  }, []);
+
   const emailForm = useForm<z.infer<typeof emailFormSchema>>({
     resolver: zodResolver(emailFormSchema),
     defaultValues: { email: '', password: '' },
@@ -113,7 +119,7 @@ export function LoginForm() {
       setIsPhoneLoading(true);
       const fullPhoneNumber = `+91${values.phone}`;
       try {
-          const appVerifier = setUpRecaptcha();
+          const appVerifier = window.recaptchaVerifier!;
           const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
           setConfirmationResult(confirmation);
           setIsCodeSent(true);
@@ -277,3 +283,5 @@ export function LoginForm() {
     </Card>
   );
 }
+
+    
