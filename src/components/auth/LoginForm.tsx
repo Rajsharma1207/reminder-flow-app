@@ -379,7 +379,7 @@ export function LoginForm() {
                                     <FormItem>
                                         <FormLabel>Verification Code</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="123456" {...field} disabled={isLoading} defaultValue="" />
+                                            <Input placeholder="123456" {...field} disabled={isLoading} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
