@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview AI agent to suggest the optimal time to send reminders based on vendor response patterns.
@@ -46,7 +47,7 @@ const prompt = ai.definePrompt({
   name: 'suggestOptimalReminderTimePrompt',
   input: {schema: SuggestOptimalReminderTimeInputSchema},
   output: {schema: SuggestOptimalReminderTimeOutputSchema},
-  model: googleAI.model('gemini-1.5-flash-latest'),
+  model: googleAI.model('gemini-1.5-flash'),
   prompt: `You are an AI assistant that suggests the optimal time to send a reminder to a vendor, to increase the likelihood of a timely response.
 
 You are provided with the vendor ID, a list of past response times (in hours), and the invoice due date.
