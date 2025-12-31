@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Suspense } from 'react';
@@ -10,7 +9,7 @@ import { GreetingHeader } from './GreetingHeader';
 import { SummaryCards } from './SummaryCards';
 import { ActionZone } from './ActionZone';
 import { TrendsChart } from './TrendsChart';
-import { AiZone } from './AiZone';
+import { AiZone } from '@/components/ai/AiZone';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // This is a special, isolated preview page.

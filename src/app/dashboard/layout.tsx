@@ -1,4 +1,3 @@
-
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -30,6 +29,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { UserProfileMenu } from '@/components/layout/UserProfileMenu';
+import { AiZone } from '@/components/ai/AiZone';
 
 
 function DashboardSkeleton() {
@@ -188,6 +188,7 @@ export default function DashboardLayout({
                         {children}
                     </div>
                 </main>
+                <AiZone />
                 {isMobile && <MobileBottomNav />}
             </div>
         </SidebarProvider>
