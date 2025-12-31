@@ -114,6 +114,7 @@ const actionCodeSettings = {
 };
 
 export const sendSignInLink = (email: string) => {
+    window.localStorage.setItem('emailForSignIn', email);
     return sendSignInLinkToEmail(auth, email, actionCodeSettings);
 }
 
@@ -155,23 +156,23 @@ export const signInWithGoogle = async () => {
 }
 
 /* ---------------- PHONE AUTH ---------------- */
-export const setUpRecaptcha = () => {
+export const setUpRecaptcha = (onVerify: () => void) => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
         // Ensure the container exists before trying to render.
         const recaptchaContainer = document.getElementById('recaptcha-container');
         if (recaptchaContainer) {
             window.recaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainer, {
-                'size': 'normal', // Use a visible reCAPTCHA
+                'size': 'normal',
                 'callback': (response: any) => {
-                    // reCAPTCHA solved. You can now enable the sign-in button.
-                    console.log('reCAPTCHA solved');
+                    // reCAPTCHA solved. Let the form component know it can proceed.
+                    onVerify();
                 },
                 'expired-callback': () => {
                     // Response expired. Ask user to solve reCAPTCHA again.
                      console.log('reCAPTCHA expired');
                 }
             });
-            window.recaptchaVerifier.render(); // Explicitly render the verifier
+            window.recaptchaVerifier.render();
         }
     }
 }
