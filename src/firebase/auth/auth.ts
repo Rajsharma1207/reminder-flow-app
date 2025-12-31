@@ -115,7 +115,9 @@ const actionCodeSettings = {
 };
 
 export const sendSignInLink = (email: string) => {
-    window.localStorage.setItem('emailForSignIn', email);
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem('emailForSignIn', email);
+    }
     return sendSignInLinkToEmail(auth, email, actionCodeSettings);
 }
 
@@ -190,7 +192,7 @@ export const onAuthChange = (callback: (user: User | null) => void) => {
 // Extend the Window interface
 declare global {
   interface Window {
-    recaptchaVerifier?: RecaptchaVerifier & { widgetId?: number };
+    recaptchaVerifier?: RecaptchaVerifier;
     grecaptcha?: any;
     emailForSignIn?: string;
   }

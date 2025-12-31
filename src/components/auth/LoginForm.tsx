@@ -77,18 +77,13 @@ export function LoginForm() {
   const [isCodeSent, setIsCodeSent] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-
-  // This callback ref ensures the reCAPTCHA is created only once the div is rendered.
   const recaptchaContainerRef = useCallback((node: HTMLDivElement | null) => {
     if (node && !recaptchaVerifierRef.current) {
         const verifier = new RecaptchaVerifier(auth, node, {
-            'size': 'normal',
+            'size': 'invisible',
             'callback': (response: any) => {
                 // reCAPTCHA solved, allow user to proceed
             },
-            'expired-callback': () => {
-                // Response expired. Ask user to solve reCAPTCHA again.
-            }
         });
         recaptchaVerifierRef.current = verifier;
     }
@@ -97,6 +92,7 @@ export function LoginForm() {
 
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
+        if (typeof window === 'undefined') return;
         const href = window.location.href;
         if (isSignInWithEmailLink(href)) {
             let email = window.localStorage.getItem('emailForSignIn');
@@ -230,7 +226,7 @@ export function LoginForm() {
     }
   }
 
-  if (isSignInWithEmailLink(window.location.href)) {
+  if (typeof window !== 'undefined' && isSignInWithEmailLink(window.location.href)) {
       return (
           <div className="flex flex-col items-center gap-4">
             <Loader2 className="h-12 w-12 text-primary animate-spin" />
@@ -247,6 +243,9 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
+        <div id="recaptcha-container-outer">
+            <div ref={recaptchaContainerRef} />
+        </div>
         <Tabs defaultValue="email" className="w-full" onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="email">Email</TabsTrigger>
@@ -344,7 +343,6 @@ export function LoginForm() {
                                     </FormItem>
                                 )}
                             />
-                            <div ref={recaptchaContainerRef} className="flex justify-center"></div>
                              <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
                                 {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Send Verification Code
