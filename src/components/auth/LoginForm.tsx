@@ -27,6 +27,7 @@ import {
     isSignInWithEmailLink,
     signInWithEmailLink,
     signInWithPhone,
+    createUserProfile,
 } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
@@ -77,27 +78,29 @@ export function LoginForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   
-  // Use a ref to hold the verifier instance. This is stable across re-renders.
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
-  // Initialize reCAPTCHA only once when the component mounts.
+  // This effect now specifically triggers when the phone tab becomes active.
   useEffect(() => {
-    // Ensure this only runs on the client.
-    if (typeof window !== 'undefined' && recaptchaContainerRef.current) {
-        if (!recaptchaVerifierRef.current) {
-            recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-                'size': 'normal',
-                'callback': (response: any) => {
-                    console.log("reCAPTCHA solved");
-                },
-                'expired-callback': () => {
-                    console.log("reCAPTCHA expired");
+    // Only initialize if the tab is 'phone', the container exists, and there's no verifier yet.
+    if (activeTab === 'phone' && recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'normal',
+            'callback': (response: any) => {
+                console.log("reCAPTCHA solved");
+            },
+            'expired-callback': () => {
+                console.log("reCAPTCHA expired, re-rendering");
+                // Clear the verifier ref so it can be re-initialized
+                if (recaptchaVerifierRef.current) {
+                    recaptchaVerifierRef.current.clear();
+                    recaptchaVerifierRef.current = null;
                 }
-            });
-            recaptchaVerifierRef.current.render();
-        }
+            }
+        });
+        recaptchaVerifierRef.current.render();
     }
-  }, [auth]);
+  }, [auth, activeTab]);
   
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -186,7 +189,7 @@ export function LoginForm() {
     const fullPhoneNumber = `+91${values.phoneNumber}`;
     try {
       if (!recaptchaVerifierRef.current) {
-          throw new Error("reCAPTCHA verifier not initialized.");
+          throw new Error("reCAPTCHA verifier not initialized. Please wait for it to load.");
       }
       const confirmation = await signInWithPhone(fullPhoneNumber, recaptchaVerifierRef.current);
       setConfirmationResult(confirmation);
@@ -195,6 +198,10 @@ export function LoginForm() {
     } catch (error: any) {
       console.error("Phone sign-in error:", error);
       toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
+      // Reset reCAPTCHA on failure
+       if (recaptchaVerifierRef.current) {
+          recaptchaVerifierRef.current.render().catch(console.error);
+       }
     } finally {
       setIsLoading(false);
     }
@@ -208,8 +215,19 @@ export function LoginForm() {
       return;
     }
     try {
-      await confirmationResult.confirm(values.code);
-      router.push('/dashboard');
+        const result = await confirmationResult.confirm(values.code);
+        const user = result.user;
+        
+        // This is where we create the profile if it doesn't exist
+        await createUserProfile({
+            uid: user.uid,
+            email: null,
+            displayName: window.localStorage.getItem('displayNameForPhoneAuth') || `User ${user.phoneNumber?.slice(-4)}`,
+            phoneNumber: user.phoneNumber,
+            providerId: 'phone'
+        });
+        window.localStorage.removeItem('displayNameForPhoneAuth');
+        router.push('/dashboard');
     } catch (error: any) {
       toast({ title: 'Invalid Code', description: 'The code you entered is incorrect. Please try again.', variant: 'destructive' });
     } finally {
@@ -221,7 +239,7 @@ export function LoginForm() {
     setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
-      router.push('/dashboard');
+      // The redirect is handled by the FirebaseClientProvider
     } catch (error: any) {
         toast({
             title: 'Google Sign-In Failed',
@@ -327,7 +345,7 @@ export function LoginForm() {
             </TabsContent>
             <TabsContent value="phone">
                  {!isCodeSent ? (
-                     <Form {...phoneForm}>
+                     <Form {...phoneForm} key="phone-form">
                         <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
                              <FormField
                                 control={phoneForm.control}
@@ -352,17 +370,16 @@ export function LoginForm() {
                         </form>
                     </Form>
                 ) : (
-                    <Form {...codeForm} key={isCodeSent ? 'code-form' : 'phone-form'}>
+                    <Form {...codeForm} key="code-form">
                         <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4">
                             <FormField
                                 control={codeForm.control}
                                 name="code"
-                                defaultValue=""
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Verification Code</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="123456" {...field} disabled={isLoading} />
+                                            <Input placeholder="123456" {...field} disabled={isLoading} defaultValue="" />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
