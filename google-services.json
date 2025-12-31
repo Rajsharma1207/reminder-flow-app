@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "242030546202",
+    "project_id": "coffee-spark-ai-barista-c7863",
+    "storage_bucket": "coffee-spark-ai-barista-c7863.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:242030546202:android:aae4fcf509c3ca296fb0a3",
+        "android_client_info": {
+          "package_name": "com.example.reminderflow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "242030546202-8r6i23eilo0odehpuj31gpiopn2jqc91.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "242030546202-8r6i23eilo0odehpuj31gpiopn2jqc91.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
