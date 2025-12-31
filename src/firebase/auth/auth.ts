@@ -95,6 +95,9 @@ export const signUpWithEmail = async (
   const user = cred.user;
 
   if (additionalData?.displayName) {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('displayNameForPhoneAuth', additionalData.displayName);
+    }
     await updateProfile(user, {
       displayName: additionalData.displayName,
     });
