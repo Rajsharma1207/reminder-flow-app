@@ -42,7 +42,7 @@ export type CreateUserProfileData = {
 };
 
 /* ---------------- FIRESTORE PROFILE ---------------- */
-const createUserProfile = async (userData: CreateUserProfileData) => {
+export const createUserProfile = async (userData: CreateUserProfileData) => {
   const userRef = doc(firestore, `users/${userData.uid}`);
   const snap = await getDoc(userRef);
 

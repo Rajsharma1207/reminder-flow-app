@@ -53,6 +53,10 @@ export function SignupForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
+      if (typeof window !== 'undefined') {
+        // Store the name for phone auth to pick up later
+        window.localStorage.setItem('displayNameForPhoneAuth', values.name);
+      }
       await signUpWithEmail(values.email, values.password, { displayName: values.name });
       router.push('/dashboard');
     } catch (error: any) {
