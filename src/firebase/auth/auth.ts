@@ -9,7 +9,7 @@ import {
   onAuthStateChanged,
   updateProfile,
   GoogleAuthProvider,
-  signInWithPopup,
+  signInWithRedirect,
   sendSignInLinkToEmail,
   isSignInWithEmailLink as isFirebaseSignInWithEmailLink,
   signInWithEmailLink as firebaseSignInWithEmailLink,
@@ -144,24 +144,37 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 /* ---------------- GOOGLE AUTH ---------------- */
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    const result = await signInWithPopup(auth, provider);
-    const user = result.user;
-
-    await createUserProfile({
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        photoURL: user.photoURL,
-        providerId: user.providerData[0]?.providerId,
-    });
-
-    return result;
+    // Use signInWithRedirect instead of signInWithPopup for better mobile compatibility
+    await signInWithRedirect(auth, provider);
+    // The result is handled by getRedirectResult in the FirebaseClientProvider
 }
 
 
 /* ---------------- PHONE AUTH ---------------- */
 export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
     const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+    
+    // Store name from sign-up form if available
+    if (typeof window !== 'undefined') {
+        const displayName = window.localStorage.getItem('displayNameForPhoneAuth');
+        if (displayName) {
+            confirmationResult.confirm = new Proxy(confirmationResult.confirm, {
+                apply: async (target, thisArg, args) => {
+                    const result = await Reflect.apply(target, thisArg, args);
+                    const user = result.user;
+                    await createUserProfile({
+                        uid: user.uid,
+                        email: null,
+                        displayName: displayName,
+                        phoneNumber: user.phoneNumber,
+                        providerId: 'phone'
+                    });
+                     window.localStorage.removeItem('displayNameForPhoneAuth');
+                    return result;
+                }
+            });
+        }
+    }
     return confirmationResult;
 }
 
