@@ -279,7 +279,6 @@ export default function LedgerPageClient() {
 
     const { vendor, transactions, payments } = ledgerEntry;
     
-    // Filter transactions and payments based on the date range
     const filteredTransactions = transactions.filter(t => {
         const itemDate = parseISO(t.dueDate);
         return (!statementOptions.dateRange.from || itemDate >= statementOptions.dateRange.from) && 
@@ -333,8 +332,6 @@ export default function LedgerPageClient() {
       return;
     }
     
-    // NOTE: PDF generation logic will be refined in the next step based on statement type.
-    // For now, it uses the existing invoice-wise logic.
     generateVendorStatementPDF(vendor, combinedActivities, statementOptions.dateRange);
     setStatementVendor(null); // Close dialog
   };
@@ -443,7 +440,6 @@ export default function LedgerPageClient() {
             </CardContent>
         </Card>
 
-        {/* Delete Vendor Confirmation */}
         <AlertDialog open={!!vendorToDelete} onOpenChange={(open) => !open && setVendorToDelete(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
@@ -462,7 +458,6 @@ export default function LedgerPageClient() {
             </AlertDialogContent>
         </AlertDialog>
 
-        {/* Download Statement Options */}
         <Dialog open={!!statementVendor} onOpenChange={(open) => !open && setStatementVendor(null)}>
             <DialogContent>
                 <DialogHeader>

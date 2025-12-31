@@ -491,7 +491,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                                 <DialogTitle>Edit Business Information</DialogTitle>
                                 <DialogDescription>Update the legal and tax details for {vendor.name}.</DialogDescription>
                               </DialogHeader>
-                              <EditBusinessInfoForm vendor={vendor} onSave={onBusinessInfoSave} />
+                              <EditBusinessInfoForm vendor={vendor} onSave={onBusinessInfoSave} onCancel={() => setIsEditModalOpen(false)} />
                           </DialogContent>
                         </Dialog>
 
@@ -537,5 +537,3 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
     </>
   );
 }
-
-    

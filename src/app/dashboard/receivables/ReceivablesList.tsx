@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown } from 'lucide-react';
+import { PlusCircle, MoreVertical, AlertTriangle, Edit, Trash2, Eye, ArrowUpRight, ArrowDownLeft, ChevronDown, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +14,16 @@ import {
     TableHeader,
     TableRow,
   } from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +38,8 @@ import { format, isPast, parseISO } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { useCollection, useFirebase, useUser } from '@/firebase';
 import { useVendor } from '@/contexts/VendorContext';
-import { where, query, collection } from 'firebase/firestore';
+import { where, query, collection, writeBatch, getDocs, doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 const statusStyles: { [key: string]: string } = {
     Pending: 'border-yellow-500/50 bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300',
@@ -76,7 +87,7 @@ export function ReceivablesSkeleton() {
     )
 }
 
-function ReceivableRow({ item, vendor }: { item: Receivable, vendor?: Vendor }) {
+function ReceivableRow({ item, vendor, onDelete }: { item: Receivable, vendor?: Vendor, onDelete: (item: Receivable) => void }) {
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
 
@@ -129,7 +140,7 @@ function ReceivableRow({ item, vendor }: { item: Receivable, vendor?: Vendor }) 
                                 </DropdownMenuItem>
                                 <DropdownMenuItem disabled><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" disabled>
+                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={(e) => {e.stopPropagation(); onDelete(item)}}>
                                     <Trash2 className="mr-2 h-4 w-4" /> Delete
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -162,6 +173,9 @@ export default function ReceivablesList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const { vendors, loading: vendorsLoading } = useVendor();
+  const { toast } = useToast();
+  const [itemToDelete, setItemToDelete] = useState<Receivable | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const receivablesQuery = useMemo(() => {
     if (!firestore || !user?.uid) return null;
@@ -180,6 +194,50 @@ export default function ReceivablesList() {
     if (!receivables) return [];
     return [...receivables].sort((a, b) => parseISO(b.dueDate).getTime() - parseISO(a.dueDate).getTime());
   }, [receivables]);
+  
+  const handleDeleteRequest = (item: Receivable) => {
+      setItemToDelete(item);
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!itemToDelete || !firestore) return;
+    setIsDeleting(true);
+
+    const batch = writeBatch(firestore);
+    
+    // 1. Delete the receivable document
+    const receivableRef = doc(firestore, 'receivables', itemToDelete.id);
+    batch.delete(receivableRef);
+
+    try {
+        // 2. Find and delete all payments associated with this receivable
+        const paymentsQuery = query(collection(firestore, 'payments'), where('receivableId', '==', itemToDelete.id));
+        const paymentsSnapshot = await getDocs(paymentsQuery);
+        paymentsSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        // Commit the batch
+        await batch.commit();
+
+        toast({
+            title: 'Transaction Deleted',
+            description: `The transaction with ID ${itemToDelete.invoiceId} has been successfully deleted.`
+        });
+
+    } catch (error) {
+        console.error("Error deleting transaction and associated payments: ", error);
+        toast({
+            title: 'Error',
+            description: 'Could not delete the transaction. Please try again.',
+            variant: 'destructive',
+        });
+    } finally {
+        setItemToDelete(null);
+        setIsDeleting(false);
+    }
+  };
+
 
   if (isLoading) {
     return <ReceivablesSkeleton />;
@@ -208,6 +266,7 @@ export default function ReceivablesList() {
                             key={item.id} 
                             item={item} 
                             vendor={vendorsMap[item.vendorId]}
+                            onDelete={handleDeleteRequest}
                         />
                     ))}
                 </>
@@ -221,6 +280,24 @@ export default function ReceivablesList() {
                 </Button>
             </div>
         )}
+        
+        <AlertDialog open={!!itemToDelete} onOpenChange={(open) => !open && setItemToDelete(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete the transaction with ID <span className="font-semibold text-foreground">{itemToDelete?.invoiceId}</span> and all of its associated payments.
+                </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isDeleting ? 'Deleting...' : 'Delete Transaction'}
+                </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </>
   );
 }
