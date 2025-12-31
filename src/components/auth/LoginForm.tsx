@@ -75,7 +75,6 @@ export function LoginForm() {
   const [activeTab, setActiveTab] = useState('email');
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [isCodeSent, setIsCodeSent] = useState(false);
-  const [verificationCode, setVerificationCode] = useState('');
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const recaptchaContainerRef = useCallback((node: HTMLDivElement | null) => {
@@ -135,6 +134,11 @@ export function LoginForm() {
     resolver: zodResolver(phoneSchema),
     defaultValues: { phone: '' },
   });
+  
+  const codeForm = useForm<z.infer<typeof codeSchema>>({
+    resolver: zodResolver(codeSchema),
+    defaultValues: { code: '' },
+  });
 
 
   async function onEmailPasswordSubmit(values: z.infer<typeof emailPasswordSchema>) {
@@ -181,7 +185,7 @@ export function LoginForm() {
           const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
           setConfirmationResult(confirmation);
           setIsCodeSent(true);
-          setVerificationCode(''); // Explicitly clear the code
+          codeForm.reset({ code: '' }); // Clear previous code
           toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
       } catch (error: any) {
           console.error("Phone sign-in error:", error);
@@ -191,19 +195,15 @@ export function LoginForm() {
       }
   }
 
-  async function onCodeSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function onCodeSubmit(values: z.infer<typeof codeSchema>) {
     if (!confirmationResult) {
         toast({ title: 'Sign In Failed', description: 'No confirmation data found. Please try again.', variant: 'destructive' });
         return;
     }
-    if (verificationCode.length !== 6) {
-        toast({ title: 'Invalid Code', description: 'Verification code must be 6 digits.', variant: 'destructive' });
-        return;
-    }
+    
     setIsPhoneLoading(true);
     try {
-        await confirmPhoneCode(confirmationResult, verificationCode);
+        await confirmPhoneCode(confirmationResult, values.code);
         router.push('/dashboard');
     } catch (error: any) {
         toast({ title: 'Verification Failed', description: error.message, variant: 'destructive' });
@@ -352,24 +352,32 @@ export function LoginForm() {
                         </form>
                      </Form>
                  ) : (
-                    <form onSubmit={onCodeSubmit} className="space-y-6 pt-4">
-                         <div className="space-y-2">
-                            <FormLabel htmlFor="code">Verification Code</FormLabel>
-                            <FormControl>
-                                <Input
-                                    id="code"
-                                    placeholder="123456"
-                                    value={verificationCode}
-                                    onChange={(e) => setVerificationCode(e.target.value)}
-                                    disabled={isPhoneLoading}
-                                />
-                            </FormControl>
-                         </div>
-                         <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
-                            {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Verify & Sign In
-                        </Button>
-                    </form>
+                    <Form {...codeForm}>
+                        <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4">
+                            <FormField
+                                control={codeForm.control}
+                                name="code"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Verification Code</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                id="code"
+                                                placeholder="123456"
+                                                {...field}
+                                                disabled={isPhoneLoading}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
+                                {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Verify & Sign In
+                            </Button>
+                        </form>
+                    </Form>
                  )}
             </TabsContent>
         </Tabs>
