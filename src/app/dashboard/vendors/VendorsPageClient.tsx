@@ -12,6 +12,7 @@ import {
   Trash2,
   Users,
   Eye,
+  Loader2,
 } from 'lucide-react';
 import {
   Avatar,
@@ -128,6 +129,7 @@ export default function VendorsPageClient() {
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [searchTerm, setSearchTerm] = useState('');
   const [vendorToDelete, setVendorToDelete] = useState<{id: string, name: string} | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const isLoading = vendorContextLoading || receivablesLoading;
   
@@ -177,6 +179,7 @@ export default function VendorsPageClient() {
 
   const executeDelete = async () => {
     if (!vendorToDelete) return;
+    setIsDeleting(true);
     try {
         await deleteVendor(vendorToDelete.id);
         toast({
@@ -192,6 +195,7 @@ export default function VendorsPageClient() {
         });
     } finally {
         setVendorToDelete(null);
+        setIsDeleting(false);
     }
   }
 
@@ -371,8 +375,9 @@ export default function VendorsPageClient() {
             </AlertDialogHeader>
             <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={executeDelete} className="bg-destructive hover:bg-destructive/90">
-                Delete Vendor
+            <AlertDialogAction onClick={executeDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isDeleting ? 'Deleting...' : 'Delete Vendor'}
             </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
@@ -381,4 +386,3 @@ export default function VendorsPageClient() {
   );
 }
 
-    

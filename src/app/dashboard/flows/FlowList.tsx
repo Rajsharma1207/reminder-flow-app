@@ -2,7 +2,7 @@
 'use client';
 import { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { PlusCircle, MoreVertical, Play, Archive, Trash2, Workflow } from 'lucide-react';
+import { PlusCircle, MoreVertical, Play, Archive, Trash2, Workflow, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,6 +46,8 @@ function FlowSkeleton() {
 export default function FlowList() {
   const { firestore } = useFirebase();
   const { user } = useUser();
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+
   const automationsQuery = useMemo(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'automations'));
@@ -74,8 +76,15 @@ export default function FlowList() {
 
   const handleDelete = async (id: string) => {
     if (!user) return;
-     // The useCollection hook will update the UI automatically
-    await deleteAutomation(firestore, id);
+    setIsDeleting(id);
+    try {
+        await deleteAutomation(firestore, id);
+        // The UI will update automatically via the useCollection hook.
+    } catch (error) {
+        console.error("Failed to delete automation:", error);
+    } finally {
+        setIsDeleting(null);
+    }
   };
 
   if (loading) {
@@ -111,8 +120,8 @@ export default function FlowList() {
                         <TableCell className="text-right">
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                <Button aria-haspopup="true" size="icon" variant="ghost">
-                                    <MoreVertical className="h-4 w-4" />
+                                <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isDeleting === flow.id}>
+                                    {isDeleting === flow.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreVertical className="h-4 w-4" />}
                                     <span className="sr-only">Toggle menu</span>
                                 </Button>
                                 </DropdownMenuTrigger>
