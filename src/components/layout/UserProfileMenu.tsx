@@ -112,7 +112,7 @@ function MobileProfileMenuContent() {
 
   return (
     <div className="flex flex-col h-full">
-      <SheetHeader className="p-4 sm:p-6">
+      <SheetHeader className="p-4 sm:p-6 border-b">
         <SheetTitle className="sr-only">User Profile Menu</SheetTitle>
         <div className="flex items-center gap-4">
           <Avatar className="h-12 w-12">
