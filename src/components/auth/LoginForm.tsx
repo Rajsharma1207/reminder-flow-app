@@ -77,22 +77,25 @@ export function LoginForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   
-  // Use a ref to hold the verifier instance
+  // Use a ref to hold the verifier instance. This is stable across re-renders.
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
-  // Use a callback ref to initialize the verifier only once
-  const recaptchaContainerCallbackRef = useCallback((node: HTMLDivElement) => {
-    if (node && !recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, node, {
-            'size': 'normal',
-            'callback': (response: any) => {
-                console.log("reCAPTCHA solved, response:", response);
-            },
-            'expired-callback': () => {
-                console.log("reCAPTCHA expired");
-            }
-        });
-        recaptchaVerifierRef.current.render();
+  // Initialize reCAPTCHA only once when the component mounts.
+  useEffect(() => {
+    // Ensure this only runs on the client.
+    if (typeof window !== 'undefined' && recaptchaContainerRef.current) {
+        if (!recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+                'size': 'normal',
+                'callback': (response: any) => {
+                    console.log("reCAPTCHA solved");
+                },
+                'expired-callback': () => {
+                    console.log("reCAPTCHA expired");
+                }
+            });
+            recaptchaVerifierRef.current.render();
+        }
     }
   }, [auth]);
   
@@ -342,15 +345,15 @@ export function LoginForm() {
                                     </FormItem>
                                 )}
                             />
-                            <div ref={recaptchaContainerCallbackRef}></div>
+                            <div ref={recaptchaContainerRef}></div>
                             <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
                                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Send Verification Code'}
                             </Button>
                         </form>
                     </Form>
                 ) : (
-                    <Form {...codeForm}>
-                        <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4" key={isCodeSent ? 'code-form' : 'phone-form'}>
+                    <Form {...codeForm} key={isCodeSent ? 'code-form' : 'phone-form'}>
+                        <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4">
                             <FormField
                                 control={codeForm.control}
                                 name="code"
@@ -399,5 +402,3 @@ export function LoginForm() {
     </Card>
   );
 }
-
-    
