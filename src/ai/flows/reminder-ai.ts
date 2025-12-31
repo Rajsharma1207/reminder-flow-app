@@ -14,7 +14,7 @@ import { z } from 'zod';
 
 // Define the individual action schemas
 const RecordReceiptSchema = z.object({
-  action: z.literal('record_receipt'),
+  action: z.enum(['record_receipt']),
   party_name: z.string(),
   amount: z.number(),
   payment_mode: z.enum(['cash', 'bank', 'upi', 'cheque']),
@@ -23,7 +23,7 @@ const RecordReceiptSchema = z.object({
 });
 
 const RecordPaymentSchema = z.object({
-  action: z.literal('record_payment'),
+  action: z.enum(['record_payment']),
   party_name: z.string(),
   amount: z.number(),
   payment_mode: z.enum(['cash', 'bank', 'upi', 'cheque']),
@@ -32,7 +32,7 @@ const RecordPaymentSchema = z.object({
 });
 
 const CreateReminderSchema = z.object({
-  action: z.literal('create_reminder'),
+  action: z.enum(['create_reminder']),
   party_name: z.string(),
   message: z.string(),
   schedule: z.object({
@@ -43,19 +43,19 @@ const CreateReminderSchema = z.object({
 });
 
 const GenerateMessageSchema = z.object({
-    action: z.literal('generate_message'),
+    action: z.enum(['generate_message']),
     tone: z.enum(['polite', 'friendly', 'strict']),
     context: z.string(),
 });
 
 const QuerySummarySchema = z.object({
-  action: z.literal('query_summary'),
+  action: z.enum(['query_summary']),
   query_type: z.enum(['today', 'this_month', 'outstanding', 'received', 'paid']),
   confidence: z.number().min(0).max(1),
 });
 
 const NeedClarificationSchema = z.object({
-  action: z.literal('need_clarification'),
+  action: z.enum(['need_clarification']),
   missing_fields: z.array(z.string()),
   clarification_question: z.string(),
 });
