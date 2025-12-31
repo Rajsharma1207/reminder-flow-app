@@ -77,6 +77,9 @@ export function LoginForm() {
   const [isCodeSent, setIsCodeSent] = useState(false);
   
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  
+  // This useCallback will create the recaptcha verifier instance
+  // It's tied to the div element's ref callback, ensuring the div exists before creating the verifier.
   const recaptchaContainerRef = useCallback((node: HTMLDivElement | null) => {
     if (node && !recaptchaVerifierRef.current) {
         const verifier = new RecaptchaVerifier(auth, node, {
@@ -185,7 +188,6 @@ export function LoginForm() {
           const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
           setConfirmationResult(confirmation);
           setIsCodeSent(true);
-          codeForm.reset({ code: '' }); // Clear previous code
           toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
       } catch (error: any) {
           console.error("Phone sign-in error:", error);
@@ -352,7 +354,7 @@ export function LoginForm() {
                         </form>
                      </Form>
                  ) : (
-                    <Form {...codeForm}>
+                    <Form {...codeForm} key={isCodeSent ? 'code-form' : 'code-form-hidden'}>
                         <form onSubmit={codeForm.handleSubmit(onCodeSubmit)} className="space-y-6 pt-4">
                             <FormField
                                 control={codeForm.control}
