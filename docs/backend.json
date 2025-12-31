@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "UserProfile": {
@@ -140,7 +139,7 @@
     }
   },
   "auth": {
-    "providers": ["password", "google.com", "phone"]
+    "providers": ["password", "google.com", "emailLink", "phone"]
   },
   "firestore": {
     "/users/{userId}": {
