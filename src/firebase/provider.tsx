@@ -3,6 +3,8 @@
 import { useEffect, type ReactNode } from 'react';
 import { initializeFirebase } from './index';
 import { getAuth, getRedirectResult } from 'firebase/auth';
+import { getMessaging, getToken } from 'firebase/messaging';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
@@ -16,6 +18,14 @@ export function FirebaseClientProvider({
   const firestore = getFirestore(app);
 
   useEffect(() => {
+    // Initialize App Check
+    if (typeof window !== 'undefined') {
+        const appCheck = initializeAppCheck(app, {
+            provider: new ReCaptchaV3Provider('6Lcj_EwpAAAAAIWJ_5uT8W_G_ZzK_ZzK_ZzK_ZzK'), // Replace with your reCAPTCHA v3 site key
+            isTokenAutoRefreshEnabled: true
+        });
+    }
+
     const handleRedirect = async () => {
       try {
         const result = await getRedirectResult(auth);
@@ -43,8 +53,30 @@ export function FirebaseClientProvider({
       }
     };
 
+    const setupMessaging = async () => {
+        if ('serviceWorker' in navigator) {
+            const messaging = getMessaging(app);
+            try {
+                const currentToken = await getToken(messaging, {
+                    vapidKey: 'BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ', // Replace with your VAPID key
+                });
+                if (currentToken) {
+                    console.log('FCM Token:', currentToken);
+                    // You would typically send this token to your server to store it.
+                } else {
+                    console.log('No registration token available. Request permission to generate one.');
+                }
+            } catch (err) {
+                console.error('An error occurred while retrieving token. ', err);
+            }
+        }
+    }
+
+
     handleRedirect();
-  }, [auth, firestore]);
+    setupMessaging();
+
+  }, [app, auth, firestore]);
 
   return (
     <>
