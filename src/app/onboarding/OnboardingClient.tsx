@@ -50,22 +50,9 @@ type FormData = z.infer<typeof formSchema>;
 
 function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (date?: Date) => void }) {
     const currentYear = new Date().getFullYear();
-    const [day, setDay] = useState<string>('');
-    const [month, setMonth] = useState<string>('');
-    const [year, setYear] = useState<string>('');
-
-    // This effect synchronizes the internal state with the value from react-hook-form
-    useEffect(() => {
-        if (value) {
-            setDay(String(value.getDate()));
-            setMonth(String(value.getMonth()));
-            setYear(String(value.getFullYear()));
-        } else {
-            setDay('');
-            setMonth('');
-            setYear('');
-        }
-    }, [value]);
+    const [day, setDay] = useState<string>(value ? String(value.getDate()) : '');
+    const [month, setMonth] = useState<string>(value ? String(value.getMonth()) : '');
+    const [year, setYear] = useState<string>(value ? String(value.getFullYear()) : '');
 
     const years = Array.from({ length: 101 }, (_, i) => currentYear - i);
     const months = Array.from({ length: 12 }, (_, i) => ({
@@ -86,23 +73,28 @@ function DateOfBirthSelector({ value, onChange }: { value?: Date, onChange: (dat
         }
     }, [daysInMonth, day]);
 
-    const handleDateChange = (part: 'day' | 'month' | 'year', partValue: string) => {
+    const handleDateChange = useCallback((part: 'day' | 'month' | 'year', partValue: string) => {
         let newDay = day, newMonth = month, newYear = year;
 
-        if (part === 'day') newDay = partValue;
-        if (part === 'month') newMonth = partValue;
-        if (part === 'year') newYear = partValue;
-        
-        setDay(newDay);
-        setMonth(newMonth);
-        setYear(newYear);
+        if (part === 'day') {
+            setDay(partValue);
+            newDay = partValue;
+        }
+        if (part === 'month') {
+            setMonth(partValue);
+            newMonth = partValue;
+        }
+        if (part === 'year') {
+            setYear(partValue);
+            newYear = partValue;
+        }
 
         if (newDay && newMonth && newYear) {
             onChange(new Date(Number(newYear), Number(newMonth), Number(newDay)));
         } else {
             onChange(undefined);
         }
-    };
+    }, [day, month, year, onChange]);
 
     return (
         <div className="grid grid-cols-3 gap-3">
