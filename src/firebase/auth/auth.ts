@@ -165,6 +165,7 @@ export const handleGoogleRedirectResult = async () => {
         const result = await getRedirectResult(auth);
         if (result) {
             const user = result.user;
+            // Ensure the profile is created, which is critical after a redirect.
             await createUserProfile({
                 uid: user.uid,
                 email: user.email,

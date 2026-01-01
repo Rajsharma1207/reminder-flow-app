@@ -4,62 +4,59 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if the user is the owner of a document.
     function isOwner(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
-    
-    function isQueryingOwnData() {
-      // Check if a 'list' query is filtered by the user's own uid.
-      // This is a placeholder as direct query inspection is limited.
-      // The real enforcement happens in the 'list' rule itself.
-      return request.auth != null;
-    }
 
+    // Rules for the users collection
     match /users/{userId} {
-      // A user can only read their own profile.
-      allow read: if isOwner(userId);
-      // Allow a user to create and update their own profile document.
-      allow create, update: if isOwner(userId);
-      // Disallow client-side deletion of user profiles.
+      // A user can only read, create, or update their own profile.
+      allow read, create, update: if isOwner(userId);
+      // Deletion of user profiles from the client is not allowed.
       allow delete: if false;
+
+      // Rules for user subcollections
+      match /settings/{settingId} {
+        // Users can only manage their own settings.
+        allow read, write: if isOwner(userId);
+      }
+
+      match /vendors/{vendorId} {
+        // Users can perform all CRUD operations on their own vendors.
+        allow read, list, create, update, delete: if isOwner(userId);
+      }
     }
+
+    // Rules for root collections that use an 'ownerUid' field for security
     
-    match /users/{userId}/settings/{settingId} {
-       // Users can only manage their own settings.
-       allow read, write: if isOwner(userId);
-    }
-
-    match /users/{userId}/vendors/{vendorId} {
-      // Users can manage their own vendors.
-      // This rule structure implies vendors are in a subcollection.
-      allow read, create, update, delete: if isOwner(userId);
-      allow list: if isOwner(userId);
-    }
-
     match /receivables/{receivableId} {
+      // Allow create if the ownerUid in the new document matches the user's UID.
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+      // Allow read, update, delete if the user is the owner of the existing document.
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      // For list queries on the root collection, ensure they are filtered by owner.
-      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
+      // Allow list queries only if they are filtered by the user's own ownerUid.
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
     }
     
     match /automations/{automationId} {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
     }
 
     match /payments/{paymentId} {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
     }
 
     match /messageLogs/{logId} {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read: if isOwner(resource.data.ownerUid);
-      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
-      allow update, delete: if false; // Logs should be immutable
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
+      // Logs should be immutable from the client-side.
+      allow update, delete: if false; 
     }
   }
 }
