@@ -9,7 +9,7 @@ import {
   type FirestoreError,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 /**
  * A hook to fetch a collection from Firestore with real-time updates.
@@ -58,7 +58,7 @@ export function useCollection<T = DocumentData>(
             const permissionError = new FirestorePermissionError({
               path: queryPath,
               operation: 'list',
-            });
+            } satisfies SecurityRuleContext);
             errorEmitter.emit('permission-error', permissionError);
         }
       }

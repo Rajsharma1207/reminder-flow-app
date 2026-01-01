@@ -17,7 +17,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 
 type NewVendorData = Omit<Vendor, 'id' | 'lastContacted' | 'consent' | 'timezone' | 'responseTimes' | 'preferredChannel' | 'workingHours' | 'language' | 'paymentCycle' | 'ownerUid'>;
@@ -78,7 +78,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
             path: vendorsRef.path,
             operation: 'create',
             requestResourceData: newVendorData,
-        });
+        } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
         throw serverError; // Re-throw to be caught by the calling UI
     }
@@ -132,7 +132,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
         const permissionError = new FirestorePermissionError({
             path: `batch delete for vendor ${vendorId}`,
             operation: 'delete',
-        });
+        } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
         console.error("Error during vendor deletion batch:", serverError);
         throw serverError; // Re-throw to be caught by the calling UI

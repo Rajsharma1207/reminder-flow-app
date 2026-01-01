@@ -10,7 +10,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 
 export function useDoc<T = DocumentData>(
@@ -49,7 +49,7 @@ export function useDoc<T = DocumentData>(
         const permissionError = new FirestorePermissionError({
             path: ref.path,
             operation: 'get',
-        });
+        } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
         setError(err);
         setData(null);

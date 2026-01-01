@@ -25,7 +25,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { format, isPast, parseISO } from 'date-fns';
 import { collection, serverTimestamp, doc, runTransaction, query, where, writeBatch } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 import { Checkbox } from '@/components/ui/checkbox';
 import { VendorSelector } from '@/components/vendors/VendorSelector';
 import { cn } from '@/lib/utils';
@@ -195,7 +195,7 @@ export default function NewReceivableClientPage() {
                     const permissionError = new FirestorePermissionError({
                         path: `batch-payment-for-${linkedReceivableId}`,
                         operation: 'update',
-                    });
+                    } satisfies SecurityRuleContext);
                     errorEmitter.emit('permission-error', permissionError);
                 } finally {
                     setIsLoading(false);
@@ -244,7 +244,7 @@ export default function NewReceivableClientPage() {
                 } catch (error: any) {
                     console.error("Transaction failed: ", error);
                     toast({ title: 'Error', description: error.message || 'Failed to add expense.', variant: 'destructive' });
-                    errorEmitter.emit('permission-error', new FirestorePermissionError({ path: billRef.path, operation: 'create', requestResourceData: newBillData }));
+                    errorEmitter.emit('permission-error', new FirestorePermissionError({ path: billRef.path, operation: 'create', requestResourceData: newBillData } satisfies SecurityRuleContext));
                 } finally {
                     setIsLoading(false);
                 }
@@ -360,7 +360,7 @@ export default function NewReceivableClientPage() {
             } catch (error: any) {
                 console.error("Transaction failed: ", error);
                 toast({ title: 'Error', description: error.message || 'Failed to add transaction. Please check permissions.', variant: 'destructive' });
-                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'receivables-transaction', operation: 'create' }));
+                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'receivables-transaction', operation: 'create' } satisfies SecurityRuleContext));
             } finally {
                 setIsLoading(false);
             }

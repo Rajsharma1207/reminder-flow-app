@@ -77,6 +77,7 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
         providerId: providerId || 'password',
         phoneNumber: phoneNumber || null,
         createdAt: serverTimestamp(),
+        onboardingCompleted: false,
         lastInvoiceNumber: 0,
     };
     

@@ -34,7 +34,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 import { notFound } from 'next/navigation';
 
 const statusStyles: { [key: string]: string } = {
@@ -122,7 +122,7 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
                 path: receivableRef.path, // or paymentRef.path, depending on what fails
                 operation: 'update',
                 requestResourceData: updatedReceivableData,
-            });
+            } satisfies SecurityRuleContext);
             errorEmitter.emit('permission-error', permissionError);
             toast({ title: 'Error', description: 'Could not add payment. Please check permissions and try again.', variant: 'destructive'});
         } finally {
@@ -323,7 +323,7 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
               path: receivableRef.path,
               operation: 'update',
               requestResourceData: updatedData,
-          });
+          } satisfies SecurityRuleContext);
           errorEmitter.emit('permission-error', permissionError);
           toast({ title: 'Error', description: 'Failed to mark bill as paid. Please check permissions.', variant: 'destructive'});
       } finally {
