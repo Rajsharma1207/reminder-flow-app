@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 import type { Automation } from '@/lib/types';
 import { useUser, useFirebase, useCollection } from '@/firebase';
 import { deleteAutomation, updateAutomationStatus } from '@/firebase/firestore/automations';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 
 
 const statusStyles: { [key in Automation['status']]: string } = {
@@ -50,7 +50,7 @@ export default function FlowList() {
 
   const automationsQuery = useMemo(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'automations'));
+    return query(collection(firestore, 'automations'), where('ownerUid', '==', user.uid));
   }, [firestore, user]);
   const { data: automations, loading } = useCollection<Automation>(automationsQuery);
 
