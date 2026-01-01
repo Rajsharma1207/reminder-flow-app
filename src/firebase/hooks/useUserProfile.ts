@@ -22,4 +22,3 @@ export const useUserProfile = () => {
 
   return { profile, loading: userLoading || profileLoading, error };
 };
-
