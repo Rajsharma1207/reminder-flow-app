@@ -142,9 +142,11 @@ export function LoginForm() {
         console.error('Phone sign-in error:', error);
         // If an error occurs, explicitly clear and re-render the verifier to reset it.
         recaptchaVerifierRef.current.clear();
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current!, {
-          size: 'invisible',
-        });
+        if (recaptchaContainerRef.current) {
+            recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            size: 'invisible',
+            });
+        }
         toast({
             title: 'Phone Sign-In Failed',
             description: error.message || 'Could not send OTP. Please check the phone number and try again.',
