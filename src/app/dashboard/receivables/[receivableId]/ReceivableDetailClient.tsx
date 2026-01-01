@@ -112,22 +112,21 @@ function AddPaymentForm({ receivable, onPaymentAdded }: { receivable: Receivable
         };
         batch.update(receivableRef, updatedReceivableData);
 
-        try {
-            await batch.commit();
+        batch.commit().then(() => {
             toast({ title: 'Payment Added', description: 'The receivable has been updated.'});
             onPaymentAdded();
-        } catch (error) {
-            console.error('Failed to add payment:', error);
+        }).catch((serverError) => {
+            console.error('Failed to add payment:', serverError);
             const permissionError = new FirestorePermissionError({
-                path: receivableRef.path, // or paymentRef.path, depending on what fails
+                path: receivableRef.path,
                 operation: 'update',
                 requestResourceData: updatedReceivableData,
             } satisfies SecurityRuleContext);
             errorEmitter.emit('permission-error', permissionError);
             toast({ title: 'Error', description: 'Could not add payment. Please check permissions and try again.', variant: 'destructive'});
-        } finally {
+        }).finally(() => {
             setIsLoading(false);
-        }
+        });
     };
 
     return (
@@ -504,5 +503,3 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
     </main>
   );
 }
-
-    
