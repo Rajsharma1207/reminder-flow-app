@@ -77,7 +77,7 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
         lastInvoiceNumber: 0,
     };
     
-    setDoc(userRef, newUserProfileData).catch(async (serverError) => {
+    setDoc(userRef, newUserProfileData, { merge: true }).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
             path: userRef.path,
             operation: 'create',
@@ -161,8 +161,17 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 /* ---------------- GOOGLE AUTH ---------------- */
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    // Use signInWithRedirect to avoid issues with popup blockers.
-    await signInWithRedirect(auth, provider);
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+     // Ensure the profile is created, which is critical after a redirect.
+    await createUserProfile({
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+        providerId: result.providerId,
+    });
+    return user;
 }
 
 // Add a new function to handle the result of the redirect

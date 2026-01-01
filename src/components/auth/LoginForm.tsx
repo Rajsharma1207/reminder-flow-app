@@ -206,16 +206,15 @@ export function LoginForm() {
   async function onGoogleSubmit() {
     setIsGoogleLoading(true);
     try {
-      // Use signInWithRedirect to avoid popup blockers.
       await signInWithGoogle();
-      // The user will be redirected to Google and then back to the app.
-      // The logic in LoginPage will handle the redirect result.
+      router.push('/dashboard');
     } catch (error: any) {
       toast({
         title: 'Google Sign-In Failed',
         description: error.message || 'Could not sign in with Google. Please try again.',
         variant: 'destructive',
       });
+    } finally {
       setIsGoogleLoading(false);
     }
   }
