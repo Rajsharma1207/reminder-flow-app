@@ -175,18 +175,20 @@ export function LoginForm() {
         }
         
         // Ensure reCAPTCHA is initialized only once.
-        if (!recaptchaVerifierRef.current) {
-             recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-                'size': 'invisible',
-                'callback': () => {
-                    // reCAPTCHA solved, allow signInWithPhoneNumber.
-                },
-                'expired-callback': () => {
-                    // Response expired. Ask user to solve reCAPTCHA again.
-                    toast({ title: 'reCAPTCHA expired', description: 'Please try sending the code again.', variant: 'destructive' });
-                }
-            });
+        if (recaptchaVerifierRef.current) {
+          recaptchaVerifierRef.current.clear();
         }
+       
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'invisible',
+            'callback': () => {
+                // reCAPTCHA solved, allow signInWithPhoneNumber.
+            },
+            'expired-callback': () => {
+                // Response expired. Ask user to solve reCAPTCHA again.
+                toast({ title: 'reCAPTCHA expired', description: 'Please try sending the code again.', variant: 'destructive' });
+            }
+        });
        
         const appVerifier = recaptchaVerifierRef.current;
         const result = await signInWithPhone(fullPhoneNumber, appVerifier);
