@@ -13,6 +13,7 @@ export const useUserProfile = () => {
   const { user, loading: userLoading } = useUser();
   
   const userProfileRef = useMemo(() => {
+    // This is the critical fix: Do not create a reference until the user and firestore are ready.
     if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user?.uid]);
@@ -21,3 +22,4 @@ export const useUserProfile = () => {
 
   return { profile, loading: userLoading || profileLoading, error };
 };
+
