@@ -56,6 +56,7 @@ const otpSchema = z.object({
 export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
+  const auth = getAuth();
 
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -63,10 +64,9 @@ export function LoginForm() {
   const [confirmationResult, setConfirmationResult] =
     useState<ConfirmationResult | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  
+
   const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const auth = getAuth();
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -75,12 +75,14 @@ export function LoginForm() {
     }
     return () => clearTimeout(timer);
   }, [cooldown]);
-
+  
+  // This effect initializes the RecaptchaVerifier once on component mount.
   useEffect(() => {
     if (!recaptchaVerifierRef.current && recaptchaContainerRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'invisible',
-        });
+      // Create a new verifier instance and store it in the ref
+      recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+        size: 'invisible',
+      });
     }
   }, [auth]);
 
@@ -119,14 +121,16 @@ export function LoginForm() {
   async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
     setIsPhoneLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
-
+    
+    // Ensure the verifier ref is current and has been initialized.
     if (!recaptchaVerifierRef.current) {
-        toast({ title: "reCAPTCHA verifier not initialized.", variant: 'destructive'});
+        toast({ title: "reCAPTCHA verifier not ready. Please try again.", variant: 'destructive'});
         setIsPhoneLoading(false);
         return;
     }
 
     try {
+        // Use the verifier instance from the ref
         const result = await signInWithPhone(fullPhoneNumber, recaptchaVerifierRef.current);
         setConfirmationResult(result);
         setCooldown(60); 
@@ -136,9 +140,14 @@ export function LoginForm() {
         });
     } catch (error: any) {
         console.error('Phone sign-in error:', error);
+        // If an error occurs, explicitly clear and re-render the verifier to reset it.
+        recaptchaVerifierRef.current.clear();
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current!, {
+          size: 'invisible',
+        });
         toast({
             title: 'Phone Sign-In Failed',
-            description: error.message || 'An unknown error occurred.',
+            description: error.message || 'Could not send OTP. Please check the phone number and try again.',
             variant: 'destructive',
         });
         setCooldown(10);
@@ -397,5 +406,3 @@ export function LoginForm() {
     </Card>
   );
 }
-
-    
