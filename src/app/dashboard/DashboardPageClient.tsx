@@ -171,29 +171,27 @@ export default function DashboardPageClient() {
   
   const isLoading = userLoading || receivablesLoading || paymentsLoading || vendorsLoading || logsLoading;
 
-  const paymentsRef = useRef(allPayments);
-  paymentsRef.current = allPayments;
-
   useEffect(() => {
     const geminiKeyExists = process.env.NEXT_PUBLIC_GEMINI_API_KEY_EXISTS === 'true';
     setIsAiEnabled(geminiKeyExists);
+  }, []);
 
+  useEffect(() => {
     const fetchForecast = async () => {
-      if (!geminiKeyExists) {
+      if (!isAiEnabled) {
         setForecast({ amount: 0, reasoning: 'AI key not set. Add GEMINI_API_KEY to .env file.' });
         setIsForecastLoading(false);
         return;
       }
       
-      const payments = paymentsRef.current;
-      if (!payments) {
-        setForecast({ amount: 0, reasoning: 'No payment data available.' });
-        setIsForecastLoading(false);
-        return;
+      // Ensure payments data is loaded before fetching forecast
+      if (paymentsLoading || !allPayments) {
+        return; // Wait until payments are loaded
       }
+
       setIsForecastLoading(true);
       try {
-        const historicalPayments = payments.map(p => ({
+        const historicalPayments = allPayments.map(p => ({
           date: p.paymentDate,
           amount: p.amount,
         }));
@@ -210,7 +208,7 @@ export default function DashboardPageClient() {
       }
     };
     fetchForecast();
-  }, []);
+  }, [allPayments, paymentsLoading, isAiEnabled]);
 
 
   const vendorsMap = useMemo(() => {
