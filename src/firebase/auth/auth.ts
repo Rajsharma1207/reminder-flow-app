@@ -27,7 +27,7 @@ import {
 } from 'firebase/firestore';
 import { firebaseApp } from '../config';
 import { errorEmitter } from '../error-emitter';
-import { FirestorePermissionError } from '../errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '../errors';
 
 const auth = getAuth(firebaseApp);
 const firestore = getFirestore(firebaseApp);
@@ -81,12 +81,12 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
         lastInvoiceNumber: 0,
     };
     
-    setDoc(userRef, newUserProfileData).catch(serverError => {
+    setDoc(userRef, newUserProfileData).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
             path: userRef.path,
             operation: 'create',
             requestResourceData: newUserProfileData,
-        });
+        } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
     });
 
