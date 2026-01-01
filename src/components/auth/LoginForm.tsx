@@ -62,45 +62,19 @@ export function LoginForm() {
   const [isPhoneLoading, setIsPhoneLoading] = useState(false);
   const [confirmationResult, setConfirmationResult] =
     useState<ConfirmationResult | null>(null);
-
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  
   const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
   const auth = getAuth();
 
   useEffect(() => {
-    // This effect ensures the reCAPTCHA verifier is initialized only once
-    // and cleaned up properly.
-    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current = new RecaptchaVerifier(
-          auth,
-          recaptchaContainerRef.current,
-          {
-            size: 'invisible',
-            callback: () => {
-              // reCAPTCHA solved, allow phone submission
-            },
-            'expired-callback': () => {
-              // Reset reCAPTCHA
-              recaptchaVerifierRef.current?.clear();
-              recaptchaVerifierRef.current = null;
-               toast({
-                title: 'reCAPTCHA expired',
-                description: 'Please try sending the code again.',
-                variant: 'destructive',
-              });
-            },
-          }
-        );
-        recaptchaVerifierRef.current.render();
+    let timer: NodeJS.Timeout;
+    if (cooldown > 0) {
+      timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
     }
-    
-    return () => {
-        if (recaptchaVerifierRef.current) {
-            recaptchaVerifierRef.current.clear();
-            recaptchaVerifierRef.current = null;
-        }
-    }
-  }, [auth, toast]);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const emailForm = useForm<z.infer<typeof emailSchema>>({
     resolver: zodResolver(emailSchema),
@@ -138,34 +112,38 @@ export function LoginForm() {
     setIsPhoneLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
 
-    const verifier = recaptchaVerifierRef.current;
-    if (!verifier) {
-        toast({
-            title: "reCAPTCHA not ready",
-            description: "Please wait a moment for the security check to load and try again.",
-            variant: "destructive"
-        });
+    // Ensure reCAPTCHA container is present
+    if (!recaptchaContainerRef.current) {
+        toast({ title: "reCAPTCHA container not found.", variant: 'destructive'});
         setIsPhoneLoading(false);
         return;
     }
 
     try {
-      const result = await signInWithPhone(
-        fullPhoneNumber,
-        verifier
-      );
-      setConfirmationResult(result);
-      toast({
-        title: 'OTP Sent',
-        description: `Check your phone at ${fullPhoneNumber} for the code.`,
-      });
+        // Create a new verifier instance for each attempt
+        const appVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'invisible',
+            'callback': () => {
+              // reCAPTCHA solved, allow phone submission
+            }
+        });
+      
+        const result = await signInWithPhone(fullPhoneNumber, appVerifier);
+        setConfirmationResult(result);
+        setCooldown(60); // Start 60-second cooldown
+        toast({
+            title: 'OTP Sent',
+            description: `Check your phone at ${fullPhoneNumber} for the code.`,
+        });
     } catch (error: any) {
-      console.error('Phone sign-in error:', error);
-      toast({
-        title: 'Phone Sign-In Failed',
-        description: error.message,
-        variant: 'destructive',
-      });
+        console.error('Phone sign-in error:', error);
+        toast({
+            title: 'Phone Sign-In Failed',
+            description: error.message || 'An unknown error occurred.',
+            variant: 'destructive',
+        });
+        // In case of error, it might be good to allow a retry sooner.
+        setCooldown(10);
     } finally {
         setIsPhoneLoading(false);
     }
@@ -184,7 +162,7 @@ export function LoginForm() {
     try {
       await confirmationResult.confirm(values.otp);
       router.push('/dashboard');
-    } catch (error: any) {
+    } catch (error: any)      {
       toast({
         title: 'OTP Verification Failed',
         description: 'The code you entered is invalid. Please try again.',
@@ -305,7 +283,7 @@ export function LoginForm() {
                               type="tel"
                               placeholder="98765 43210"
                               {...field}
-                              disabled={isPhoneLoading}
+                              disabled={isPhoneLoading || cooldown > 0}
                             />
                           </div>
                         </FormControl>
@@ -317,12 +295,15 @@ export function LoginForm() {
                     type="submit"
                     className="w-full"
                     size="lg"
-                    disabled={isPhoneLoading}
+                    disabled={isPhoneLoading || cooldown > 0}
                   >
-                    {isPhoneLoading && (
+                    {isPhoneLoading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : cooldown > 0 ? (
+                      `Resend in ${cooldown}s`
+                    ) : (
+                      'Send Verification Code'
                     )}
-                    Send Verification Code
                   </Button>
                 </form>
               </Form>
@@ -366,8 +347,7 @@ export function LoginForm() {
                     className="w-full"
                     onClick={() => {
                         setConfirmationResult(null);
-                        // We don't need to manually re-render reCAPTCHA.
-                        // The existing instance will be used on next submit.
+                        setCooldown(0); // Reset cooldown if user goes back
                     }}
                     disabled={isPhoneLoading}
                     type="button"
