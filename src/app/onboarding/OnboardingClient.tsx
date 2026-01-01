@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon, Loader2, User, Building } from 'lucide-react';
 import { useUser, useFirebase, useUserProfile } from '@/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -207,7 +207,7 @@ export default function OnboardingClient() {
     }
 
     try {
-        await updateDoc(userRef, finalData);
+        await setDoc(userRef, finalData, { merge: true });
         toast({ title: 'Setup Complete!', description: 'Welcome to ReminderFlow.' });
         router.push('/dashboard');
     } catch (error) {
