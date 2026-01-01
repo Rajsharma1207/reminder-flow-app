@@ -7,12 +7,12 @@ import { initializeApp } from "firebase/app";
 
 // Your web app's Firebase configuration
 export const firebaseConfig = {
-  apiKey: "AIzaSyCHuLxqWagnEynvC5uHQjSmkPELyvE1WTk",
-  authDomain: "studio-8131045803-34088.firebaseapp.com",
-  projectId: "studio-8131045803-34088",
-  storageBucket: "studio-8131045803-34088.appspot.com",
-  messagingSenderId: "498614371246",
-  appId: "1:498614371246:web:f9cf889c374ff08f58be3f"
+  apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
+  authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
+  projectId: "coffee-spark-ai-barista-c7863",
+  storageBucket: "coffee-spark-ai-barista-c7863.firebasestorage.app",
+  messagingSenderId: "242030546202",
+  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3"
 };
 
 // 🔥 VERY IMPORTANT: export app
