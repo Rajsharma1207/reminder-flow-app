@@ -27,11 +27,12 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
-    // Any authenticated user can create a receivable.
     // Only the owner can read, update, or delete their own receivable.
+    // Listing is allowed only when querying by ownerUid.
     match /receivables/{receivableId} {
       allow create: if request.auth != null;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
+      allow list: if request.auth != null && request.query.where.size() == 1 && request.query.where[0].field == "ownerUid" && request.query.where[0].op == "==" && request.query.where[0].value == request.auth.uid;
     }
     
     // Any authenticated user can create an automation template.
