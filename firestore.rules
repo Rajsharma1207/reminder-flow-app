@@ -1,78 +1,57 @@
 
 rules_version = '2';
 
-// Helper function to check if a user is the owner of a document.
-function isOwner(ownerUid) {
-  return request.auth.uid == ownerUid;
-}
-
-// Helper function to check if a query is properly filtered by owner.
-function isQueryingOwnData() {
-  // Ensure the query is for the user's own data.
-  // The 'ownerUid' must be the first and only where clause for this to be simple and secure.
-  return request.auth != null &&
-         request.query.limit <= 30 && // Add a reasonable limit to all list queries
-         request.query.where.size() == 1 &&
-         request.query.where.ownerUid == request.auth.uid;
-}
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Any authenticated user can read profiles (they are public).
-    // A user can only create or update their own profile document.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
     match /users/{userId} {
+      // Allow reading of any user's profile (if public profile data).
       allow read: if request.auth != null;
+      // Allow a user to create and update their own profile document.
       allow create, update: if isOwner(userId);
-      allow delete: if false; // Profiles should not be client-deletable.
+      // Disallow client-side deletion of user profiles.
+      allow delete: if false;
     }
     
-    // Users can only manage settings that belong to them.
     match /users/{userId}/settings/{settingId} {
+       // Users can only manage their own settings.
        allow read, write: if isOwner(userId);
     }
 
-    // Users can only manage vendors that belong to them.
-    // Listing is not typically required directly on this subcollection from the root.
     match /users/{userId}/vendors/{vendorId} {
+      // Users can manage their own vendors.
       allow read, write: if isOwner(userId);
-      allow list: if isQueryingOwnData() && request.auth.uid == userId;
+      // Allow listing of vendors only by the owner of that subcollection.
+      allow list: if isOwner(userId);
     }
 
-    // Users can create receivables.
-    // They can only read, update, or delete their own receivables.
-    // Listing is allowed only when querying by their own ownerUid.
     match /receivables/{receivableId} {
       allow create: if request.auth != null;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      // For list queries on the root collection, ensure they are filtered by owner.
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
     }
     
-    // Users can create automations.
-    // They can only read, update, or delete their own automations.
-    // Listing is allowed only when querying by their own ownerUid.
     match /automations/{automationId} {
       allow create: if request.auth != null;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
     }
 
-    // Users can create payments.
-    // They can only read, update, or delete their own payments.
-    // Listing is allowed only when querying by their own ownerUid.
     match /payments/{paymentId} {
       allow create: if request.auth != null;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
     }
 
-    // Users can create message logs.
-    // They can only read their own logs.
-    // Listing is allowed only when querying by their own ownerUid.
     match /messageLogs/{logId} {
       allow create: if request.auth != null;
       allow read: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      allow list: if request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
       allow update, delete: if false; // Logs should be immutable
     }
   }
