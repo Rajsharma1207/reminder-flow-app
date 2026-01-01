@@ -1,3 +1,4 @@
+
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -129,19 +130,35 @@ export default function DashboardLayout({
       if (!user) {
         router.push('/login');
       } else {
-        if (!profileLoading && profile && !profile.onboardingCompleted) {
-          router.push('/onboarding');
-        } else {
-          setAuthChecked(true);
+        if (!profileLoading) {
+            if (profile && !profile.onboardingCompleted) {
+                if (pathname !== '/onboarding') {
+                    router.push('/onboarding');
+                } else {
+                     setAuthChecked(true); // Allow onboarding page to render
+                }
+            } else if (profile) {
+                 setAuthChecked(true);
+            } else {
+                // This case can happen briefly if the user profile doc hasn't been created yet.
+                // We'll let it pass and the useUserProfile hook will continue trying to fetch.
+                // The skeleton will show until the profile is available.
+            }
         }
       }
     }
-  }, [user, authLoading, profile, profileLoading, router]);
+  }, [user, authLoading, profile, profileLoading, router, pathname]);
 
   if (!authChecked || !profile) {
     return <DashboardSkeleton />;
   }
   
+  // A special case to prevent flashing the main layout on the onboarding page
+  if (pathname === '/onboarding' && !profile.onboardingCompleted) {
+      return <>{children}</>;
+  }
+
+
   return (
     <VendorProvider>
         <SidebarProvider>
