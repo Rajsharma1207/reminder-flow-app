@@ -163,7 +163,6 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
     try {
-        // Use signInWithPopup instead of signInWithRedirect
         const result = await signInWithPopup(auth, provider);
         const user = result.user;
         await createUserProfile({

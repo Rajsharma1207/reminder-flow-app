@@ -16,7 +16,7 @@ import { Progress } from '@/components/ui/progress';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon, Loader2, User, Building } from 'lucide-react';
+import { Calendar as CalendarIcon, Loader2, User, Building, Phone } from 'lucide-react';
 import { useUser, useFirebase, useUserProfile } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -26,11 +26,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 const individualSchema = z.object({
     displayName: z.string().min(2, { message: 'Full name must be at least 2 characters.' }),
+    phoneNumber: z.string().regex(/^\d{10}$/, { message: 'Phone number must be 10 digits.'}),
     dateOfBirth: z.date().optional(),
 });
 
 const businessSchema = z.object({
   businessName: z.string().min(2, { message: 'Business name must be at least 2 characters.' }),
+  phoneNumber: z.string().regex(/^\d{10}$/, { message: 'Phone number must be 10 digits.'}),
   hasGst: z.boolean().default(false),
   gstNumber: z.string().optional(),
 }).refine(data => {
@@ -158,6 +160,7 @@ export default function OnboardingClient() {
     resolver: zodResolver(currentSchema),
     defaultValues: {
       displayName: profile?.displayName || user?.displayName || '',
+      phoneNumber: '',
       dateOfBirth: undefined,
       businessName: '',
       hasGst: false,
@@ -191,6 +194,7 @@ export default function OnboardingClient() {
     const finalData: any = {
         accountType: accountType,
         onboardingCompleted: true,
+        phoneNumber: data.phoneNumber,
     };
     
     if (accountType === 'INDIVIDUAL') {
@@ -268,6 +272,20 @@ export default function OnboardingClient() {
                             </div>
                         )}
                         />
+                        <Controller
+                            name="phoneNumber"
+                            control={control}
+                            render={({ field }) => (
+                                <div className="space-y-2">
+                                    <Label htmlFor="phoneNumber">Phone Number</Label>
+                                    <div className="relative">
+                                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Input id="phoneNumber" type="tel" placeholder="e.g., 9876543210" className="pl-10" {...field} />
+                                    </div>
+                                    {errors.phoneNumber && <p className="text-sm text-destructive">{String(errors.phoneNumber.message)}</p>}
+                                </div>
+                            )}
+                        />
                          <Controller
                             name="dateOfBirth"
                             control={control}
@@ -295,6 +313,20 @@ export default function OnboardingClient() {
                             {errors.businessName && <p className="text-sm text-destructive">{String(errors.businessName.message)}</p>}
                             </div>
                         )}
+                        />
+                        <Controller
+                            name="phoneNumber"
+                            control={control}
+                            render={({ field }) => (
+                                <div className="space-y-2">
+                                    <Label htmlFor="phoneNumber">Business Phone Number</Label>
+                                     <div className="relative">
+                                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Input id="phoneNumber" type="tel" placeholder="e.g., 9876543210" className="pl-10" {...field} />
+                                    </div>
+                                    {errors.phoneNumber && <p className="text-sm text-destructive">{String(errors.phoneNumber.message)}</p>}
+                                </div>
+                            )}
                         />
                         <Controller
                         name="hasGst"
