@@ -315,20 +315,22 @@ export default function ReceivableDetailClient({ receivableId }: { receivableId:
           remainingAmount: 0,
       };
 
-      try {
-          await updateDoc(receivableRef, updatedData);
-          toast({ title: 'Bill Paid!', description: 'The bill has been marked as paid.'});
-      } catch (error) {
-          const permissionError = new FirestorePermissionError({
-              path: receivableRef.path,
-              operation: 'update',
-              requestResourceData: updatedData,
-          } satisfies SecurityRuleContext);
-          errorEmitter.emit('permission-error', permissionError);
-          toast({ title: 'Error', description: 'Failed to mark bill as paid. Please check permissions.', variant: 'destructive'});
-      } finally {
-          setIsPayingBill(false);
-      }
+      updateDoc(receivableRef, updatedData)
+        .then(() => {
+            toast({ title: 'Bill Paid!', description: 'The bill has been marked as paid.'});
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: receivableRef.path,
+                operation: 'update',
+                requestResourceData: updatedData,
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+            toast({ title: 'Error', description: 'Failed to mark bill as paid. Please check permissions.', variant: 'destructive'});
+        })
+        .finally(() => {
+            setIsPayingBill(false);
+        });
   };
   
   // If data is still loading, show the skeleton.
