@@ -70,6 +70,8 @@ export function LoginForm() {
   const [isPhoneLoading, setIsPhoneLoading] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const auth = getAuth();
 
 
   useEffect(() => {
@@ -100,6 +102,16 @@ export function LoginForm() {
     };
     handleEmailLinkSignIn();
   }, [router, toast]);
+  
+  // Effect to clean up reCAPTCHA widget when component unmounts or flow completes
+  useEffect(() => {
+    return () => {
+      if (recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current.clear();
+        recaptchaVerifierRef.current = null;
+      }
+    };
+  }, []);
 
 
   const emailPasswordForm = useForm<z.infer<typeof emailPasswordSchema>>({
@@ -156,22 +168,40 @@ export function LoginForm() {
   async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
     setIsPhoneLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
+
     try {
-        const auth = getAuth();
         if (!recaptchaContainerRef.current) {
             throw new Error("reCAPTCHA container not found.");
         }
         
-        const appVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'invisible'
-        });
-
+        // Ensure reCAPTCHA is initialized only once.
+        if (!recaptchaVerifierRef.current) {
+             recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+                'size': 'invisible',
+                'callback': () => {
+                    // reCAPTCHA solved, allow signInWithPhoneNumber.
+                },
+                'expired-callback': () => {
+                    // Response expired. Ask user to solve reCAPTCHA again.
+                    toast({ title: 'reCAPTCHA expired', description: 'Please try sending the code again.', variant: 'destructive' });
+                }
+            });
+        }
+       
+        const appVerifier = recaptchaVerifierRef.current;
         const result = await signInWithPhone(fullPhoneNumber, appVerifier);
+
         setConfirmationResult(result);
         toast({ title: 'OTP Sent', description: `Check your phone at ${fullPhoneNumber} for the code.` });
+
     } catch (error: any) {
         console.error("Phone sign-in error:", error);
         toast({ title: 'Phone Sign-In Failed', description: error.message, variant: 'destructive' });
+        // If there's an error, clear the verifier to allow a retry
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
+        }
     } finally {
         setIsPhoneLoading(false);
     }
@@ -186,6 +216,11 @@ export function LoginForm() {
     try {
         await confirmationResult.confirm(values.otp);
         router.push('/dashboard');
+        // Clean up on success
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
+        }
     } catch (error: any) {
         toast({ title: 'OTP Verification Failed', description: 'The code you entered is invalid. Please try again.', variant: 'destructive' });
     } finally {
