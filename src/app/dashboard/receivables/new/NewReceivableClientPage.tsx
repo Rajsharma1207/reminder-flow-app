@@ -151,55 +151,51 @@ export default function NewReceivableClientPage() {
                     return;
                 }
 
-                 try {
-                    const batch = writeBatch(firestore);
-                    
-                    const paymentRef = doc(collection(firestore, 'payments'));
-                    const newPaymentData = {
-                        receivableId: selectedReceivableForPayment.id,
-                        ownerUid: user.uid,
-                        amount: finalPaymentAmount,
-                        paymentDate: new Date().toISOString(),
-                        notes: `Payment made against invoice ${selectedReceivableForPayment.invoiceId}`,
-                        createdAt: serverTimestamp()
-                    };
-                    batch.set(paymentRef, newPaymentData);
+                const batch = writeBatch(firestore);
+                const paymentRef = doc(collection(firestore, 'payments'));
+                const newPaymentData = {
+                    receivableId: selectedReceivableForPayment.id,
+                    ownerUid: user.uid,
+                    amount: finalPaymentAmount,
+                    paymentDate: new Date().toISOString(),
+                    notes: `Payment made against invoice ${selectedReceivableForPayment.invoiceId}`,
+                    createdAt: serverTimestamp()
+                };
+                batch.set(paymentRef, newPaymentData);
 
-                    const receivableRef = doc(firestore, 'receivables', selectedReceivableForPayment.id);
-                    const newReceivedAmount = (selectedReceivableForPayment.receivedAmount || 0) + finalPaymentAmount;
-                    const newRemainingAmount = selectedReceivableForPayment.amount - newReceivedAmount;
+                const receivableRef = doc(firestore, 'receivables', selectedReceivableForPayment.id);
+                const newReceivedAmount = (selectedReceivableForPayment.receivedAmount || 0) + finalPaymentAmount;
+                const newRemainingAmount = selectedReceivableForPayment.amount - newReceivedAmount;
 
-                    let newStatus: Receivable['status'] = 'Partially Received';
-                    if (newRemainingAmount <= 0) {
-                        newStatus = 'Received';
-                    } else if (isPast(parseISO(selectedReceivableForPayment.dueDate))) {
-                        newStatus = 'Overdue';
-                    }
-                    
-                    const receivableUpdateData = {
-                        receivedAmount: newReceivedAmount,
-                        remainingAmount: newRemainingAmount,
-                        status: newStatus
-                    };
+                let newStatus: Receivable['status'] = 'Partially Received';
+                if (newRemainingAmount <= 0) {
+                    newStatus = 'Received';
+                } else if (isPast(parseISO(selectedReceivableForPayment.dueDate))) {
+                    newStatus = 'Overdue';
+                }
+                
+                const receivableUpdateData = {
+                    receivedAmount: newReceivedAmount,
+                    remainingAmount: newRemainingAmount,
+                    status: newStatus
+                };
 
-                    batch.update(receivableRef, receivableUpdateData);
-                    
-                    await batch.commit();
-
+                batch.update(receivableRef, receivableUpdateData);
+                
+                batch.commit().then(() => {
                     toast({ title: 'Payment Recorded!', description: `Payment of $${finalPaymentAmount.toLocaleString()} against invoice ${selectedReceivableForPayment.invoiceId} has been recorded.` });
                     router.push('/dashboard/receivables');
-
-                } catch (error: any) {
-                    console.error("Payment failed: ", error);
-                    toast({ title: 'Error', description: 'Failed to record payment.', variant: 'destructive' });
+                }).catch((serverError) => {
+                    console.error("Payment failed: ", serverError);
                     const permissionError = new FirestorePermissionError({
                         path: `batch-payment-for-${linkedReceivableId}`,
                         operation: 'update',
                     } satisfies SecurityRuleContext);
                     errorEmitter.emit('permission-error', permissionError);
-                } finally {
+                    toast({ title: 'Error', description: 'Failed to record payment.', variant: 'destructive' });
+                }).finally(() => {
                     setIsLoading(false);
-                }
+                });
 
             } else {
                  // Handle creating a new PAYABLE (Expense) and paying it immediately
@@ -208,9 +204,7 @@ export default function NewReceivableClientPage() {
                     setIsLoading(false);
                     return;
                 }
-                const billRef = doc(collection(firestore, 'receivables'));
-                const paymentForBillRef = doc(collection(firestore, 'payments'));
-
+                
                 const newBillData: Omit<Receivable, 'id'> = {
                     ownerUid: user.uid,
                     vendorId,
@@ -225,29 +219,32 @@ export default function NewReceivableClientPage() {
                     createdAt: serverTimestamp(),
                     type: 'PAYABLE',
                 };
-                 try {
-                    await runTransaction(firestore, async (transaction) => {
-                        // Create the bill document
-                        transaction.set(billRef, newBillData);
-                        // Create the corresponding payment document
-                        transaction.set(paymentForBillRef, {
-                            receivableId: billRef.id,
-                            ownerUid: user.uid,
-                            amount: Number(totalAmount),
-                            paymentDate: new Date().toISOString(),
-                            notes: `Expense recorded: ${notes || invoiceIdFromBill}`,
-                            createdAt: serverTimestamp()
-                        })
-                    });
+                
+                runTransaction(firestore, async (transaction) => {
+                    const billRef = doc(collection(firestore, 'receivables'));
+                    const paymentForBillRef = doc(collection(firestore, 'payments'));
+                    // Create the bill document
+                    transaction.set(billRef, newBillData);
+                    // Create the corresponding payment document
+                    transaction.set(paymentForBillRef, {
+                        receivableId: billRef.id,
+                        ownerUid: user.uid,
+                        amount: Number(totalAmount),
+                        paymentDate: new Date().toISOString(),
+                        notes: `Expense recorded: ${notes || invoiceIdFromBill}`,
+                        createdAt: serverTimestamp()
+                    })
+                }).then(() => {
                     toast({ title: 'Expense Recorded!', description: 'Your new business expense has been successfully recorded.' });
                     router.push('/dashboard/receivables');
-                } catch (error: any) {
-                    console.error("Transaction failed: ", error);
-                    toast({ title: 'Error', description: error.message || 'Failed to add expense.', variant: 'destructive' });
-                    errorEmitter.emit('permission-error', new FirestorePermissionError({ path: billRef.path, operation: 'create', requestResourceData: newBillData } satisfies SecurityRuleContext));
-                } finally {
+                }).catch((serverError) => {
+                    console.error("Transaction failed: ", serverError);
+                    const permissionError = new FirestorePermissionError({ path: 'receivables', operation: 'create', requestResourceData: newBillData });
+                    errorEmitter.emit('permission-error', permissionError);
+                    toast({ title: 'Error', description: serverError.message || 'Failed to add expense.', variant: 'destructive' });
+                }).finally(() => {
                     setIsLoading(false);
-                }
+                });
             }
 
         } else {
@@ -264,106 +261,108 @@ export default function NewReceivableClientPage() {
                 return;
             }
 
-            try {
-                await runTransaction(firestore, async (transaction) => {
-                    const finalAmount = Number(totalAmount);
-                    
-                    const userProfileRef = doc(firestore, 'users', user.uid);
-                    const userProfileSnap = await transaction.get(userProfileRef);
-                    if (!userProfileSnap.exists()) {
-                        throw new Error("User profile not found. Cannot generate invoice number.");
+            let newTransactionData: Omit<Receivable, 'id'>;
+
+            runTransaction(firestore, async (transaction) => {
+                const finalAmount = Number(totalAmount);
+                
+                const userProfileRef = doc(firestore, 'users', user.uid);
+                const userProfileSnap = await transaction.get(userProfileRef);
+                if (!userProfileSnap.exists()) {
+                    throw new Error("User profile not found. Cannot generate invoice number.");
+                }
+                const userProfileData = userProfileSnap.data() as UserProfile;
+                const lastInvoiceNumber = userProfileData.lastInvoiceNumber || 0;
+                const nextInvoiceNumber = lastInvoiceNumber + 1;
+                const newInvoiceId = `INV-${String(nextInvoiceNumber).padStart(3, '0')}`;
+                
+                transaction.update(userProfileRef, { lastInvoiceNumber: nextInvoiceNumber });
+
+                const receivableRef = doc(collection(firestore, 'receivables'));
+
+                if (receivableMode === 'RECEIPT') {
+                    newTransactionData = {
+                        ownerUid: user.uid,
+                        vendorId,
+                        invoiceId: newInvoiceId,
+                        amount: finalAmount,
+                        receivedAmount: finalAmount,
+                        remainingAmount: 0,
+                        dueDate: dueDate.toISOString(),
+                        incomeType: category as Receivable['incomeType'],
+                        notes,
+                        status: 'Received',
+                        createdAt: serverTimestamp(),
+                        type: 'RECEIVABLE',
+                    };
+                    transaction.set(receivableRef, newTransactionData);
+
+                    // Also create the payment document for the receipt
+                    const paymentRef = doc(collection(firestore, 'payments'));
+                    transaction.set(paymentRef, {
+                        receivableId: receivableRef.id,
+                        ownerUid: user.uid,
+                        amount: finalAmount,
+                        paymentDate: dueDate.toISOString(),
+                        notes: 'Payment recorded at time of receipt creation.',
+                        createdAt: serverTimestamp()
+                    });
+
+                } else { // Accrued Income
+                    const finalPaid = isPartial ? Number(amountPaid) : 0;
+                    if (finalPaid > finalAmount) {
+                        throw new Error('Initial payment cannot be greater than the total amount.');
                     }
-                    const userProfileData = userProfileSnap.data() as UserProfile;
-                    const lastInvoiceNumber = userProfileData.lastInvoiceNumber || 0;
-                    const nextInvoiceNumber = lastInvoiceNumber + 1;
-                    const newInvoiceId = `INV-${String(nextInvoiceNumber).padStart(3, '0')}`;
-                    
-                    transaction.update(userProfileRef, { lastInvoiceNumber: nextInvoiceNumber });
+                    const finalRemaining = finalAmount - finalPaid;
 
-                    const receivableRef = doc(collection(firestore, 'receivables'));
+                    let status: Receivable['status'] = 'Pending';
+                    if (finalRemaining <= 0) status = 'Received';
+                    else if (finalPaid > 0) status = 'Partially Received';
+                    else if (isPast(dueDate)) status = 'Overdue';
 
-                    let newTransactionData: Omit<Receivable, 'id'>;
+                    newTransactionData = {
+                        ownerUid: user.uid,
+                        vendorId,
+                        invoiceId: newInvoiceId,
+                        amount: finalAmount,
+                        receivedAmount: finalPaid,
+                        remainingAmount: finalRemaining,
+                        dueDate: dueDate.toISOString(),
+                        incomeType: category as Receivable['incomeType'],
+                        notes,
+                        status,
+                        createdAt: serverTimestamp(),
+                        type: 'RECEIVABLE',
+                    };
+                    transaction.set(receivableRef, newTransactionData);
 
-                    if (receivableMode === 'RECEIPT') {
-                        newTransactionData = {
-                            ownerUid: user.uid,
-                            vendorId,
-                            invoiceId: newInvoiceId,
-                            amount: finalAmount,
-                            receivedAmount: finalAmount,
-                            remainingAmount: 0,
-                            dueDate: dueDate.toISOString(),
-                            incomeType: category as Receivable['incomeType'],
-                            notes,
-                            status: 'Received',
-                            createdAt: serverTimestamp(),
-                            type: 'RECEIVABLE',
-                        };
-                        transaction.set(receivableRef, newTransactionData);
-
-                        // Also create the payment document for the receipt
+                    if (finalPaid > 0) {
                         const paymentRef = doc(collection(firestore, 'payments'));
                         transaction.set(paymentRef, {
                             receivableId: receivableRef.id,
                             ownerUid: user.uid,
-                            amount: finalAmount,
-                            paymentDate: dueDate.toISOString(),
-                            notes: 'Payment recorded at time of receipt creation.',
+                            amount: finalPaid,
+                            paymentDate: new Date().toISOString(),
+                            notes: 'Initial payment recorded at time of invoice creation.',
                             createdAt: serverTimestamp()
                         });
-
-                    } else { // Accrued Income
-                        const finalPaid = isPartial ? Number(amountPaid) : 0;
-                        if (finalPaid > finalAmount) {
-                            throw new Error('Initial payment cannot be greater than the total amount.');
-                        }
-                        const finalRemaining = finalAmount - finalPaid;
-
-                        let status: Receivable['status'] = 'Pending';
-                        if (finalRemaining <= 0) status = 'Received';
-                        else if (finalPaid > 0) status = 'Partially Received';
-                        else if (isPast(dueDate)) status = 'Overdue';
-
-                        newTransactionData = {
-                            ownerUid: user.uid,
-                            vendorId,
-                            invoiceId: newInvoiceId,
-                            amount: finalAmount,
-                            receivedAmount: finalPaid,
-                            remainingAmount: finalRemaining,
-                            dueDate: dueDate.toISOString(),
-                            incomeType: category as Receivable['incomeType'],
-                            notes,
-                            status,
-                            createdAt: serverTimestamp(),
-                            type: 'RECEIVABLE',
-                        };
-                        transaction.set(receivableRef, newTransactionData);
-
-                        if (finalPaid > 0) {
-                            const paymentRef = doc(collection(firestore, 'payments'));
-                            transaction.set(paymentRef, {
-                                receivableId: receivableRef.id,
-                                ownerUid: user.uid,
-                                amount: finalPaid,
-                                paymentDate: new Date().toISOString(),
-                                notes: 'Initial payment recorded at time of invoice creation.',
-                                createdAt: serverTimestamp()
-                            });
-                        }
                     }
-                });
-
+                }
+            }).then(() => {
                 toast({ title: 'Transaction Recorded!', description: 'Your new transaction has been successfully recorded.' });
                 router.push('/dashboard/receivables');
-
-            } catch (error: any) {
-                console.error("Transaction failed: ", error);
-                toast({ title: 'Error', description: error.message || 'Failed to add transaction. Please check permissions.', variant: 'destructive' });
-                errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'receivables-transaction', operation: 'create' } satisfies SecurityRuleContext));
-            } finally {
+            }).catch((serverError: any) => {
+                console.error("Transaction failed: ", serverError);
+                const permissionError = new FirestorePermissionError({
+                    path: 'receivables-transaction',
+                    operation: 'create',
+                    requestResourceData: newTransactionData
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ title: 'Error', description: serverError.message || 'Failed to add transaction.', variant: 'destructive' });
+            }).finally(() => {
                 setIsLoading(false);
-            }
+            });
         }
     };
     
@@ -658,3 +657,5 @@ export default function NewReceivableClientPage() {
         </form>
     );
 }
+
+    
