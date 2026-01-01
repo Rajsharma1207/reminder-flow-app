@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -21,15 +21,19 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import {
-    signInWithEmail,
-    signInWithGoogle,
-    sendSignInLink,
-    isSignInWithEmailLink,
-    signInWithEmailLink,
+  signInWithEmail,
+  signInWithGoogle,
+  sendSignInLink,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
+  signInWithPhone,
+  RecaptchaVerifier,
+  getAuth,
 } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { ConfirmationResult } from 'firebase/auth';
 
 const emailPasswordSchema = z.object({
   email: z.string().email({
@@ -46,6 +50,15 @@ const emailLinkSchema = z.object({
     })
 });
 
+const phoneSchema = z.object({
+    phoneNumber: z.string().regex(/^\+?[1-9]\d{1,14}$/, 'Please enter a valid phone number with country code.'),
+});
+
+const otpSchema = z.object({
+    otp: z.string().length(6, 'OTP must be 6 digits.'),
+})
+
+
 export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
@@ -53,6 +66,12 @@ export function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   
+  // Phone Auth State
+  const [isPhoneLoading, setIsPhoneLoading] = useState(false);
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
+
+
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
         if (typeof window === 'undefined') return;
@@ -92,6 +111,16 @@ export function LoginForm() {
     resolver: zodResolver(emailLinkSchema),
     defaultValues: { email: '' },
   });
+
+  const phoneForm = useForm<z.infer<typeof phoneSchema>>({
+    resolver: zodResolver(phoneSchema),
+    defaultValues: { phoneNumber: '' },
+  });
+  
+  const otpForm = useForm<z.infer<typeof otpSchema>>({
+    resolver: zodResolver(otpSchema),
+    defaultValues: { otp: '' },
+  });
   
   async function onEmailPasswordSubmit(values: z.infer<typeof emailPasswordSchema>) {
     setIsLoading(true);
@@ -121,6 +150,47 @@ export function LoginForm() {
          toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
     } finally {
         setIsLoading(false);
+    }
+  }
+  
+  async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
+    setIsPhoneLoading(true);
+    try {
+        const auth = getAuth();
+        // Critical: Ensure the container exists and is visible.
+        if (!recaptchaContainerRef.current) {
+            throw new Error("reCAPTCHA container not found.");
+        }
+        
+        // Create a new verifier instance on each submission attempt.
+        const appVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'invisible'
+        });
+
+        const result = await signInWithPhone(values.phoneNumber, appVerifier);
+        setConfirmationResult(result);
+        toast({ title: 'OTP Sent', description: 'Check your phone for the verification code.' });
+    } catch (error: any) {
+        console.error("Phone sign-in error:", error);
+        toast({ title: 'Phone Sign-In Failed', description: error.message, variant: 'destructive' });
+    } finally {
+        setIsPhoneLoading(false);
+    }
+  }
+
+  async function onOtpSubmit(values: z.infer<typeof otpSchema>) {
+    if (!confirmationResult) {
+        toast({ title: 'Error', description: 'Please request an OTP first.', variant: 'destructive' });
+        return;
+    }
+    setIsPhoneLoading(true);
+    try {
+        await confirmationResult.confirm(values.otp);
+        router.push('/dashboard');
+    } catch (error: any) {
+        toast({ title: 'OTP Verification Failed', description: 'The code you entered is invalid. Please try again.', variant: 'destructive' });
+    } finally {
+        setIsPhoneLoading(false);
     }
   }
   
@@ -158,9 +228,10 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="password">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="password">Password</TabsTrigger>
                 <TabsTrigger value="link">Magic Link</TabsTrigger>
+                <TabsTrigger value="phone">Phone</TabsTrigger>
             </TabsList>
             <TabsContent value="password">
                 <Form {...emailPasswordForm}>
@@ -224,6 +295,55 @@ export function LoginForm() {
                     </form>
                  </Form>
             </TabsContent>
+            <TabsContent value="phone">
+                 {!confirmationResult ? (
+                    <Form {...phoneForm}>
+                        <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
+                            <FormField
+                            control={phoneForm.control}
+                            name="phoneNumber"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Phone Number</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="+1 1234567890" {...field} disabled={isPhoneLoading}/>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            {/* The reCAPTCHA widget will be rendered here */}
+                            <div ref={recaptchaContainerRef}></div>
+                            <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
+                                {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Send Verification Code
+                            </Button>
+                        </form>
+                    </Form>
+                 ) : (
+                    <Form {...otpForm}>
+                         <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-6 pt-4">
+                            <FormField
+                            control={otpForm.control}
+                            name="otp"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Verification Code</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="123456" {...field} disabled={isPhoneLoading}/>
+                                </FormControl>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                            />
+                            <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
+                                {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Verify & Sign In
+                            </Button>
+                        </form>
+                    </Form>
+                 )}
+            </TabsContent>
         </Tabs>
         
         <div className="relative my-6">
@@ -251,3 +371,5 @@ export function LoginForm() {
     </Card>
   );
 }
+
+    

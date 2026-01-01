@@ -13,6 +13,9 @@ import {
   sendSignInLinkToEmail,
   isSignInWithEmailLink as isFirebaseSignInWithEmailLink,
   signInWithEmailLink as firebaseSignInWithEmailLink,
+  signInWithPhoneNumber,
+  RecaptchaVerifier,
+  type ConfirmationResult,
   type User,
 } from 'firebase/auth';
 import {
@@ -179,6 +182,13 @@ export const signInWithGoogle = async () => {
     }
 }
 
+/* ---------------- PHONE AUTH ---------------- */
+
+export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
+    const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+    return confirmationResult;
+}
+
 /* ---------------- COMMON ---------------- */
 export const signOutUser = () => {
   return signOut(auth);
@@ -192,5 +202,11 @@ export const onAuthChange = (callback: (user: User | null) => void) => {
 declare global {
   interface Window {
     displayNameForPhoneAuth?: string;
+    recaptchaEnterprise?: boolean;
+    grecaptcha?: any;
   }
 }
+export { RecaptchaVerifier, getAuth };
+export type { ConfirmationResult, User };
+
+    
