@@ -154,6 +154,7 @@ export function LoginForm() {
 
   const codeForm = useForm<z.infer<typeof codeSchema>>({
     resolver: zodResolver(codeSchema),
+    defaultValues: { code: '' },
   });
 
 
@@ -425,5 +426,3 @@ export function LoginForm() {
     </Card>
   );
 }
-
-    
