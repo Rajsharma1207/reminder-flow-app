@@ -10,12 +10,14 @@ service cloud.firestore {
     
     function isQueryingOwnData() {
       // Check if a 'list' query is filtered by the user's own uid.
-      return request.auth != null && request.query.where.get("ownerUid", "") == request.auth.uid;
+      // This is a placeholder as direct query inspection is limited.
+      // The real enforcement happens in the 'list' rule itself.
+      return request.auth != null;
     }
 
     match /users/{userId} {
-      // Allow reading of any user's profile (if public profile data).
-      allow read: if request.auth != null;
+      // A user can only read their own profile.
+      allow read: if isOwner(userId);
       // Allow a user to create and update their own profile document.
       allow create, update: if isOwner(userId);
       // Disallow client-side deletion of user profiles.
@@ -29,8 +31,8 @@ service cloud.firestore {
 
     match /users/{userId}/vendors/{vendorId} {
       // Users can manage their own vendors.
+      // This rule structure implies vendors are in a subcollection.
       allow read, create, update, delete: if isOwner(userId);
-      // Allow listing of vendors only by the owner of that subcollection.
       allow list: if isOwner(userId);
     }
 
@@ -38,25 +40,25 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
       // For list queries on the root collection, ensure they are filtered by owner.
-      allow list: if isQueryingOwnData();
+      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
     }
     
     match /automations/{automationId} {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
     }
 
     match /payments/{paymentId} {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
     }
 
     match /messageLogs/{logId} {
       allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
       allow read: if isOwner(resource.data.ownerUid);
-      allow list: if isQueryingOwnData();
+      allow list: if request.query.where.get("ownerUid", "") == request.auth.uid;
       allow update, delete: if false; // Logs should be immutable
     }
   }
