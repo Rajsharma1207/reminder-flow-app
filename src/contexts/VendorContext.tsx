@@ -70,10 +70,8 @@ export function VendorProvider({ children }: { children: ReactNode }) {
       gstStatus: 'Unregistered' as const,
     };
     
-    try {
-        const docRef = await addDoc(vendorsRef, newVendorData);
-        return docRef.id;
-    } catch(serverError) {
+    // Use .catch() for error handling to emit a detailed error
+    const docRef = await addDoc(vendorsRef, newVendorData).catch((serverError) => {
         const permissionError = new FirestorePermissionError({
             path: vendorsRef.path,
             operation: 'create',
@@ -81,7 +79,8 @@ export function VendorProvider({ children }: { children: ReactNode }) {
         } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
         throw serverError; // Re-throw to be caught by the calling UI
-    }
+    });
+    return docRef.id;
   };
   
   const deleteVendor = async (vendorId: string) => {

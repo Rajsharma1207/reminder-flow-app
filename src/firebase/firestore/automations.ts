@@ -22,7 +22,7 @@ type AutomationData = Omit<Automation, 'id' | 'ownerUid' | 'createdAt' | 'status
  * @param userId - The ID of the user creating the automation.
  * @param automationData - The data for the new automation template.
  */
-export async function createAutomation(
+export function createAutomation(
   firestore: Firestore,
   userId: string,
   automationData: AutomationData
@@ -32,7 +32,11 @@ export async function createAutomation(
     // Convert Date objects to ISO strings for Firestore
     const scheduleForDb = {
         ...automationData.schedule,
-        startDate: automationData.schedule.startDate ? (automationData.schedule.startDate as Date).toISOString() : new Date().toISOString(),
+        startDate: automationData.schedule.startDate
+            ? (automationData.schedule.startDate instanceof Date
+                ? automationData.schedule.startDate.toISOString()
+                : automationData.schedule.startDate)
+            : new Date().toISOString(),
     };
 
     const dataToSave = {
