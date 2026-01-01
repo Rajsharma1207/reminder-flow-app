@@ -204,22 +204,16 @@ export function LoginForm() {
   async function onGoogleSubmit() {
     setIsGoogleLoading(true);
     try {
+      // Use signInWithRedirect to avoid popup blockers.
       await signInWithGoogle();
-      // Successful sign-in is handled by the auth state listener
+      // The user will be redirected to Google and then back to the app.
+      // The onAuthStateChanged listener will handle the successful sign-in.
     } catch (error: any) {
-      // Don't show an error toast if the user simply closed the popup
-      if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
-        console.log('Google sign-in popup closed by user.');
-        setIsGoogleLoading(false);
-        return;
-      }
       toast({
         title: 'Google Sign-In Failed',
-        description:
-          error.message || 'Could not sign in with Google. Please try again.',
+        description: error.message || 'Could not sign in with Google. Please try again.',
         variant: 'destructive',
       });
-    } finally {
       setIsGoogleLoading(false);
     }
   }

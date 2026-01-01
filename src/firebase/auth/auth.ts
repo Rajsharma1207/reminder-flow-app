@@ -17,6 +17,8 @@ import {
   RecaptchaVerifier,
   type ConfirmationResult,
   type User,
+  signInWithRedirect,
+  getRedirectResult,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -154,19 +156,32 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 /* ---------------- GOOGLE AUTH ---------------- */
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    const result = await signInWithPopup(auth, provider);
-    const user = result.user;
-
-    await createUserProfile({
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      providerId: result.providerId,
-    });
-    
-    return result;
+    // Use signInWithRedirect to avoid issues with popup blockers.
+    await signInWithRedirect(auth, provider);
 }
+
+// Add a new function to handle the result of the redirect
+export const handleGoogleRedirectResult = async () => {
+    try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+            const user = result.user;
+            await createUserProfile({
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName,
+                photoURL: user.photoURL,
+                providerId: result.providerId,
+            });
+            return user;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting Google redirect result:", error);
+        return null;
+    }
+}
+
 
 
 /* ---------------- PHONE AUTH ---------------- */
