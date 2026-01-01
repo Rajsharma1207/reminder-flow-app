@@ -8,10 +8,9 @@ function isOwner(ownerUid) {
 
 // Helper function to check if a query is properly filtered by owner.
 function isQueryingOwnData() {
-    return request.query.where.size() == 1 &&
-           request.query.where[0].field == "ownerUid" &&
-           request.query.where[0].op == "==" &&
-           request.query.where[0].value == request.auth.uid;
+    return request.auth != null &&
+           'ownerUid' in request.query.where &&
+           request.query.where.ownerUid == request.auth.uid;
 }
 
 service cloud.firestore {
@@ -41,7 +40,7 @@ service cloud.firestore {
     match /receivables/{receivableId} {
       allow create: if request.auth != null;
       allow read, update, delete: if isOwner(resource.data.ownerUid);
-      allow list: if request.auth != null && isQueryingOwnData();
+      allow list: if isQueryingOwnData();
     }
     
     // Users can create automations.
@@ -50,7 +49,7 @@ service cloud.firestore {
     match /automations/{automationId} {
         allow create: if request.auth != null;
         allow read, update, delete: if isOwner(resource.data.ownerUid);
-        allow list: if request.auth != null && isQueryingOwnData();
+        allow list: if isQueryingOwnData();
     }
 
     // Users can create payments.
@@ -59,7 +58,7 @@ service cloud.firestore {
     match /payments/{paymentId} {
         allow create: if request.auth != null;
         allow read, update, delete: if isOwner(resource.data.ownerUid);
-        allow list: if request.auth != null && isQueryingOwnData();
+        allow list: if isQueryingOwnData();
     }
 
     // Users can create message logs.
@@ -68,7 +67,7 @@ service cloud.firestore {
     match /messageLogs/{logId} {
       allow create: if request.auth != null;
       allow read: if isOwner(resource.data.ownerUid);
-      allow list: if request.auth != null && isQueryingOwnData();
+      allow list: if isQueryingOwnData();
       allow update, delete: if false; // Logs should be immutable
     }
   }
