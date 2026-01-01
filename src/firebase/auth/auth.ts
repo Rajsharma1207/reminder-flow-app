@@ -209,14 +209,14 @@ export const getRecaptchaVerifier = (container: HTMLElement): RecaptchaVerifier 
   if (typeof window === 'undefined') {
     throw new Error("reCAPTCHA can only be initialized on the client.");
   }
+
+  // Set the window property to signal enterprise reCAPTCHA usage.
+  (window as any).recaptchaEnterprise = true;
   
   // Clear any previous verifier instance
   if (window.recaptchaVerifier) {
       window.recaptchaVerifier.clear();
   }
-
-  // Set the window property to signal enterprise reCAPTCHA usage.
-  (window as any).recaptchaEnterprise = true;
 
   const verifier = new RecaptchaVerifier(auth, container, {
     'size': 'invisible'

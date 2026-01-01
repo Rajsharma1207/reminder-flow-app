@@ -28,13 +28,13 @@ import {
     signInWithEmailLink,
     signInWithPhone,
     createUserProfile,
-    getRecaptchaVerifier,
     handleGoogleRedirectResult,
+    getRecaptchaVerifier,
 } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { type ConfirmationResult, type RecaptchaVerifier } from 'firebase/auth';
+import { type ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
 
 const emailPasswordSchema = z.object({
   email: z.string().email({
@@ -63,6 +63,12 @@ const codeSchema = z.object({
     }),
 });
 
+declare global {
+  interface Window {
+    grecaptcha: any;
+  }
+}
+
 
 export function LoginForm() {
   const router = useRouter();
@@ -77,16 +83,6 @@ export function LoginForm() {
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-
-  useEffect(() => {
-    // This effect ensures the reCAPTCHA verifier is created only when the phone tab is active and the container exists.
-    if (activeTab === 'phone' && recaptchaContainerRef.current) {
-        if (!recaptchaVerifierRef.current) {
-            recaptchaVerifierRef.current = getRecaptchaVerifier(recaptchaContainerRef.current);
-        }
-    }
-  }, [activeTab]);
 
 
   useEffect(() => {
@@ -174,23 +170,25 @@ export function LoginForm() {
   async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
     setIsLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
-    
-    if (!recaptchaVerifierRef.current) {
-        toast({ title: 'Sign In Failed', description: 'reCAPTCHA verifier not initialized. Please try again.', variant: 'destructive'});
+
+    if (!recaptchaContainerRef.current) {
+        toast({ title: 'Sign In Failed', description: 'reCAPTCHA container not found. Please refresh and try again.', variant: 'destructive'});
         setIsLoading(false);
         return;
     }
 
     try {
-      const appVerifier = recaptchaVerifierRef.current;
+      const appVerifier = getRecaptchaVerifier(recaptchaContainerRef.current);
+      // This will render the invisible reCAPTCHA and get the token
+      await appVerifier.verify(); 
+
       const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
       setConfirmationResult(confirmation);
       setIsCodeSent(true);
       toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
-    } catch (error: any)
-{
+    } catch (error: any) {
       console.error("Phone sign-in error:", error);
-      toast({ title: 'Sign In Failed', description: "Could not send verification code. Please ensure the phone number is correct and try again. This can also happen if the reCAPTCHA verifier fails to load.", variant: 'destructive' });
+      toast({ title: 'Sign In Failed', description: error.message || "Could not send verification code.", variant: 'destructive' });
     } finally {
       setIsLoading(false);
     }
@@ -233,9 +231,9 @@ export function LoginForm() {
         description: error.message || 'Could not sign in with Google. Please try again.',
         variant: 'destructive',
       });
-      setIsGoogleLoading(false);
+    } finally {
+        setIsGoogleLoading(false);
     }
-    // Don't set loading to false here, the redirect will handle it.
   }
 
   if (typeof window !== 'undefined' && isSignInWithEmailLink(window.location.href)) {
@@ -331,7 +329,7 @@ export function LoginForm() {
                 </Tabs>
             </TabsContent>
             <TabsContent value="phone">
-                 <div ref={recaptchaContainerRef}></div>
+                 <div id="recaptcha-container" ref={recaptchaContainerRef}></div>
                  {!isCodeSent ? (
                      <Form {...phoneForm} key="phone-form">
                         <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
