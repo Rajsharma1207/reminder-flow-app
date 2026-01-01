@@ -117,7 +117,7 @@ export function VendorProvider({ children }: { children: ReactNode }) {
             }
             
             for (const chunk of paymentChunks) {
-                const paymentsQuery = query(collection(firestore, 'payments'), where('receivableId', 'in', chunk));
+                const paymentsQuery = query(collection(firestore, 'payments'), where('receivableId', 'in', chunk), where('ownerUid', '==', user.uid));
                 const paymentsSnapshot = await getDocs(paymentsQuery);
                 paymentsSnapshot.forEach(paymentDoc => {
                     batch.delete(paymentDoc.ref);
