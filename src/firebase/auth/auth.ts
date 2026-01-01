@@ -161,17 +161,21 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 /* ---------------- GOOGLE AUTH ---------------- */
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    const result = await signInWithPopup(auth, provider);
-    const user = result.user;
-     // Ensure the profile is created, which is critical after a redirect.
-    await createUserProfile({
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        photoURL: user.photoURL,
-        providerId: result.providerId,
-    });
-    return user;
+    try {
+        const result = await signInWithPopup(auth, provider);
+        const user = result.user;
+        await createUserProfile({
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            photoURL: user.photoURL,
+            providerId: result.providerId,
+        });
+        return user;
+    } catch (error) {
+        console.error("Error during Google sign-in:", error);
+        throw error;
+    }
 }
 
 // Add a new function to handle the result of the redirect
@@ -200,22 +204,21 @@ export const handleGoogleRedirectResult = async () => {
 
 
 /* ---------------- PHONE AUTH ---------------- */
-export const getRecaptchaVerifier = (): RecaptchaVerifier => {
+export const getRecaptchaVerifier = (container: HTMLElement): RecaptchaVerifier => {
   // Ensure this function is only called on the client
   if (typeof window === 'undefined') {
     throw new Error("reCAPTCHA can only be initialized on the client.");
   }
+  
+  // Clear any previous verifier instance
+  if (window.recaptchaVerifier) {
+      window.recaptchaVerifier.clear();
+  }
 
   // Set the window property to signal enterprise reCAPTCHA usage.
-  // This is the critical fix.
   (window as any).recaptchaEnterprise = true;
 
-  // If the verifier already exists, return it.
-  if (window.recaptchaVerifier) {
-    return window.recaptchaVerifier;
-  }
-  // Otherwise, create a new one.
-  const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+  const verifier = new RecaptchaVerifier(auth, container, {
     'size': 'invisible'
   });
   window.recaptchaVerifier = verifier;

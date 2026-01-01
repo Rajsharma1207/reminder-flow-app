@@ -76,6 +76,19 @@ export function LoginForm() {
   const [isCodeSent, setIsCodeSent] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   
+  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+
+  useEffect(() => {
+    // This effect ensures the reCAPTCHA verifier is created only when the phone tab is active and the container exists.
+    if (activeTab === 'phone' && recaptchaContainerRef.current) {
+        if (!recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current = getRecaptchaVerifier(recaptchaContainerRef.current);
+        }
+    }
+  }, [activeTab]);
+
+
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
         if (typeof window === 'undefined') return;
@@ -161,8 +174,15 @@ export function LoginForm() {
   async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
     setIsLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
+    
+    if (!recaptchaVerifierRef.current) {
+        toast({ title: 'Sign In Failed', description: 'reCAPTCHA verifier not initialized. Please try again.', variant: 'destructive'});
+        setIsLoading(false);
+        return;
+    }
+
     try {
-      const appVerifier = getRecaptchaVerifier();
+      const appVerifier = recaptchaVerifierRef.current;
       const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
       setConfirmationResult(confirmation);
       setIsCodeSent(true);
@@ -207,16 +227,15 @@ export function LoginForm() {
     setIsGoogleLoading(true);
     try {
       await signInWithGoogle();
-      router.push('/dashboard');
     } catch (error: any) {
       toast({
         title: 'Google Sign-In Failed',
         description: error.message || 'Could not sign in with Google. Please try again.',
         variant: 'destructive',
       });
-    } finally {
       setIsGoogleLoading(false);
     }
+    // Don't set loading to false here, the redirect will handle it.
   }
 
   if (typeof window !== 'undefined' && isSignInWithEmailLink(window.location.href)) {
@@ -236,8 +255,6 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
-        {/* This div is now used for the reCAPTCHA */}
-        <div id="recaptcha-container"></div>
         <Tabs defaultValue="email" className="w-full" onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="email">Email</TabsTrigger>
@@ -314,6 +331,7 @@ export function LoginForm() {
                 </Tabs>
             </TabsContent>
             <TabsContent value="phone">
+                 <div ref={recaptchaContainerRef}></div>
                  {!isCodeSent ? (
                      <Form {...phoneForm} key="phone-form">
                         <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-6 pt-4">
