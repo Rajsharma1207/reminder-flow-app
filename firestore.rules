@@ -8,9 +8,12 @@ function isOwner(ownerUid) {
 
 // Helper function to check if a query is properly filtered by owner.
 function isQueryingOwnData() {
-    return request.auth != null &&
-           'ownerUid' in request.query.where &&
-           request.query.where.ownerUid == request.auth.uid;
+  // Ensure the query is for the user's own data.
+  // The 'ownerUid' must be the first and only where clause for this to be simple and secure.
+  return request.auth != null &&
+         request.query.limit <= 30 && // Add a reasonable limit to all list queries
+         request.query.where.size() == 1 &&
+         request.query.where.ownerUid == request.auth.uid;
 }
 
 service cloud.firestore {
@@ -30,6 +33,7 @@ service cloud.firestore {
     }
 
     // Users can only manage vendors that belong to them.
+    // Listing is not typically required directly on this subcollection from the root.
     match /users/{userId}/vendors/{vendorId} {
       allow read, write: if isOwner(userId);
     }
@@ -47,18 +51,18 @@ service cloud.firestore {
     // They can only read, update, or delete their own automations.
     // Listing is allowed only when querying by their own ownerUid.
     match /automations/{automationId} {
-        allow create: if request.auth != null;
-        allow read, update, delete: if isOwner(resource.data.ownerUid);
-        allow list: if isQueryingOwnData();
+      allow create: if request.auth != null;
+      allow read, update, delete: if isOwner(resource.data.ownerUid);
+      allow list: if isQueryingOwnData();
     }
 
     // Users can create payments.
     // They can only read, update, or delete their own payments.
     // Listing is allowed only when querying by their own ownerUid.
     match /payments/{paymentId} {
-        allow create: if request.auth != null;
-        allow read, update, delete: if isOwner(resource.data.ownerUid);
-        allow list: if isQueryingOwnData();
+      allow create: if request.auth != null;
+      allow read, update, delete: if isOwner(resource.data.ownerUid);
+      allow list: if isQueryingOwnData();
     }
 
     // Users can create message logs.
