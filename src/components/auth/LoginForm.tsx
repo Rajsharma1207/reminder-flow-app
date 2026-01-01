@@ -28,13 +28,12 @@ import {
     signInWithEmailLink,
     signInWithPhone,
     createUserProfile,
+    getRecaptchaVerifier,
 } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { type ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
+import { type ConfirmationResult, type RecaptchaVerifier } from 'firebase/auth';
 
 const emailPasswordSchema = z.object({
   email: z.string().email({
@@ -67,7 +66,6 @@ const codeSchema = z.object({
 export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
-  const auth = getAuth(firebaseApp);
   
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -76,36 +74,6 @@ export function LoginForm() {
   // Phone Auth State
   const [isCodeSent, setIsCodeSent] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
-  const isRecaptchaReady = useRef(false);
-
-  // We need a visible element for the invisible reCAPTCHA to bind to.
-  const recaptchaContainerRef = useRef<HTMLDivElement>(null);
-
-  const setupRecaptcha = useCallback(() => {
-    if (recaptchaVerifierRef.current || !recaptchaContainerRef.current) return;
-    
-    recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-        'size': 'invisible',
-        'callback': (response: any) => {
-            console.log("reCAPTCHA solved, proceeding with phone sign-in.");
-            isRecaptchaReady.current = true;
-        },
-        'expired-callback': () => {
-            console.log("reCAPTCHA expired, please solve it again.");
-            isRecaptchaReady.current = false;
-        }
-    });
-    recaptchaVerifierRef.current.render();
-  }, [auth]);
-
-  useEffect(() => {
-    if (activeTab === 'phone') {
-        // Delay setup to ensure the container is in the DOM
-        const timeoutId = setTimeout(setupRecaptcha, 100);
-        return () => clearTimeout(timeoutId);
-    }
-  }, [activeTab, setupRecaptcha]);
   
   useEffect(() => {
     const handleEmailLinkSignIn = async () => {
@@ -193,10 +161,8 @@ export function LoginForm() {
     setIsLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
     try {
-      if (!recaptchaVerifierRef.current) {
-          throw new Error("reCAPTCHA verifier not initialized. Please wait for it to load.");
-      }
-      const confirmation = await signInWithPhone(fullPhoneNumber, recaptchaVerifierRef.current);
+      const appVerifier = getRecaptchaVerifier();
+      const confirmation = await signInWithPhone(fullPhoneNumber, appVerifier);
       setConfirmationResult(confirmation);
       setIsCodeSent(true);
       toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
@@ -274,8 +240,8 @@ export function LoginForm() {
         <CardDescription>Enter your credentials to access your account</CardDescription>
       </CardHeader>
       <CardContent>
-        {/* This div is now used for the invisible reCAPTCHA */}
-        <div ref={recaptchaContainerRef}></div>
+        {/* This div is now used for the reCAPTCHA */}
+        <div id="recaptcha-container"></div>
         <Tabs defaultValue="email" className="w-full" onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="email">Email</TabsTrigger>

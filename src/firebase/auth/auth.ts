@@ -180,6 +180,18 @@ export const signInWithGoogle = async () => {
 
 
 /* ---------------- PHONE AUTH ---------------- */
+export const getRecaptchaVerifier = (): RecaptchaVerifier => {
+  if (window.recaptchaVerifier) {
+    return window.recaptchaVerifier;
+  }
+  const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+    'size': 'invisible'
+  });
+  window.recaptchaVerifier = verifier;
+  return verifier;
+}
+
+
 export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
     const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
     return confirmationResult;
