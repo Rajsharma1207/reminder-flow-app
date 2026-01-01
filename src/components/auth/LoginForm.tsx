@@ -210,6 +210,7 @@ export function LoginForm() {
       // Don't show an error toast if the user simply closed the popup
       if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
         console.log('Google sign-in popup closed by user.');
+        setIsGoogleLoading(false);
         return;
       }
       toast({

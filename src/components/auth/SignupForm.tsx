@@ -58,7 +58,7 @@ export function SignupForm() {
         window.localStorage.setItem('displayNameForPhoneAuth', values.name);
       }
       await signUpWithEmail(values.email, values.password, { displayName: values.name });
-      router.push('/dashboard');
+      router.push('/onboarding');
     } catch (error: any) {
       toast({
         title: 'Sign Up Failed',
