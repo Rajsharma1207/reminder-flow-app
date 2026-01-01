@@ -112,7 +112,6 @@ export function LoginForm() {
     setIsPhoneLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
 
-    // Ensure reCAPTCHA container is present
     if (!recaptchaContainerRef.current) {
         toast({ title: "reCAPTCHA container not found.", variant: 'destructive'});
         setIsPhoneLoading(false);
@@ -120,17 +119,16 @@ export function LoginForm() {
     }
 
     try {
-        // Create a new verifier instance for each attempt
         const appVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
             'size': 'invisible',
             'callback': () => {
-              // reCAPTCHA solved, allow phone submission
+              // reCAPTCHA solved
             }
         });
       
         const result = await signInWithPhone(fullPhoneNumber, appVerifier);
         setConfirmationResult(result);
-        setCooldown(60); // Start 60-second cooldown
+        setCooldown(60); 
         toast({
             title: 'OTP Sent',
             description: `Check your phone at ${fullPhoneNumber} for the code.`,
@@ -142,7 +140,6 @@ export function LoginForm() {
             description: error.message || 'An unknown error occurred.',
             variant: 'destructive',
         });
-        // In case of error, it might be good to allow a retry sooner.
         setCooldown(10);
     } finally {
         setIsPhoneLoading(false);
@@ -347,7 +344,7 @@ export function LoginForm() {
                     className="w-full"
                     onClick={() => {
                         setConfirmationResult(null);
-                        setCooldown(0); // Reset cooldown if user goes back
+                        setCooldown(0);
                     }}
                     disabled={isPhoneLoading}
                     type="button"
