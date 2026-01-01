@@ -155,14 +155,15 @@ export default function NewReceivableClientPage() {
                     const batch = writeBatch(firestore);
                     
                     const paymentRef = doc(collection(firestore, 'payments'));
-                    batch.set(paymentRef, {
+                    const newPaymentData = {
                         receivableId: selectedReceivableForPayment.id,
                         ownerUid: user.uid,
                         amount: finalPaymentAmount,
                         paymentDate: new Date().toISOString(),
                         notes: `Payment made against invoice ${selectedReceivableForPayment.invoiceId}`,
                         createdAt: serverTimestamp()
-                    });
+                    };
+                    batch.set(paymentRef, newPaymentData);
 
                     const receivableRef = doc(firestore, 'receivables', selectedReceivableForPayment.id);
                     const newReceivedAmount = (selectedReceivableForPayment.receivedAmount || 0) + finalPaymentAmount;
@@ -174,12 +175,14 @@ export default function NewReceivableClientPage() {
                     } else if (isPast(parseISO(selectedReceivableForPayment.dueDate))) {
                         newStatus = 'Overdue';
                     }
-
-                    batch.update(receivableRef, {
+                    
+                    const receivableUpdateData = {
                         receivedAmount: newReceivedAmount,
                         remainingAmount: newRemainingAmount,
                         status: newStatus
-                    });
+                    };
+
+                    batch.update(receivableRef, receivableUpdateData);
                     
                     await batch.commit();
 
@@ -187,10 +190,15 @@ export default function NewReceivableClientPage() {
                     router.push('/dashboard/receivables');
 
                 } catch (error: any) {
-                     console.error("Payment failed: ", error);
-                     toast({ title: 'Error', description: error.message || 'Failed to record payment.', variant: 'destructive' });
-                     errorEmitter.emit('permission-error', new FirestorePermissionError({ path: `payments-for-${linkedReceivableId}`, operation: 'create' }));
-                     setIsLoading(false);
+                    console.error("Payment failed: ", error);
+                    toast({ title: 'Error', description: 'Failed to record payment.', variant: 'destructive' });
+                    const permissionError = new FirestorePermissionError({
+                        path: `batch-payment-for-${linkedReceivableId}`,
+                        operation: 'update',
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                } finally {
+                    setIsLoading(false);
                 }
 
             } else {
@@ -237,6 +245,7 @@ export default function NewReceivableClientPage() {
                     console.error("Transaction failed: ", error);
                     toast({ title: 'Error', description: error.message || 'Failed to add expense.', variant: 'destructive' });
                     errorEmitter.emit('permission-error', new FirestorePermissionError({ path: billRef.path, operation: 'create', requestResourceData: newBillData }));
+                } finally {
                     setIsLoading(false);
                 }
             }

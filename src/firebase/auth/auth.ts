@@ -26,6 +26,8 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { firebaseApp } from '../config';
+import { errorEmitter } from '../error-emitter';
+import { FirestorePermissionError } from '../errors';
 
 const auth = getAuth(firebaseApp);
 const firestore = getFirestore(firebaseApp);
@@ -67,16 +69,24 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
         window.localStorage.removeItem('displayNameForPhoneAuth');
     }
 
-
-    await setDoc(userRef, {
-      uid: uid,
-      email: email,
-      displayName: finalDisplayName,
-      photoURL: finalPhotoURL,
-      providerId: providerId || 'password',
-      phoneNumber: phoneNumber || null,
-      createdAt: serverTimestamp(),
-      lastInvoiceNumber: 0,
+    const newUserProfileData = {
+        uid: uid,
+        email: email,
+        displayName: finalDisplayName,
+        photoURL: finalPhotoURL,
+        providerId: providerId || 'password',
+        phoneNumber: phoneNumber || null,
+        createdAt: serverTimestamp(),
+        lastInvoiceNumber: 0,
+    };
+    
+    setDoc(userRef, newUserProfileData).catch(serverError => {
+        const permissionError = new FirestorePermissionError({
+            path: userRef.path,
+            operation: 'create',
+            requestResourceData: newUserProfileData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
     });
 
     if (auth.currentUser && (auth.currentUser.photoURL !== finalPhotoURL || auth.currentUser.displayName !== finalDisplayName)) {

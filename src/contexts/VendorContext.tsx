@@ -158,5 +158,3 @@ export function useVendor() {
   }
   return context;
 }
-
-    
