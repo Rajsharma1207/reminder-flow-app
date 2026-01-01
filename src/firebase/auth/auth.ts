@@ -13,12 +13,7 @@ import {
   sendSignInLinkToEmail,
   isSignInWithEmailLink as isFirebaseSignInWithEmailLink,
   signInWithEmailLink as firebaseSignInWithEmailLink,
-  signInWithPhoneNumber,
-  RecaptchaVerifier,
-  type ConfirmationResult,
   type User,
-  signInWithRedirect,
-  getRedirectResult,
 } from 'firebase/auth';
 import {
   getFirestore,
@@ -33,6 +28,12 @@ import { FirestorePermissionError, type SecurityRuleContext } from '../errors';
 
 const auth = getAuth(firebaseApp);
 const firestore = getFirestore(firebaseApp);
+
+// This tells the Firebase SDK to use the enterprise reCAPTCHA flow.
+// It must be set before any reCAPTCHA-related operations are called.
+if (typeof window !== 'undefined') {
+    (window as any).recaptchaEnterprise = true;
+}
 
 
 /* ---------------- TYPES ---------------- */
@@ -162,6 +163,7 @@ export const signInWithEmailLink = async (email: string, url: string) => {
 export const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
     try {
+        // Use signInWithPopup instead of signInWithRedirect
         const result = await signInWithPopup(auth, provider);
         const user = result.user;
         await createUserProfile({
@@ -178,60 +180,6 @@ export const signInWithGoogle = async () => {
     }
 }
 
-// Add a new function to handle the result of the redirect
-export const handleGoogleRedirectResult = async () => {
-    try {
-        const result = await getRedirectResult(auth);
-        if (result) {
-            const user = result.user;
-            // Ensure the profile is created, which is critical after a redirect.
-            await createUserProfile({
-                uid: user.uid,
-                email: user.email,
-                displayName: user.displayName,
-                photoURL: user.photoURL,
-                providerId: result.providerId,
-            });
-            return user;
-        }
-        return null;
-    } catch (error) {
-        console.error("Error getting Google redirect result:", error);
-        return null;
-    }
-}
-
-
-
-/* ---------------- PHONE AUTH ---------------- */
-export const getRecaptchaVerifier = (container: HTMLElement): RecaptchaVerifier => {
-  // Ensure this function is only called on the client
-  if (typeof window === 'undefined') {
-    throw new Error("reCAPTCHA can only be initialized on the client.");
-  }
-
-  // Set the window property to signal enterprise reCAPTCHA usage.
-  (window as any).recaptchaEnterprise = true;
-  
-  // Clear any previous verifier instance
-  if (window.recaptchaVerifier) {
-      window.recaptchaVerifier.clear();
-  }
-
-  const verifier = new RecaptchaVerifier(auth, container, {
-    'size': 'invisible'
-  });
-  window.recaptchaVerifier = verifier;
-  return verifier;
-}
-
-
-export const signInWithPhone = async (phoneNumber: string, appVerifier: RecaptchaVerifier): Promise<ConfirmationResult> => {
-    const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-    return confirmationResult;
-}
-
-
 /* ---------------- COMMON ---------------- */
 export const signOutUser = () => {
   return signOut(auth);
@@ -244,7 +192,6 @@ export const onAuthChange = (callback: (user: User | null) => void) => {
 // Extend the Window interface
 declare global {
   interface Window {
-    recaptchaVerifier?: RecaptchaVerifier;
     displayNameForPhoneAuth?: string;
   }
 }

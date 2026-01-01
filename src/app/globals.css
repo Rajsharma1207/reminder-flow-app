@@ -21,7 +21,7 @@
     --muted-foreground: 36 100% 25%;
     --accent: 47 88% 92%;
     --accent-foreground: 36 100% 25%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 72% 51%; /* Slightly brighter red */
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 90%;
     --input: 0 0% 90%;
@@ -44,8 +44,8 @@
     --muted-foreground: 30 9% 60%;
     --accent: 28 9% 15%;
     --accent-foreground: 30 17% 95%;
-    --destructive: 0 72% 25%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 63% 51%; /* Brighter red for dark mode */
+    --destructive-foreground: 0 0% 98%;
     --border: 28 9% 15%;
     --input: 28 9% 15%;
     --ring: 0 74% 42%;
