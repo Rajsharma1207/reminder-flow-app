@@ -1,34 +1,8 @@
 
 'use server';
-import { getFirestore, doc, getDoc } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import type { Receivable } from '@/lib/types';
-import { unstable_noStore as noStore } from 'next/cache';
 
-
-async function getCurrentUser() {
-    const auth = getAuth(firebaseApp);
-    await auth.authStateReady();
-    return auth.currentUser;
-}
-
-export async function getReceivable(receivableId: string): Promise<Receivable | null> {
-    noStore();
-    const firestore = getFirestore(firebaseApp);
-    const user = await getCurrentUser();
-
-    if (!user) {
-        return null;
-    }
-    const uid = user.uid;
-    
-    const receivableRef = doc(firestore, 'receivables', receivableId);
-    const receivableSnap = await getDoc(receivableRef);
-
-    if (!receivableSnap.exists() || receivableSnap.data().ownerUid !== uid) {
-        return null;
-    }
-
-    return { id: receivableSnap.id, ...receivableSnap.data() } as Receivable;
-}
+// This file is no longer used for fetching data on the receivable detail page.
+// Data fetching has been moved to the client-side `ReceivableDetailClient` component
+// to ensure it runs with proper, real-time user authentication.
+// This prevents 404 errors caused by unreliable server-side auth checks.
+// This file can be removed in a future cleanup.

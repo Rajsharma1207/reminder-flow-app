@@ -1,10 +1,5 @@
 
 'use server'
-import { getFirestore, collection, query, where, getDocs, limit, orderBy } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/config';
-import type { Receivable, Vendor, Payment, MessageLog, UserProfile } from '@/lib/types';
-import { unstable_noStore as noStore } from 'next/cache';
 
 // This file previously contained getDashboardData, which used an unreliable
 // server-side auth check (getAuth().currentUser). This was causing the dashboard
