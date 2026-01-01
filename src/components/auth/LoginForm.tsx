@@ -29,6 +29,7 @@ import {
     signInWithPhone,
     createUserProfile,
     getRecaptchaVerifier,
+    handleGoogleRedirectResult,
 } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { GoogleIcon } from '../icons/GoogleIcon';
@@ -207,7 +208,7 @@ export function LoginForm() {
       // Use signInWithRedirect to avoid popup blockers.
       await signInWithGoogle();
       // The user will be redirected to Google and then back to the app.
-      // The onAuthStateChanged listener will handle the successful sign-in.
+      // The logic in LoginPage will handle the redirect result.
     } catch (error: any) {
       toast({
         title: 'Google Sign-In Failed',

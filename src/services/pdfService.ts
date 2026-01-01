@@ -81,14 +81,22 @@ export function generateActivityReportPDF(activities: ActivityItem[], dateRange?
     const tableColumns = ["Date", "Type", "Vendor", "Description", "Status", "Amount"];
     const tableRows = activities
         .filter(item => item.type !== 'Message') // Exclude messages from PDF
-        .map(item => [
-            format(new Date(item.date), 'dd MMM yyyy'),
-            item.type,
-            item.vendorName,
-            item.description,
-            item.status,
-            item.amount !== undefined ? `$${item.amount.toLocaleString()}` : '-'
-        ]);
+        .map(item => {
+            let amountStr = '-';
+            if (item.amount !== undefined) {
+                 if(item.direction === 'inflow') amountStr = `+$${item.amount.toLocaleString()}`;
+                 else if(item.direction === 'outflow') amountStr = `-$${item.amount.toLocaleString()}`;
+                 else amountStr = `$${item.amount.toLocaleString()}`;
+            }
+            return [
+                format(new Date(item.date), 'dd MMM yyyy'),
+                item.type,
+                item.vendorName,
+                item.description,
+                item.status,
+                amountStr
+            ];
+        });
 
     let totalInflow = 0;
     let totalOutflow = 0;
@@ -163,7 +171,7 @@ export function generateActivityReportPDF(activities: ActivityItem[], dateRange?
     doc.save(`ReminderFlow_Activity_Report_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
 }
 
-export function generateVendorStatementPDF(vendor: Vendor, activities: ActivityItem[]) {
+export function generateVendorStatementPDF(vendor: Vendor, activities: ActivityItem[], dateRange?: DateRange) {
     const doc = new jsPDF();
     const tableColumns = ["Date", "Description", "Type", "Status", "Amount"];
     const tableRows = activities.map(item => [
@@ -236,6 +244,6 @@ export function generateVendorStatementPDF(vendor: Vendor, activities: ActivityI
         }
     });
 
-    addHeaderAndFooter(doc, `Statement for ${vendor.name}`);
+    addHeaderAndFooter(doc, `Statement for ${vendor.name}`, dateRange);
     doc.save(`Statement_${vendor.name.replace(/\s+/g, '_')}_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
 }
