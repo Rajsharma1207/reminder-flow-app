@@ -43,9 +43,7 @@ export async function createAutomation(
         status: 'Active',
     };
     
-    try {
-        await addDoc(automationRef, dataToSave)
-    } catch(serverError) {
+    addDoc(automationRef, dataToSave).catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
             path: automationRef.path,
             operation: 'create',
@@ -53,7 +51,7 @@ export async function createAutomation(
         });
         errorEmitter.emit('permission-error', permissionError);
         throw serverError; // Re-throw to be caught by the calling UI
-    }
+    });
 }
 
 
