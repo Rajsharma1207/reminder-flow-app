@@ -10,9 +10,9 @@ export const firebaseConfig = {
   apiKey: "AIzaSyD8Gx8DAqIW4CvE-IkLEpjRKQtHS7Okcz4",
   authDomain: "coffee-spark-ai-barista-c7863.firebaseapp.com",
   projectId: "coffee-spark-ai-barista-c7863",
-  storageBucket: "coffee-spark-ai-barista-c7863.appspot.com",
+  storageBucket: "coffee-spark-ai-barista-c7863.firebasestorage.app",
   messagingSenderId: "242030546202",
-  appId: "1:242030546202:web:e98d99ca331a918a6fb0a3"
+  appId: "1:242030546202:web:7ac032ae4ddad17b6fb0a3"
 };
 
 // 🔥 VERY IMPORTANT: export app
