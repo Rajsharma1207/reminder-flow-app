@@ -8,6 +8,7 @@ import {
   type Firestore,
   type DocumentData,
   type DocumentReference,
+  type FirestoreError,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
@@ -18,7 +19,7 @@ export function useDoc<T = DocumentData>(
 ) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const [error, setError] = useState<FirestoreError | null>(null);
   
   // The path string of the reference is stable across renders, unlike the object itself.
   const path = ref?.path;
@@ -46,12 +47,17 @@ export function useDoc<T = DocumentData>(
       },
       (err) => {
         console.error(`Error fetching document at ${ref.path}:`, err);
-        const permissionError = new FirestorePermissionError({
-            path: ref.path,
-            operation: 'get',
-        } satisfies SecurityRuleContext);
-        errorEmitter.emit('permission-error', permissionError);
-        setError(err);
+        setError(err); // Keep the original FirestoreError
+        
+        // Emit a specific error for permission issues that can be caught for debugging.
+        if (err.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: ref.path,
+                operation: 'get',
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+        }
+        
         setData(null);
         setLoading(false);
       }

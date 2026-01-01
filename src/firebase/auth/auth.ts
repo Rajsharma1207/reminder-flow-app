@@ -100,7 +100,6 @@ export const signUpWithEmail = async (
   const user = cred.user;
 
   if (additionalData?.displayName) {
-    // This was the bug: The updateProfile call was not being awaited.
     await updateProfile(user, {
       displayName: additionalData.displayName,
     });

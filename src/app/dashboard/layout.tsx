@@ -137,7 +137,12 @@ export default function DashboardLayout({
           if (profile && !profile.onboardingCompleted && pathname !== '/onboarding') {
             // If the profile is loaded but onboarding is not complete, redirect to onboarding.
             router.push('/onboarding');
-          } else {
+          } else if (profile === null && pathname !== '/onboarding') {
+            // This case handles a successfully authenticated user who somehow doesn't have a profile document yet.
+            // This can happen with social auth if profile creation fails. Redirect to onboarding to fix it.
+            router.push('/onboarding');
+          }
+          else {
             // If the user and profile are fully loaded and onboarding is complete (or not required),
             // mark auth as checked to render the main content.
             setAuthChecked(true);

@@ -28,9 +28,9 @@ export function useCollection<T = DocumentData>(
 
   useEffect(() => {
     // If the query is not ready (e.g., waiting for user ID),
-    // set loading to false and data to null.
+    // set loading to true and data to null.
     if (!q || !queryPath) {
-      setLoading(false);
+      setLoading(true);
       setData(null);
       return;
     }
@@ -66,7 +66,7 @@ export function useCollection<T = DocumentData>(
 
     // Cleanup subscription on unmount
     return () => unsubscribe();
-  }, [queryPath]); // Re-run effect only when the actual query path changes.
+  }, [queryPath, q]); // Re-run effect only when the actual query path changes.
 
   return { data, loading, error };
 }
