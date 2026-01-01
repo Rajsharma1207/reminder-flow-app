@@ -76,6 +76,14 @@ export function LoginForm() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
+  useEffect(() => {
+    if (!recaptchaVerifierRef.current && recaptchaContainerRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+            'size': 'invisible',
+        });
+    }
+  }, [auth]);
+
   const emailForm = useForm<z.infer<typeof emailSchema>>({
     resolver: zodResolver(emailSchema),
     defaultValues: { email: '', password: '' },
@@ -112,21 +120,14 @@ export function LoginForm() {
     setIsPhoneLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
 
-    if (!recaptchaContainerRef.current) {
-        toast({ title: "reCAPTCHA container not found.", variant: 'destructive'});
+    if (!recaptchaVerifierRef.current) {
+        toast({ title: "reCAPTCHA verifier not initialized.", variant: 'destructive'});
         setIsPhoneLoading(false);
         return;
     }
 
     try {
-        const appVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
-            'size': 'invisible',
-            'callback': () => {
-              // reCAPTCHA solved
-            }
-        });
-      
-        const result = await signInWithPhone(fullPhoneNumber, appVerifier);
+        const result = await signInWithPhone(fullPhoneNumber, recaptchaVerifierRef.current);
         setConfirmationResult(result);
         setCooldown(60); 
         toast({
@@ -396,3 +397,5 @@ export function LoginForm() {
     </Card>
   );
 }
+
+    
