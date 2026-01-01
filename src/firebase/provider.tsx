@@ -1,42 +1,50 @@
 
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode, useMemo } from 'react';
 import { initializeFirebase } from './index';
 import { getAuth } from 'firebase/auth';
 import { getMessaging, getToken } from 'firebase/messaging';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getFirestore } from 'firebase/firestore';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
-import { createUserProfile } from './auth/auth';
 
 export function FirebaseClientProvider({
   children,
 }: {
   children: ReactNode;
 }) {
-  const app = initializeFirebase();
-  const auth = getAuth(app);
-  const firestore = getFirestore(app);
+  const app = useMemo(() => initializeFirebase(), []);
+  const auth = useMemo(() => getAuth(app), [app]);
+  const firestore = useMemo(() => getFirestore(app), [app]);
 
   useEffect(() => {
     // Initialize App Check
-    if (typeof window !== 'undefined') {
-        const appCheck = initializeAppCheck(app, {
-            provider: new ReCaptchaV3Provider('6Lcj_EwpAAAAAIWJ_5uT8W_G_ZzK_ZzK_ZzK_ZzK'), // Replace with your reCAPTCHA v3 site key
-            isTokenAutoRefreshEnabled: true
-        });
+    if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
+        try {
+            const appCheck = initializeAppCheck(app, {
+                provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY),
+                isTokenAutoRefreshEnabled: true
+            });
+            console.log('Firebase App Check initialized.');
+        } catch (e) {
+            console.error("Failed to initialize Firebase App Check", e);
+        }
+    } else {
+        console.warn('Firebase App Check not initialized. NEXT_PUBLIC_RECAPTCHA_SITE_KEY is not set.');
     }
 
     const setupMessaging = async () => {
+        if (typeof window === 'undefined' || !('Notification' in window)) return;
+        
         if (Notification.permission === 'denied') {
             console.log('Notification permission has been blocked. FCM will not be initialized.');
             return;
         }
         
-        const vapidKey = 'BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ';
-        if (vapidKey.includes('BPA-82sNFk1rY_S5k-p8GgL9tZ7x7oY_7f8hJ6c_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ6l_Z7h5gJ8rJ')) {
-            console.warn('Firebase Messaging: VAPID key is a placeholder. Push notifications will not work. Please replace it in src/firebase/provider.tsx.');
+        const vapidKey = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
+        if (!vapidKey) {
+            console.warn('Firebase Messaging: VAPID key is not set. Push notifications will not work. Please set NEXT_PUBLIC_FCM_VAPID_KEY.');
             return;
         }
 
@@ -53,7 +61,7 @@ export function FirebaseClientProvider({
                     console.log('No registration token available. Request permission to generate one.');
                 }
             } catch (err) {
-                console.error('An error occurred while retrieving token. ', err);
+                console.error('An error occurred while retrieving FCM token. ', err);
             }
         }
     }
@@ -61,7 +69,7 @@ export function FirebaseClientProvider({
 
     setupMessaging();
 
-  }, [app, auth, firestore]);
+  }, [app]);
 
   return (
     <>
