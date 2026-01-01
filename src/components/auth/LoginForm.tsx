@@ -51,7 +51,7 @@ const emailLinkSchema = z.object({
 });
 
 const phoneSchema = z.object({
-    phoneNumber: z.string().regex(/^\+?[1-9]\d{1,14}$/, 'Please enter a valid phone number with country code.'),
+    phoneNumber: z.string().regex(/^\d{10}$/, 'Please enter a valid 10-digit phone number.'),
 });
 
 const otpSchema = z.object({
@@ -155,21 +155,20 @@ export function LoginForm() {
   
   async function onPhoneSubmit(values: z.infer<typeof phoneSchema>) {
     setIsPhoneLoading(true);
+    const fullPhoneNumber = `+91${values.phoneNumber}`;
     try {
         const auth = getAuth();
-        // Critical: Ensure the container exists and is visible.
         if (!recaptchaContainerRef.current) {
             throw new Error("reCAPTCHA container not found.");
         }
         
-        // Create a new verifier instance on each submission attempt.
         const appVerifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
             'size': 'invisible'
         });
 
-        const result = await signInWithPhone(values.phoneNumber, appVerifier);
+        const result = await signInWithPhone(fullPhoneNumber, appVerifier);
         setConfirmationResult(result);
-        toast({ title: 'OTP Sent', description: 'Check your phone for the verification code.' });
+        toast({ title: 'OTP Sent', description: `Check your phone at ${fullPhoneNumber} for the code.` });
     } catch (error: any) {
         console.error("Phone sign-in error:", error);
         toast({ title: 'Phone Sign-In Failed', description: error.message, variant: 'destructive' });
@@ -306,13 +305,17 @@ export function LoginForm() {
                                 <FormItem>
                                 <FormLabel>Phone Number</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="+1 1234567890" {...field} disabled={isPhoneLoading}/>
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex h-10 w-auto items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background">
+                                            +91
+                                        </div>
+                                        <Input type="tel" placeholder="98765 43210" {...field} disabled={isPhoneLoading}/>
+                                    </div>
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}
                             />
-                            {/* The reCAPTCHA widget will be rendered here */}
                             <div ref={recaptchaContainerRef}></div>
                             <Button type="submit" className="w-full" size="lg" disabled={isPhoneLoading}>
                                 {isPhoneLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -371,5 +374,3 @@ export function LoginForm() {
     </Card>
   );
 }
-
-    
