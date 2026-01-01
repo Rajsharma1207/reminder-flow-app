@@ -68,14 +68,39 @@ export function LoginForm() {
   const auth = getAuth();
 
   useEffect(() => {
-    // This effect ensures the reCAPTCHA verifier is cleaned up when the component unmounts.
+    // This effect ensures the reCAPTCHA verifier is initialized only once
+    // and cleaned up properly.
+    if (recaptchaContainerRef.current && !recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current = new RecaptchaVerifier(
+          auth,
+          recaptchaContainerRef.current,
+          {
+            size: 'invisible',
+            callback: () => {
+              // reCAPTCHA solved, allow phone submission
+            },
+            'expired-callback': () => {
+              // Reset reCAPTCHA
+              recaptchaVerifierRef.current?.clear();
+              recaptchaVerifierRef.current = null;
+               toast({
+                title: 'reCAPTCHA expired',
+                description: 'Please try sending the code again.',
+                variant: 'destructive',
+              });
+            },
+          }
+        );
+        recaptchaVerifierRef.current.render();
+    }
+    
     return () => {
-      if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
-        recaptchaVerifierRef.current = null;
-      }
-    };
-  }, []);
+        if (recaptchaVerifierRef.current) {
+            recaptchaVerifierRef.current.clear();
+            recaptchaVerifierRef.current = null;
+        }
+    }
+  }, [auth, toast]);
 
   const emailForm = useForm<z.infer<typeof emailSchema>>({
     resolver: zodResolver(emailSchema),
@@ -113,37 +138,21 @@ export function LoginForm() {
     setIsPhoneLoading(true);
     const fullPhoneNumber = `+91${values.phoneNumber}`;
 
+    const verifier = recaptchaVerifierRef.current;
+    if (!verifier) {
+        toast({
+            title: "reCAPTCHA not ready",
+            description: "Please wait a moment for the security check to load and try again.",
+            variant: "destructive"
+        });
+        setIsPhoneLoading(false);
+        return;
+    }
+
     try {
-      if (recaptchaVerifierRef.current) {
-        recaptchaVerifierRef.current.clear();
-      }
-      
-      if (!recaptchaContainerRef.current) {
-        throw new Error("reCAPTCHA container is not rendered.");
-      }
-
-      recaptchaVerifierRef.current = new RecaptchaVerifier(
-        auth,
-        recaptchaContainerRef.current,
-        {
-          size: 'invisible',
-          callback: () => {
-            // reCAPTCHA solved
-          },
-          'expired-callback': () => {
-            toast({
-              title: 'reCAPTCHA expired',
-              description: 'Please try sending the code again.',
-              variant: 'destructive',
-            });
-             setIsPhoneLoading(false);
-          },
-        }
-      );
-
       const result = await signInWithPhone(
         fullPhoneNumber,
-        recaptchaVerifierRef.current
+        verifier
       );
       setConfirmationResult(result);
       toast({
@@ -157,7 +166,8 @@ export function LoginForm() {
         description: error.message,
         variant: 'destructive',
       });
-      setIsPhoneLoading(false);
+    } finally {
+        setIsPhoneLoading(false);
     }
   }
 
@@ -212,6 +222,7 @@ export function LoginForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+         <div ref={recaptchaContainerRef}></div>
         <Tabs defaultValue="email">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="email">Email</TabsTrigger>
@@ -302,7 +313,6 @@ export function LoginForm() {
                       </FormItem>
                     )}
                   />
-                  <div ref={recaptchaContainerRef}></div>
                   <Button
                     type="submit"
                     className="w-full"
@@ -349,6 +359,20 @@ export function LoginForm() {
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     )}
                     Verify & Sign In
+                  </Button>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => {
+                        setConfirmationResult(null);
+                        // We don't need to manually re-render reCAPTCHA.
+                        // The existing instance will be used on next submit.
+                    }}
+                    disabled={isPhoneLoading}
+                    type="button"
+                  >
+                    Back to phone number entry
                   </Button>
                 </form>
               </Form>
