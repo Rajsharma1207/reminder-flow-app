@@ -57,23 +57,15 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
       providerId,
       phoneNumber
     } = userData;
-
-    const finalPhotoURL =
-      photoURL || `https://i.pravatar.cc/150?u=${uid}`;
-      
-    // Prioritize displayName, then email, then phone number for a fallback.
-    const storedDisplayName = typeof window !== 'undefined' ? window.localStorage.getItem('displayNameForPhoneAuth') : null;
-    const finalDisplayName = displayName || storedDisplayName || email?.split('@')[0] || (phoneNumber ? `User ${phoneNumber.slice(-4)}` : 'New User');
-
-    if(storedDisplayName) {
-        window.localStorage.removeItem('displayNameForPhoneAuth');
-    }
+    
+    // Ensure a display name exists, falling back to a generic name.
+    const finalDisplayName = displayName || (email ? email.split('@')[0] : 'New User');
 
     const newUserProfileData = {
         uid: uid,
         email: email,
         displayName: finalDisplayName,
-        photoURL: finalPhotoURL,
+        photoURL: photoURL || `https://i.pravatar.cc/150?u=${uid}`,
         providerId: providerId || 'password',
         phoneNumber: phoneNumber || null,
         createdAt: serverTimestamp(),
@@ -90,8 +82,8 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
         errorEmitter.emit('permission-error', permissionError);
     });
 
-    if (auth.currentUser && (auth.currentUser.photoURL !== finalPhotoURL || auth.currentUser.displayName !== finalDisplayName)) {
-      await updateProfile(auth.currentUser, { photoURL: finalPhotoURL, displayName: finalDisplayName });
+    if (auth.currentUser && auth.currentUser.displayName !== finalDisplayName) {
+      await updateProfile(auth.currentUser, { displayName: finalDisplayName });
     }
   }
 };
