@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { AppIcon } from '@/components/icons/AppIcon';
 import { useUser } from '@/firebase';
-import { handleGoogleRedirectResult } from '@/firebase/auth/auth';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -12,7 +11,6 @@ export default function LoginPage() {
   const { user, loading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
-  const [isProcessingRedirect, setIsProcessingRedirect] = useState(true);
 
   useEffect(() => {
     // If auth is done loading and we have a user, redirect to the dashboard.
@@ -20,33 +18,10 @@ export default function LoginPage() {
       router.push('/dashboard');
       return;
     }
-
-    // If loading is done and there's no user, check for a redirect result.
-    if (!loading && !user) {
-      handleGoogleRedirectResult()
-        .then((redirectUser) => {
-          if (redirectUser) {
-            // A user was found from the redirect, onAuthStateChanged will handle the redirect.
-            // No need to do anything here.
-          } else {
-            // No user from redirect, so it's safe to show the login form.
-             setIsProcessingRedirect(false);
-          }
-        })
-        .catch((error) => {
-          console.error("Redirect sign-in error", error);
-          toast({
-            title: "Sign-in failed",
-            description: "Could not complete sign-in after redirect. Please try again.",
-            variant: "destructive"
-          });
-          setIsProcessingRedirect(false);
-        });
-    }
   }, [user, loading, router, toast]);
 
-  // While checking auth state or processing a redirect, show a loading state.
-  if (loading || isProcessingRedirect || user) {
+  // While checking auth state, show a loading state.
+  if (loading || user) {
     return (
        <div className="flex min-h-screen w-full items-center justify-center bg-background">
           <div className="flex flex-col items-center gap-4">
