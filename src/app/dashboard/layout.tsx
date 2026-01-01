@@ -126,38 +126,37 @@ export default function DashboardLayout({
   const isMobile = useIsMobile();
 
   useEffect(() => {
+    // This effect handles the initial authentication check and redirection logic.
     if (!authLoading) {
       if (!user) {
+        // If auth is checked and there's no user, redirect to login.
         router.push('/login');
       } else {
+        // If there is a user, we then need to wait for their profile to load.
         if (!profileLoading) {
-            if (profile && !profile.onboardingCompleted) {
-                if (pathname !== '/onboarding') {
-                    router.push('/onboarding');
-                } else {
-                     setAuthChecked(true); // Allow onboarding page to render
-                }
-            } else if (profile) {
-                 setAuthChecked(true);
-            } else {
-                // This case can happen briefly if the user profile doc hasn't been created yet.
-                // We'll let it pass and the useUserProfile hook will continue trying to fetch.
-                // The skeleton will show until the profile is available.
-            }
+          if (profile && !profile.onboardingCompleted && pathname !== '/onboarding') {
+            // If the profile is loaded but onboarding is not complete, redirect to onboarding.
+            router.push('/onboarding');
+          } else {
+            // If the user and profile are fully loaded and onboarding is complete (or not required),
+            // mark auth as checked to render the main content.
+            setAuthChecked(true);
+          }
         }
       }
     }
   }, [user, authLoading, profile, profileLoading, router, pathname]);
 
-  if (!authChecked || !profile) {
+  // While we are waiting for the user and profile to load, show a skeleton screen.
+  // This prevents rendering the page content before authentication state is fully resolved.
+  if (!authChecked) {
     return <DashboardSkeleton />;
   }
-  
-  // A special case to prevent flashing the main layout on the onboarding page
-  if (pathname === '/onboarding' && !profile.onboardingCompleted) {
-      return <>{children}</>;
-  }
 
+  // A special case to allow the onboarding page to render without the main layout.
+  if (pathname === '/onboarding') {
+    return <>{children}</>;
+  }
 
   return (
     <VendorProvider>
