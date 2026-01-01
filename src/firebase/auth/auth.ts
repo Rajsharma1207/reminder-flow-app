@@ -205,6 +205,11 @@ export const getRecaptchaVerifier = (): RecaptchaVerifier => {
   if (typeof window === 'undefined') {
     throw new Error("reCAPTCHA can only be initialized on the client.");
   }
+
+  // Set the window property to signal enterprise reCAPTCHA usage.
+  // This is the critical fix.
+  (window as any).recaptchaEnterprise = true;
+
   // If the verifier already exists, return it.
   if (window.recaptchaVerifier) {
     return window.recaptchaVerifier;
