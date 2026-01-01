@@ -1,5 +1,6 @@
+
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { AppIcon } from '@/components/icons/AppIcon';
@@ -10,7 +11,6 @@ import { useToast } from '@/hooks/use-toast';
 export default function LoginPage() {
   const { user, loading } = useUser();
   const router = useRouter();
-  const { toast } = useToast();
 
   useEffect(() => {
     // If auth is done loading and we have a user, redirect to the dashboard.
@@ -18,7 +18,7 @@ export default function LoginPage() {
       router.push('/dashboard');
       return;
     }
-  }, [user, loading, router, toast]);
+  }, [user, loading, router]);
 
   // While checking auth state, show a loading state.
   if (loading || user) {

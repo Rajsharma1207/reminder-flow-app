@@ -208,5 +208,3 @@ declare global {
 }
 export { RecaptchaVerifier, getAuth };
 export type { ConfirmationResult, User };
-
-    

@@ -7,55 +7,48 @@
 
 @layer base {
   :root {
-    --background: 43 74% 97%; /* #fcf8f4 - A very light cream, almost white */
-    --foreground: 36 100% 25%; /* #805500 - Secondary Foreground from image */
-    --card: 0 0% 100%; /* #ffffff - White for cards */
-    --card-foreground: 36 100% 25%;
+    --background: 210 40% 98%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 36 100% 25%;
-    --primary: 0 57% 39%; /* #9b2c2c - Primary from image */
-    --primary-foreground: 0 0% 100%; /* #ffffff - Primary Foreground from image */
-    --secondary: 47 88% 92%; /* #fdf2d6 - Secondary from image */
-    --secondary-foreground: 36 100% 25%;
-    --muted: 47 88% 92%;
-    --muted-foreground: 36 100% 25%;
-    --accent: 47 88% 92%;
-    --accent-foreground: 36 100% 25%;
-    --destructive: 0 72% 51%; /* Slightly brighter red */
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 217 91% 60%; /* #3498DB - Dark saturated blue */
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 271 76% 53%; /* #8E44AD - Saturated violet */
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%; /* Darker, less vibrant red */
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 90%;
-    --input: 0 0% 90%;
-    --ring: 0 57% 39%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
     --radius: 0.5rem;
   }
 
   .dark {
-    --background: 28 9% 11%; /* #1f1d1c - Very Dark Brown */
-    --foreground: 30 17% 95%; /* #f5f2f0 - Off-white */
-    --card: 28 9% 15%; /* #292625 - Darker Gray-Brown */
-    --card-foreground: 30 17% 95%;
-    --popover: 28 9% 11%;
-    --popover-foreground: 30 17% 95%;
-    --primary: 0 74% 42%; /* #b91c1c - Red */
-    --primary-foreground: 30 20% 97%; /* #faf7f5 */
-    --secondary: 25 84% 39%; /* #92400e - Burnt Orange */
-    --secondary-foreground: 45 88% 95%; /* #fef3c7 */
-    --muted: 28 9% 15%;
-    --muted-foreground: 30 9% 60%;
-    --accent: 28 9% 15%;
-    --accent-foreground: 30 17% 95%;
-    --destructive: 0 63% 51%; /* Brighter red for dark mode */
-    --destructive-foreground: 0 0% 98%;
-    --border: 28 9% 15%;
-    --input: 28 9% 15%;
-    --ring: 0 74% 42%;
-    --radius: 0.5rem;
-    
-    --chart-1: 0 74% 42%;
-    --chart-2: 25 84% 39%;
-    --chart-3: 160 60% 45%;
-    --chart-4: 40 90% 60%;
-    --chart-5: 280 80% 60%;
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 217 91% 60%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 271 76% 53%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 63% 31%; /* Darker red for dark mode */
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9%;
   }
 }
 
