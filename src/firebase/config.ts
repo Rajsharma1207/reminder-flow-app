@@ -17,13 +17,3 @@ export const firebaseConfig = {
 
 // 🔥 VERY IMPORTANT: export app
 export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
-
-if (typeof window !== 'undefined') {
-    const { getAuth } = require('firebase/auth');
-    const auth = getAuth(firebaseApp);
-    if (auth) {
-        // This is a workaround for the `auth/unauthorized-domain` error
-        // in specific development environments like this one.
-        auth.tenantId = auth.config.authDomain;
-    }
-}
