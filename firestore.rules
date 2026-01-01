@@ -36,6 +36,7 @@ service cloud.firestore {
     // Listing is not typically required directly on this subcollection from the root.
     match /users/{userId}/vendors/{vendorId} {
       allow read, write: if isOwner(userId);
+      allow list: if isQueryingOwnData() && request.auth.uid == userId;
     }
 
     // Users can create receivables.
