@@ -167,9 +167,10 @@ export function LoginForm() {
       setConfirmationResult(confirmation);
       setIsCodeSent(true);
       toast({ title: 'Verification Code Sent', description: 'Check your phone for a 6-digit code.' });
-    } catch (error: any) {
+    } catch (error: any)
+{
       console.error("Phone sign-in error:", error);
-      toast({ title: 'Sign In Failed', description: error.message, variant: 'destructive' });
+      toast({ title: 'Sign In Failed', description: "Could not send verification code. Please ensure the phone number is correct and try again. This can also happen if the reCAPTCHA verifier fails to load.", variant: 'destructive' });
     } finally {
       setIsLoading(false);
     }

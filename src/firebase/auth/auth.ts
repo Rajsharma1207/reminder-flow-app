@@ -50,6 +50,8 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
   const userRef = doc(firestore, `users/${userData.uid}`);
   const snap = await getDoc(userRef);
 
+  // Only create a profile if it doesn't exist.
+  // This prevents overwriting onboarding data.
   if (!snap.exists()) {
     const {
       uid,
@@ -84,6 +86,8 @@ export const createUserProfile = async (userData: CreateUserProfileData) => {
         errorEmitter.emit('permission-error', permissionError);
     });
 
+    // Update the Firebase Auth profile if it's different.
+    // This is useful for Google Sign-In where the name might be available.
     if (auth.currentUser && auth.currentUser.displayName !== finalDisplayName) {
       await updateProfile(auth.currentUser, { displayName: finalDisplayName });
     }
@@ -99,12 +103,14 @@ export const signUpWithEmail = async (
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   const user = cred.user;
 
+  // Immediately update the auth profile with the display name.
   if (additionalData?.displayName) {
     await updateProfile(user, {
       displayName: additionalData.displayName,
     });
   }
 
+  // Create the corresponding Firestore document.
   await createUserProfile({
     uid: user.uid,
     email: user.email,
@@ -186,9 +192,15 @@ export const handleGoogleRedirectResult = async () => {
 
 /* ---------------- PHONE AUTH ---------------- */
 export const getRecaptchaVerifier = (): RecaptchaVerifier => {
+  // Ensure this function is only called on the client
+  if (typeof window === 'undefined') {
+    throw new Error("reCAPTCHA can only be initialized on the client.");
+  }
+  // If the verifier already exists, return it.
   if (window.recaptchaVerifier) {
     return window.recaptchaVerifier;
   }
+  // Otherwise, create a new one.
   const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
     'size': 'invisible'
   });
