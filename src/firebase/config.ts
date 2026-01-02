@@ -1,4 +1,3 @@
-
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApp, getApps } from "firebase/app";
 
@@ -8,7 +7,7 @@ import { initializeApp, getApp, getApps } from "firebase/app";
 // Your web app's Firebase configuration
 export const firebaseConfig = {
   apiKey: "AIzaSyCHuLxqWagnEynvC5uHQjSmkPELyvE1WTk",
-  authDomain: "reminderflow.ai",
+  authDomain: "studio-8131045803-34088.firebaseapp.com",
   projectId: "studio-8131045803-34088",
   storageBucket: "studio-8131045803-34088.appspot.com",
   messagingSenderId: "498614371246",
