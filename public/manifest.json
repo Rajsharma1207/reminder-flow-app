@@ -4,7 +4,7 @@
   "description": "Automated Sales Tracking & Reminders",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#222222",
+  "background_color": "#EBF5FB",
   "theme_color": "#3498DB",
   "icons": [
     {
