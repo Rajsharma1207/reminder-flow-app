@@ -8,7 +8,7 @@ import { initializeApp, getApp, getApps } from "firebase/app";
 // Your web app's Firebase configuration
 export const firebaseConfig = {
   apiKey: "AIzaSyCHuLxqWagnEynvC5uHQjSmkPELyvE1WTk",
-  authDomain: "studio-8131045803-34088.firebaseapp.com",
+  authDomain: "reminderflow.ai",
   projectId: "studio-8131045803-34088",
   storageBucket: "studio-8131045803-34088.appspot.com",
   messagingSenderId: "498614371246",
