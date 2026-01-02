@@ -1,6 +1,7 @@
 
 'use client';
 import { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { DollarSign, Wallet, TrendingUp, TrendingDown, PlusCircle } from 'lucide-react';
 import type { Receivable, Payment, Vendor } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -245,6 +246,7 @@ type HistoryItem = {
 export default function ReceivableDetailClient({ receivableId }: { receivableId: string; }) {
   const { firestore } = useFirebase();
   const { user } = useUser();
+  const router = useRouter();
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isPayingBill, setIsPayingBill] = useState(false);
   const { toast } = useToast();

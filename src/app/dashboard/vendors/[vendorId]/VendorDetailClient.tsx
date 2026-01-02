@@ -436,7 +436,7 @@ export default function VendorDetailClient({ vendorId }: { vendorId: string }) {
                             const isInflow = item.type === 'Receivable';
                             const isOutflow = item.type === 'Payable' || item.type === 'Payment';
                             return (
-                            <TableRow key={`${item.type}-${item.id}`} onClick={() => router.push(`/dashboard/receivables/${item.receivableId}`)} className="cursor-pointer">
+                            <TableRow key={`${item.type}-${item.id}`} onClick={() => router.push(`/dashboard/receivables/detail?id=${item.receivableId}`)} className="cursor-pointer">
                                 <TableCell className="text-muted-foreground whitespace-nowrap">{format(parseISO(item.date), 'PP')}</TableCell>
                                 <TableCell>
                                     <Badge variant="outline" className={cn(statusStyles[item.type])}>

@@ -94,11 +94,21 @@ function ReceivableRow({ item, vendor, onDelete }: { item: Receivable, vendor?: 
     const isOverdue = isPast(parseISO(item.dueDate)) && item.status !== 'Received' && item.status !== 'Paid';
     const status = isOverdue ? 'Overdue' : item.status;
     const progress = item.amount > 0 ? (item.receivedAmount / item.amount) * 100 : 0;
+    
+    const handleRowClick = (e: React.MouseEvent) => {
+        // Prevent navigation if the click was on an interactive element
+        const target = e.target as HTMLElement;
+        if (target.closest('button, a, [role="menuitem"], [data-radix-dropdown-menu-trigger], [data-radix-collapsible-trigger]')) {
+          return;
+        }
+        router.push(`/dashboard/receivables/detail?id=${item.id}`);
+    };
+
 
     return (
         <Collapsible asChild>
         <TableBody>
-            <TableRow className="cursor-pointer" data-state={isOpen ? 'open' : 'closed'}>
+            <TableRow className="cursor-pointer" data-state={isOpen ? 'open' : 'closed'} onClick={handleRowClick}>
                 <TableCell className="py-2 px-4">
                     <div className={cn("flex items-center gap-2 font-medium", typeStyles[item.type])}>
                         {item.type === 'RECEIVABLE' ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownLeft className="h-4 w-4" />}
@@ -123,7 +133,7 @@ function ReceivableRow({ item, vendor, onDelete }: { item: Receivable, vendor?: 
                 <TableCell className="text-right py-2 px-4">
                     <div className="flex items-center justify-end gap-2">
                          <CollapsibleTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsOpen(!isOpen)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => { e.stopPropagation(); setIsOpen(!isOpen); }}>
                                 <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} />
                             </Button>
                         </CollapsibleTrigger>
@@ -135,7 +145,7 @@ function ReceivableRow({ item, vendor, onDelete }: { item: Receivable, vendor?: 
                             </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={(e) => {e.stopPropagation(); router.push(`/dashboard/receivables/${item.id}`)}}>
+                                <DropdownMenuItem onClick={(e) => {e.stopPropagation(); router.push(`/dashboard/receivables/detail?id=${item.id}`)}}>
                                     <Eye className="mr-2 h-4 w-4" /> View Details
                                 </DropdownMenuItem>
                                 <DropdownMenuItem disabled><Edit className="mr-2 h-4 w-4" /> Edit</DropdownMenuItem>
