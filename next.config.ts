@@ -10,6 +10,7 @@ const pwaConfig = withPWA({
 });
 
 const nextConfig: NextConfig = {
+  // NOTE: output: 'export' has been removed to enable dynamic server-side rendering.
   typescript: {
     ignoreBuildErrors: true,
   },
