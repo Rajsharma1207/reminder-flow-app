@@ -4,7 +4,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.example.reminderflow',
   appName: 'ReminderFlow',
-  webDir: '.next',
+  webDir: 'out',
   server: {
     androidScheme: 'https',
   },

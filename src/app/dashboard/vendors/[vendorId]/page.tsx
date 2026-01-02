@@ -7,6 +7,13 @@ import { Button } from '@/components/ui/button';
 import VendorDetailClient from './VendorDetailClient';
 import { Skeleton } from '@/components/ui/skeleton';
 
+export async function generateStaticParams() {
+  // Return an empty array.
+  // This tells Next.js not to pre-render any pages at build time.
+  // The pages will be rendered on the client-side when visited.
+  return [];
+}
+
 function VendorDetailSkeleton() {
     return (
         <div className="flex flex-col gap-8">
@@ -47,5 +54,3 @@ export default async function VendorDetailPage({ params }: { params: { vendorId:
     </div>
   );
 }
-
-    
