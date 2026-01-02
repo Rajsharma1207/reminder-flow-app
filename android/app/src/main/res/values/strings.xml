@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ReminderFlow</string>
+    <string name="title_activity_main">ReminderFlow</string>
+    <string name="package_name">com.example.reminderflow</string>
+    <string name="custom_url_scheme">com.example.reminderflow</string>
+</resources>
