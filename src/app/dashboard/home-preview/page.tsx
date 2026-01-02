@@ -9,7 +9,7 @@ import { GreetingHeader } from './GreetingHeader';
 import { SummaryCards } from './SummaryCards';
 import { ActionZone } from './ActionZone';
 import { TrendsChart } from './TrendsChart';
-import { AiZone } from '@/components/ai/AiZone';
+import { AiZone } from './AiZone';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // This is a special, isolated preview page.
